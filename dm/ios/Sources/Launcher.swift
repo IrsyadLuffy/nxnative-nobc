@@ -240,7 +240,9 @@ private struct LauncherView: View {
         let button = Button(action: start) {
             Label("Play", systemImage: "play.fill").font(.system(.title3, design: .rounded).weight(.semibold)).frame(maxWidth: 220)
         }.controlSize(.large).disabled(checking)
-        if #available(iOS 26.0, *) { button.buttonStyle(.glassProminent) } else { button.buttonStyle(.borderedProminent) }
+        // Keep the launcher buildable with the macOS 15 runner's Xcode 16 SDK.
+        // The glassProminent style is only available in the iOS 26 SDK.
+        button.buttonStyle(.borderedProminent)
         if checking {
             VStack(spacing: 6) {
                 HStack(spacing: 6) { ProgressView(); Text("Checking the cloud save…").font(.callout).foregroundStyle(.secondary) }
