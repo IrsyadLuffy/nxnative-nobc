@@ -32,7 +32,10 @@ jobs:
       - name: Install XcodeGen
         run: command -v xcodegen || brew install xcodegen
       - name: Build the production iOS project with synthetic inputs
+        env:
+          DM_GAME: 010015100B514000
         run: |
+          set -o pipefail
           mkdir -p logs
           python3 dm/ios/tools/build_smoke.py --output "$RUNNER_TEMP/ios-smoke" 2>&1 | tee logs/ios-build.log
       - name: Upload build log on failure
