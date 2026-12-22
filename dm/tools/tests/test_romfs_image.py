@@ -203,6 +203,9 @@ class Images(unittest.TestCase):
         xcrun = bin_dir / 'xcrun'
         xcrun.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> "$ROMFS_PUSH_ARGS"\nexit "${ROMFS_PUSH_RC:-0}"\n')
         xcrun.chmod(0o755)
+        sysctl = bin_dir / 'sysctl'
+        sysctl.write_text('#!/bin/sh\n[ "$1" = "-n" ] && [ "$2" = "hw.memsize" ] || exit 1\necho 17179869184\n')
+        sysctl.chmod(0o755)
         args_file = self.root / 'copy-args'
         env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ['PATH'], ROMFS_PUSH_ARGS=str(args_file), ROMFS_PUSH_VIA='devicectl')
         cmd = ['bash', str(REPO / 'scripts/push_romfs.sh'), 'fixture-device', 'fixture.bundle', str(resources)]
