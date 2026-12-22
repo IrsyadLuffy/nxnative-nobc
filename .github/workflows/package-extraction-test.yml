@@ -14,6 +14,10 @@ on:
       - "dm/tools/tests/test_nsp_romfs.py"
       - "dm/tools/tests/test_romfs_read.py"
       - "dm/tools/tests/test_romfs_image.py"
+      - "dm/tools/nx_extract/Program.cs"
+      - "dm/tools/nx_extract/nx_extract.csproj"
+      - "dm/tools/tests/test_pfs0_storage.py"
+      - "dm/tools/tests/fixtures/Pfs0StorageTests.cs"
       - ".github/workflows/package-extraction-test.yml"
   pull_request:
     paths:
@@ -65,3 +69,17 @@ jobs:
           python-version: "3.14"
       - name: Run RomFS image tests
         run: python -m unittest -v dm/tools/tests/test_romfs_image.py
+
+  pfs0-storage:
+    name: PFS0 storage and extraction-source tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Run PFS0 storage tests
+        run: python3 -m unittest -v dm/tools/tests/test_pfs0_storage.py
