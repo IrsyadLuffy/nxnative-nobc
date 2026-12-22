@@ -44,7 +44,7 @@ Point [`scripts/build_ipa_from_nsp.py`](../../../scripts/build_ipa_from_nsp.py) 
 
 ## Open
 
-- **Prewarm list:** `pso_manifest.tsv` is empty. The iPhone run recorded about 100 pipelines in its `pso_user.tsv`; a list recorded on the Mac would remove the first-use compile hitches.
+- **Prewarm list:** `pso_manifest.tsv.gz` is the empty prewarm seed list. The iPhone run recorded about 100 pipelines in its `pso_user.tsv`; a list recorded on the Mac would remove the first-use compile hitches.
 - **Address-space margin:** about 0.4 GB on the phone after the cap; a longer session or a later chapter may need `stdalloc_cap` lowered or a larger block (the repo's proven phone limit is 5 GB; 6 GB reserves succeed without the extended entitlement, not tested with Metal here).
 - **7 s stall** at the first movie (frame 1,138): cause not examined.
 - **Heat:** whether handheld mode runs cooler is not measured.
