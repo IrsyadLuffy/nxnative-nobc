@@ -1,0 +1,46 @@
+name: no-bc iOS build check (macOS fallback)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [no-bc]
+    paths:
+      - "dm/ios/**"
+      - "dm/host/**"
+      - "dm/gfx/**"
+      - "dm/mac/**"
+      - "scripts/**"
+      - ".github/workflows/no-bc-ios-build-fallback.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: no-bc-ios-build-fallback-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-build:
+    name: Unsigned iOS app (macOS 26 fallback)
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Report selected Xcode
+        run: xcodebuild -version
+      - name: Build the production iOS project with synthetic inputs
+        run: |
+          mkdir -p logs
+          python3 dm/ios/tools/build_smoke.py --output "$RUNNER_TEMP/ios-smoke" 2>&1 | tee logs/ios-build.log
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: no-bc-ios-build-fallback-logs
+          path: logs
+          retention-days: 7
