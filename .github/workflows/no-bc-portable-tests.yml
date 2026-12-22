@@ -1,0 +1,56 @@
+name: no-bc portable integration tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [no-bc]
+    paths:
+      - "scripts/**"
+      - "dm/tools/**"
+      - "dm/ios/**"
+      - "dm/gfx/tools/**"
+      - "dm/gfx/tests/**"
+      - ".github/workflows/no-bc-portable-tests.yml"
+  pull_request:
+    paths:
+      - "scripts/**"
+      - "dm/tools/**"
+      - "dm/ios/**"
+      - "dm/gfx/tools/**"
+      - "dm/gfx/tests/**"
+      - ".github/workflows/no-bc-portable-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  portable-integration:
+    name: Portable tool and iOS integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: .github/workflows/tests.yml
+      - name: Install portable test dependencies
+        run: python -m pip install --disable-pip-version-check lz4 "capstone>=5,<6" fonttools
+      - name: Run portable tool, iOS packaging and graphics tests
+        env:
+          DM_GAME: 010015100B514000
+        run: |
+          mkdir -p logs
+          python dm/tools/run_tool_tests.py --platform-bucket portable --logs logs --gha dm/tools/tests/test_*.py dm/ios/tests/test_*.py dm/gfx/tests/test_*.py
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: no-bc-portable-test-logs
+          path: logs
+          retention-days: 7
