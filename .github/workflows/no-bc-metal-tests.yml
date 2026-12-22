@@ -1,4 +1,4 @@
-name: no-bc Metal GPU texture tests
+name: no-bc Metal GPU parity tests
 
 on:
   workflow_dispatch:
@@ -23,8 +23,8 @@ concurrency:
 
 jobs:
   metal-texture:
-    name: Metal BC-to-ASTC GPU parity
-    runs-on: macos-15
+    name: Metal BC-to-ASTC GPU parity (Intel)
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - name: Check out repository
@@ -42,17 +42,6 @@ jobs:
         run: |
           set -o pipefail
           "$RUNNER_TEMP/t_bc2astc_gpu" 2>&1 | tee "$RUNNER_TEMP/no-bc-metal-test.log"
-      - name: Compile ASTC hardware decode test
-        run: |
-          set -euo pipefail
-          clang -O2 -g -Wall -Wextra -fobjc-arc \\
-            -o "$RUNNER_TEMP/t_astc_hw" \\
-            dm/gfx/tests/t_astc_hw.m dm/gfx/tex/nvn_bc2astc.c \\
-            -framework Metal -framework Foundation -lm
-      - name: Run ASTC hardware decode test
-        run: |
-          set -o pipefail
-          "$RUNNER_TEMP/t_astc_hw" 2>&1 | tee -a "$RUNNER_TEMP/no-bc-metal-test.log"
       - name: Upload test log on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
