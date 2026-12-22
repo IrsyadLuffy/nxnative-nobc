@@ -17,18 +17,20 @@ permissions:
 
 concurrency:
   group: no-bc-ios-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   ios-build:
     name: Unsigned iOS app (synthetic modules, Swift and link)
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Report selected Xcode
+        run: xcodebuild -version
       - name: Install XcodeGen
         run: command -v xcodegen || brew install xcodegen
       - name: Build the production iOS project with synthetic inputs
