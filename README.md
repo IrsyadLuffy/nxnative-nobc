@@ -6,12 +6,12 @@
 > Bugs in this fork: [open an issue](https://github.com/mianmuhammadse/nxnative-nobc/issues) and attach the app's `Documents/log.txt`. Do not attach game files or keys.
 >
 > **What this fork adds**
-> - **iPhone 15 and other GPUs without BC texture support (A16).** BC1, BC2 and BC3 textures are transcoded to ASTC 4x4 on the GPU at upload, a quarter of the memory of RGBA8; BC4, BC5, BC6H, BC7 and 3D textures are decompressed. Tested on Metroid Dread and Breath of the Wild on an iPhone 15. The Vulkan layer (`dm/gfx/vk/hle_vk.m`) stores BC images the same way, with the same `DM_NO_BC_ASTC` setting; tested on Until Then (Godot) on an iPhone 15, and logs `[vk] no BC: …` at its first BC image. OpenGL games have no conversion yet. `DM_NO_BC_ASTC=all|bc1|0` selects the path, and `DM_TEST_NO_BC=1` forces it on a Mac for testing ([details](dm/gfx/tex/README.md)).
+> - **iPhones without BC texture support (A16 and earlier).** BC1, BC2 and BC3 textures are transcoded to ASTC 4x4 on the GPU at upload, a quarter of the memory of RGBA8; BC4, BC5, BC6H, BC7 and 3D textures are decompressed. Tested on Metroid Dread and Breath of the Wild on an iPhone 15. The Vulkan layer (`dm/gfx/vk/hle_vk.m`) stores BC images the same way, with the same `DM_NO_BC_ASTC` setting; tested on Until Then (Godot) on an iPhone 15, and logs `[vk] no BC: …` at its first BC image. OpenGL games have no conversion yet. `DM_NO_BC_ASTC=all|bc1|0` selects the path, and `DM_TEST_NO_BC=1` forces it on a Mac for testing ([details](dm/gfx/tex/README.md)).
 > - **Memory-pressure response on iOS.** Caches are trimmed on a system memory warning, a memory-pressure event or low headroom, and the memory log line counts pipelines, shaders, textures by format and unreferenced shared textures.
 > - **Frame rate Auto / 30 as a launcher setting** for games that step by elapsed time (Metroid Dread), `DM_FPS`.
 > - **Phone motion.** The iPhone's gyro and attitude (CoreMotion) drive the controller's motion, with a hold of L3 + R3 for one second to recenter. `DM_MOTION_FLIP` fixes the axes. Shaking the phone shakes the controller.
 >
-> Not every upstream game has been run on the A16: check each game's note for what was tested. Upstream's requirements below say A17 Pro or later; on this fork the games named in the Requirements section also run on an iPhone 15.
+> Not every upstream game has been run on the A16: check each game's note for what was tested. The A16 is the oldest iPhone generation validated so far for this fork's NVN No-BC path. A15 has the required Metal 4 GPU family on supported OS versions, but has not yet been validated with this runtime; do not treat it as supported until the device smoke test passes.
 
 <details>
 <summary><b>About nxnative</b> (upstream's introduction; click to expand)</summary>
@@ -123,7 +123,7 @@ Community projects build on nxnative with tools to turn your games into apps for
 ## Requirements
 
 - **Mac:** Apple silicon, macOS 26.6 or later. Building games requires Xcode 27.0 or later (Xcode 27.2 recommended/tested).
-- **iPhone:** A17 Pro chip or later, with iOS 26 or later. This fork also runs tested NVN games (Metroid Dread and Breath of the Wild) on the non-Pro iPhone 15 (A16), converting BC textures at runtime; Breath of the Wild needs the Increased Memory Limit entitlement. Vulkan games convert BC images the same way (Until Then, a Godot game, is the one tested on an iPhone 15; other Vulkan games have not been run on the A16). OpenGL games still require a GPU with BC support.
+- **iPhone:** iOS 26 or later. The oldest iPhone generation validated for NVN games in this fork is A16 (iPhone 15 / 15 Plus), which converts BC textures at runtime; Breath of the Wild needs the Increased Memory Limit entitlement. A15 devices may meet the Metal 4 hardware requirement, but are not yet validated and are not currently in the supported-device list. Vulkan games convert BC images the same way (Until Then, a Godot game, is the one tested on an iPhone 15; other Vulkan games have not been run on the A16). OpenGL games still require a GPU with BC support.
 - **iPad:** M1 chip or later, with iPadOS 26 or later.
 
 The games' textures are BC-compressed, which older iPhones cannot read. Switch 2 builds are tested on the Mac; check each game's note for device-specific validation.
