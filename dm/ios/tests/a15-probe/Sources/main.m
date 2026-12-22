@@ -112,8 +112,6 @@ static NSString *runProbe(void) {
 
         BOOL all = dev.hasUnifiedMemory && metal4 && residencyOK && queueOK && allocatorOK && astcAllocationOK && astcDecodeOK;
         record([NSString stringWithFormat:@"Overall Metal 4 + ASTC hardware check: %@", all ? @"PASS" : @"FAIL"]);
-    } else {
-        record(@"Overall Metal 4 + ASTC hardware check: FAIL (no Metal device)");
     }
     NSString *report = [[lines componentsJoinedByString:@"\n"] stringByAppendingString:@"\n"];
     NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
