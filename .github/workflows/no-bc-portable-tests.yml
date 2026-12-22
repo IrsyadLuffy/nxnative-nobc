@@ -12,6 +12,7 @@ on:
       - "dm/gfx/tools/**"
       - "dm/gfx/tests/**"
       - ".github/workflows/no-bc-portable-tests.yml"
+      - ".github/workflows/telegram-notify.yml"
   pull_request:
     paths:
       - "scripts/**"
