@@ -2,15 +2,6 @@ name: no-bc iOS build check (macOS fallback)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [no-bc]
-    paths:
-      - "dm/ios/**"
-      - "dm/host/**"
-      - "dm/gfx/**"
-      - "dm/mac/**"
-      - "scripts/**"
-      - ".github/workflows/no-bc-ios-build-fallback.yml"
 
 permissions:
   contents: read
