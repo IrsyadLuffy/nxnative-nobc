@@ -33,6 +33,15 @@ jobs:
         run: command -v xcodegen || brew install xcodegen
       - name: Report selected Xcode
         run: xcodebuild -version
+      - name: Validate iOS CPU target and unsigned IPA packaging on macOS
+        env:
+          DM_GAME: 010015100B514000
+        run: |
+          set -o pipefail
+          mkdir -p logs
+          python3 -m unittest discover -s dm/ios/tests -p 'test_cpu_target.py' -v 2>&1 | tee logs/ios-cpu-target.log
+          python3 -m unittest discover -s dm/ios/tests -p 'test_ipa_unsigned.py' -v 2>&1 | tee logs/ios-ipa-unsigned.log
+          python3 -m unittest discover -s dm/ios/tests -p 'test_entitlements.py' -v 2>&1 | tee logs/ios-entitlements.log
       - name: Build the production iOS project with synthetic inputs
         env:
           DM_GAME: 010015100B514000
