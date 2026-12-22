@@ -49,7 +49,7 @@ jobs:
           (cd "$RUNNER_TEMP/ipa" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/A15MetalProbe-unsigned.ipa" Payload)
           test -s "$GITHUB_WORKSPACE/A15MetalProbe-unsigned.ipa"
       - name: Upload diagnostic IPA
-        uses: actions/upload-artifact@cf430e030dd5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: A15MetalProbe-unsigned-ipa
           path: A15MetalProbe-unsigned.ipa
