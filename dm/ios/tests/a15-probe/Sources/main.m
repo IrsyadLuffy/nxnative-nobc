@@ -75,22 +75,27 @@ static NSString *runProbe(void) {
         record([NSString stringWithFormat:@"Metal 4 family: %@", metal4 ? @"SUPPORTED" : @"NOT SUPPORTED"]);
 
         NSError *error = nil;
-        id<MTLResidencySet> residency = nil;
+        BOOL residencyOK = NO;
+        BOOL queueOK = NO;
+        BOOL allocatorOK = NO;
         if (metal4) {
             MTLResidencySetDescriptor *rd = [MTLResidencySetDescriptor new];
             rd.initialCapacity = 8;
-            residency = [dev newResidencySetWithDescriptor:rd error:&error];
-            record([NSString stringWithFormat:@"Residency set: %@", residency ? @"CREATED" : [NSString stringWithFormat:@"FAILED (%@)", error.localizedDescription ?: @"no error detail"]]);
+            id<MTLResidencySet> residency = [dev newResidencySetWithDescriptor:rd error:&error];
+            residencyOK = (residency != nil);
+            record([NSString stringWithFormat:@"Residency set: %@", residencyOK ? @"CREATED" : [NSString stringWithFormat:@"FAILED (%@)", error.localizedDescription ?: @"no error detail"]]);
 
             error = nil;
             MTL4CommandQueueDescriptor *qd = [MTL4CommandQueueDescriptor new];
             id<MTL4CommandQueue> queue = [dev newMTL4CommandQueueWithDescriptor:qd error:&error];
-            record([NSString stringWithFormat:@"MTL4 command queue: %@", queue ? @"CREATED" : [NSString stringWithFormat:@"FAILED (%@)", error.localizedDescription ?: @"no error detail"]]);
+            queueOK = (queue != nil);
+            record([NSString stringWithFormat:@"MTL4 command queue: %@", queueOK ? @"CREATED" : [NSString stringWithFormat:@"FAILED (%@)", error.localizedDescription ?: @"no error detail"]]);
 
             error = nil;
             MTL4CommandAllocatorDescriptor *ad = [MTL4CommandAllocatorDescriptor new];
             id<MTL4CommandAllocator> allocator = [dev newCommandAllocatorWithDescriptor:ad error:&error];
-            record([NSString stringWithFormat:@"MTL4 command allocator: %@", allocator ? @"CREATED" : [NSString stringWithFormat:@"FAILED (%@)", error.localizedDescription ?: @"no error detail"]]);
+            allocatorOK = (allocator != nil);
+            record([NSString stringWithFormat:@"MTL4 command allocator: %@", allocatorOK ? @"CREATED" : [NSString stringWithFormat:@"FAILED (%@)", error.localizedDescription ?: @"no error detail"]]);
         } else {
             record(@"SKIP: Metal 4 objects require Metal 4 family");
         }
@@ -99,12 +104,17 @@ static NSString *runProbe(void) {
         td.storageMode = MTLStorageModeShared;
         td.usage = MTLTextureUsageShaderRead;
         id<MTLTexture> astc = [dev newTextureWithDescriptor:td];
-        record([NSString stringWithFormat:@"ASTC 4x4 LDR texture allocation: %@", astc ? @"PASS" : @"FAIL"]);
-        record(runASTCDecodeTest(dev));
-    }
+        BOOL astcAllocationOK = (astc != nil);
+        record([NSString stringWithFormat:@"ASTC 4x4 LDR texture allocation: %@", astcAllocationOK ? @"PASS" : @"FAIL"]);
+        NSString *decodeResult = runASTCDecodeTest(dev);
+        BOOL astcDecodeOK = [decodeResult hasPrefix:@"ASTC GPU decode/sample/readback: PASS"];
+        record(decodeResult);
 
-    BOOL all = dev && dev.hasUnifiedMemory && [dev supportsFamily:MTLGPUFamilyMetal4];
-    record([NSString stringWithFormat:@"Overall Metal 4 hardware/resource check: %@", all ? @"PASS" : @"FAIL"]);
+        BOOL all = dev.hasUnifiedMemory && metal4 && residencyOK && queueOK && allocatorOK && astcAllocationOK && astcDecodeOK;
+        record([NSString stringWithFormat:@"Overall Metal 4 + ASTC hardware check: %@", all ? @"PASS" : @"FAIL"]);
+    } else {
+        record(@"Overall Metal 4 + ASTC hardware check: FAIL (no Metal device)");
+    }
     NSString *report = [[lines componentsJoinedByString:@"\n"] stringByAppendingString:@"\n"];
     NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
     [report writeToFile:[docs stringByAppendingPathComponent:@"metal-report.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
