@@ -9,7 +9,7 @@ targets:
     sources:
       - path: Sources
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: org.nxnative.A15MetalProbe
+      PRODUCT_BUNDLE_IDENTIFIER: org.nxnative.a15metalprobe
       PRODUCT_NAME: A15MetalProbe
       SWIFT_VERSION: "5.0"
       TARGETED_DEVICE_FAMILY: "1,2"
