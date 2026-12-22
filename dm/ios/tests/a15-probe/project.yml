@@ -8,7 +8,7 @@ targets:
     platform: iOS
     sources:
       - path: Sources
-      - path: ../../../gfx/tex/nvn_bc2astc.c
+      - path: ../../../../gfx/tex/nvn_bc2astc.c
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.nxnative.a15metalprobe
       PRODUCT_NAME: A15MetalProbe
