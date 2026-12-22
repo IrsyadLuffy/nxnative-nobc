@@ -1,4 +1,4 @@
-name: no-bc iOS build check
+name: no-bc iOS build check (Intel reliable runner)
 
 on:
   workflow_dispatch:
@@ -16,13 +16,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: no-bc-ios-build-${{ github.ref }}
+  group: no-bc-ios-build-intel-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   ios-build:
     name: Unsigned iOS app (synthetic modules, Swift and link)
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - name: Check out repository
@@ -33,12 +33,20 @@ jobs:
         run: xcodebuild -version
       - name: Install XcodeGen
         run: command -v xcodegen || brew install xcodegen
-      - name: Build the production iOS project with synthetic inputs
+      - name: Validate iOS CPU target and unsigned IPA packaging
         env:
           DM_GAME: 010015100B514000
         run: |
           set -o pipefail
           mkdir -p logs
+          python3 -m unittest discover -s dm/ios/tests -p 'test_cpu_target.py' -v 2>&1 | tee logs/ios-cpu-target.log
+          python3 -m unittest discover -s dm/ios/tests -p 'test_ipa_unsigned.py' -v 2>&1 | tee logs/ios-ipa-unsigned.log
+          python3 -m unittest discover -s dm/ios/tests -p 'test_entitlements.py' -v 2>&1 | tee logs/ios-entitlements.log
+      - name: Build the production iOS project with synthetic inputs
+        env:
+          DM_GAME: 010015100B514000
+        run: |
+          set -o pipefail
           python3 dm/ios/tools/build_smoke.py --output "$RUNNER_TEMP/ios-smoke" 2>&1 | tee logs/ios-build.log
       - name: Upload build log on failure
         if: failure()
