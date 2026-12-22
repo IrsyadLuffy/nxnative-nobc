@@ -21,8 +21,8 @@ concurrency:
 
 jobs:
   ios-build:
-    name: Unsigned iOS app (macOS 26 fallback)
-    runs-on: macos-26
+    name: Unsigned iOS app (macOS 26 Intel fallback)
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - name: Check out repository
