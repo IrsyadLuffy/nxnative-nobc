@@ -1,4 +1,4 @@
-name: no-bc iOS build check (macOS 15 comparison)
+name: no-bc iOS build check (macOS 15 Intel comparison)
 
 on:
   workflow_dispatch:
@@ -21,8 +21,8 @@ concurrency:
 
 jobs:
   ios-build:
-    name: Unsigned iOS app (macOS 15 comparison)
-    runs-on: macos-15
+    name: Unsigned iOS app (macOS 15 Intel comparison)
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - name: Check out repository
