@@ -27,12 +27,13 @@ static NSString *runASTCDecodeTest(id<MTLDevice> dev) {
         uint8_t bc[16] = {0};
         // Construct valid deterministic blocks. BC1 is solid red; BC2 uses
         // explicit opaque alpha; BC3 uses equal opaque alpha endpoints.
-        bc[0] = 0x00; bc[1] = 0xF8;
-        bc[2] = 0x00; bc[3] = 0xF8;
+        const NSUInteger colorOffset = kinds[test] == 1 ? 0 : 8;
+        bc[colorOffset + 0] = 0x00; bc[colorOffset + 1] = 0xF8;
+        bc[colorOffset + 2] = 0x00; bc[colorOffset + 3] = 0xF8;
         if (kinds[test] == 2) {
             for (NSUInteger i = 0; i < 8; i++) bc[i] = 0xFF;
         } else if (kinds[test] == 3) {
-            bc[0] = 0xFF; bc[1] = 0x00;
+            bc[0] = 0xFF; bc[1] = 0xFF;
             for (NSUInteger i = 2; i < 8; i++) bc[i] = 0;
         }
         uint8_t astc[16] = {0};
