@@ -29,7 +29,7 @@ echo "identity: $(python3 -I "$(dirname "$0")/../dm/tools/romfs_image.py" --iden
 # the whole file into its own memory: a 26 GB image filled a 16 GB Mac's swap, macOS asked to quit applications and killed the service ("The connection was interrupted";
 # docs/reference/packing.md). AFC writes Documents/romfs.img.part, which main.m never takes, and renames it once the device holds all of it: afcclient exits 0 even when a
 # command fails, so the size on the device decides. ROMFS_PUSH_VIA=afc / devicectl chooses (default: afc when afcclient is installed).
-size=$(stat -f %z "$img")
+size=$(wc -c < "$img" | tr -d '[:space:]')
 via=${ROMFS_PUSH_VIA:-auto}
 if [ "$via" = auto ]; then if command -v afcclient > /dev/null; then via=afc; else via=devicectl; fi; fi
 if [ "$via" = afc ]; then
