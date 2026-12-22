@@ -23,7 +23,7 @@ concurrency:
 jobs:
   metal-texture:
     name: Metal BC-to-ASTC GPU parity
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - name: Check out repository
