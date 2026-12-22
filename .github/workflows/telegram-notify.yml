@@ -7,6 +7,13 @@ on:
       - Package extraction tests
       - Shader and rewriter tests
       - no-bc portable integration tests
+      - no-bc Metal GPU texture tests
+      - no-bc iOS build check
+      - no-bc iOS build check (macOS fallback)
+      - tests
+      - fuzz
+      - lint-c
+      - lint-python
     types: [completed]
     branches: [no-bc]
 
@@ -45,11 +52,16 @@ jobs:
             failure) STATUS="❌ FAILED" ;;
             cancelled) STATUS="⚪ CANCELLED" ;;
             timed_out) STATUS="⏱️ TIMED OUT" ;;
-            *) STATUS="ℹ️ ${CONCLUSION}" ;;
+            action_required) STATUS="🟠 ACTION REQUIRED" ;;
+            neutral) STATUS="➖ NEUTRAL" ;;
+            skipped) STATUS="⏭️ SKIPPED" ;;
+            startup_failure) STATUS="🚨 STARTUP FAILURE" ;;
+            stale) STATUS="⌛ STALE" ;;
+            *) STATUS="ℹ️ ${CONCLUSION:-UNKNOWN}" ;;
           esac
 
           SHORT_COMMIT="${COMMIT:0:7}"
-          MESSAGE="$(printf '%s\n' \
+          MESSAGE="$(printf '%s\\n' \
             "NXNative CI update" \
             "" \
             "${STATUS}" \
