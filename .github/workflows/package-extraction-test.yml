@@ -30,6 +30,10 @@ on:
       - "dm/tools/tests/test_nsp_romfs.py"
       - "dm/tools/tests/test_romfs_read.py"
       - "dm/tools/tests/test_romfs_image.py"
+      - "dm/tools/nx_extract/Program.cs"
+      - "dm/tools/nx_extract/nx_extract.csproj"
+      - "dm/tools/tests/test_pfs0_storage.py"
+      - "dm/tools/tests/fixtures/Pfs0StorageTests.cs"
       - ".github/workflows/package-extraction-test.yml"
 
 permissions:
