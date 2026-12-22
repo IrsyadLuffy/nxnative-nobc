@@ -2,6 +2,7 @@
 #import <Metal/Metal.h>
 #import <math.h>
 #import "../../../../gfx/tex/nvn_bc2astc.h"
+#import "../../../../gfx/tex/bc2astc_msl.h"
 
 static NSString *runASTCDecodeTest(id<MTLDevice> dev) {
     if (!dev) return @"ASTC GPU decode: SKIP (no Metal device)";
@@ -84,6 +85,92 @@ static NSString *runASTCDecodeTest(id<MTLDevice> dev) {
     return [NSString stringWithFormat:@"ASTC hardware decode suite: %@\n%@", allPassed ? @"PASS" : @"FAIL", [results componentsJoinedByString:@"\n"]];
 }
 
+
+static uint32_t probeNext(uint32_t *state) {
+    uint32_t x = *state;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    *state = x;
+    return x;
+}
+
+static NSString *runGPUTranscodeTest(id<MTLDevice> dev) {
+    NSError *error = nil;
+    id<MTLLibrary> library = [dev newLibraryWithSource:@(nvn_bca_msl) options:nil error:&error];
+    if (!library) return [NSString stringWithFormat:@"GPU BC→ASTC kernel: FAIL (MSL compile: %@)", error.localizedDescription ?: @"unknown"];
+    id<MTLFunction> function = [library newFunctionWithName:@"bca"];
+    id<MTLComputePipelineState> pipeline = [dev newComputePipelineStateWithFunction:function error:&error];
+    if (!pipeline) return [NSString stringWithFormat:@"GPU BC→ASTC kernel: FAIL (pipeline: %@)", error.localizedDescription ?: @"unknown"];
+    id<MTLCommandQueue> queue = [dev newCommandQueue];
+    if (!queue) return @"GPU BC→ASTC kernel: FAIL (command queue)";
+
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    BOOL allPassed = YES;
+    const uint32_t nbx = 64, nby = 64, count = nbx * nby;
+    for (uint32_t kind = 1; kind <= 3; kind++) {
+        const uint32_t bytesPerBlock = kind == 1 ? 8 : 16;
+        const size_t inputSize = (size_t)count * bytesPerBlock;
+        const size_t outputSize = (size_t)count * 16;
+        uint8_t *input = calloc(1, inputSize);
+        uint8_t *reference = malloc(outputSize);
+        if (!input || !reference) {
+            free(input); free(reference);
+            allPassed = NO;
+            [lines addObject:[NSString stringWithFormat:@"BC%u GPU transcoder: FAIL (host allocation)", kind]];
+            continue;
+        }
+        uint32_t seed = 0x9E3779B9u ^ (kind * 0x85EBCA6Bu);
+        for (uint32_t i = 0; i < count; i++) {
+            uint8_t block[16] = {0};
+            for (uint32_t j = 0; j < bytesPerBlock; j++) block[j] = (uint8_t)probeNext(&seed);
+            // Mix deterministic edge cases with random blocks.
+            if ((i % 8) == 0) {
+                uint8_t *c = kind == 1 ? block : block + 8;
+                c[0] = 0x00; c[1] = 0xF8; c[2] = 0x1F; c[3] = 0x00;
+                for (uint32_t j = 4; j < 8; j++) c[j] = (uint8_t)(0x55u * (i & 3u));
+            }
+            if (kind == 2 && (i % 8) == 1) memset(block, 0xFF, 8);
+            if (kind == 3 && (i % 8) == 1) { block[0] = 255; block[1] = 255; memset(block + 2, 0, 6); }
+            memcpy(input + (size_t)i * bytesPerBlock, block, bytesPerBlock);
+            nvn_bc2astc_block((int)kind, block, reference + (size_t)i * 16);
+        }
+
+        id<MTLBuffer> source = [dev newBufferWithBytes:input length:inputSize options:MTLResourceStorageModeShared];
+        id<MTLBuffer> destination = [dev newBufferWithLength:outputSize options:MTLResourceStorageModeShared];
+        if (!source || !destination) {
+            free(input); free(reference);
+            allPassed = NO;
+            [lines addObject:[NSString stringWithFormat:@"BC%u GPU transcoder: FAIL (Metal buffer allocation)", kind]];
+            continue;
+        }
+        memset(destination.contents, 0xCD, outputSize);
+        uint32_t params[7] = {0, nbx * bytesPerBlock, 0, nbx * 16, nbx, nby, kind};
+        id<MTLCommandBuffer> command = [queue commandBuffer];
+        id<MTLComputeCommandEncoder> encoder = [command computeCommandEncoder];
+        [encoder setComputePipelineState:pipeline];
+        [encoder setBuffer:source offset:0 atIndex:0];
+        [encoder setBytes:params length:sizeof(params) atIndex:1];
+        [encoder setBuffer:destination offset:0 atIndex:2];
+        [encoder dispatchThreads:MTLSizeMake(nbx, nby, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
+        [encoder endEncoding];
+        [command commit];
+        [command waitUntilCompleted];
+
+        if (command.status != MTLCommandBufferStatusCompleted) {
+            allPassed = NO;
+            [lines addObject:[NSString stringWithFormat:@"BC%u GPU transcoder: FAIL (%@)", kind, command.error.localizedDescription ?: @"command not completed"]];
+        } else {
+            const uint8_t *actual = (const uint8_t *)destination.contents;
+            size_t mismatches = 0, first = SIZE_MAX;
+            for (size_t i = 0; i < outputSize; i++) if (actual[i] != reference[i]) { if (first == SIZE_MAX) first = i; mismatches++; }
+            BOOL passed = mismatches == 0;
+            allPassed &= passed;
+            [lines addObject:[NSString stringWithFormat:@"BC%u GPU vs CPU: %@ (%u blocks, %zu byte mismatches%@)", kind, passed ? @"PASS" : @"FAIL", count, mismatches, passed ? @"" : [NSString stringWithFormat:@", first byte %zu", first]]];
+        }
+        free(input); free(reference);
+    }
+    return [NSString stringWithFormat:@"Production Metal bca kernel parity: %@\n%@", allPassed ? @"PASS" : @"FAIL", [lines componentsJoinedByString:@"\n"]];
+}
+
 static NSString *runProbe(void) {
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
     void (^record)(NSString *) = ^(NSString *s) { [lines addObject:s]; NSLog(@"%@", s); };
@@ -133,6 +220,8 @@ static NSString *runProbe(void) {
         BOOL astcAllocationOK = (astc != nil);
         record([NSString stringWithFormat:@"ASTC 4x4 LDR texture allocation: %@", astcAllocationOK ? @"PASS" : @"FAIL"]);
         NSString *decodeResult = runASTCDecodeTest(dev);
+        NSString *gpuTranscodeResult = runGPUTranscodeTest(dev);
+        record(gpuTranscodeResult);
         BOOL astcDecodeOK = [decodeResult hasPrefix:@"ASTC hardware decode suite: PASS"];
         record(decodeResult);
 
