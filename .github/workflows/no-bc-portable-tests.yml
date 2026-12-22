@@ -8,6 +8,7 @@ on:
       - "scripts/**"
       - "dm/tools/**"
       - "dm/ios/**"
+      - "dm/games/**"
       - "dm/gfx/tools/**"
       - "dm/gfx/tests/**"
       - ".github/workflows/no-bc-portable-tests.yml"
