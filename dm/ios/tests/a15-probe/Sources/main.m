@@ -1,5 +1,61 @@
 #import <UIKit/UIKit.h>
 #import <Metal/Metal.h>
+#import "../../../gfx/tex/nvn_bc2astc.h"
+
+static NSString *runASTCDecodeTest(id<MTLDevice> dev) {
+    if (!dev) return @"ASTC GPU decode: SKIP (no Metal device)";
+
+    // A BC1 block with identical red endpoints and zero indices transcodes
+    // to a valid constant-colour ASTC 4x4 LDR void-extent block.
+    uint8_t bc[16] = {0};
+    bc[0] = 0x00; bc[1] = 0xF8; // RGB565 red endpoint
+    bc[2] = 0x00; bc[3] = 0xF8; // same endpoint
+    uint8_t astc[16] = {0};
+    nvn_bc2astc_block(1, bc, astc);
+
+    MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatASTC_4x4_LDR width:4 height:4 mipmapped:NO];
+    td.storageMode = MTLStorageModeShared;
+    td.usage = MTLTextureUsageShaderRead;
+    id<MTLTexture> texture = [dev newTextureWithDescriptor:td];
+    if (!texture) return @"ASTC GPU decode: FAIL (texture creation)";
+    [texture replaceRegion:MTLRegionMake2D(0, 0, 4, 4) mipmapLevel:0 withBytes:astc bytesPerRow:16];
+
+    NSString *msl = @"#include <metal_stdlib>\nusing namespace metal;\nkernel void readASTC(texture2d<float, access::read> tex [[texture(0)]], device float4 *out [[buffer(0)]], uint2 gid [[thread_position_in_grid]]) { if (gid.x < 4 && gid.y < 4) out[gid.y * 4 + gid.x] = tex.read(gid); }\n";
+    NSError *error = nil;
+    id<MTLLibrary> library = [dev newLibraryWithSource:msl options:nil error:&error];
+    if (!library) return [NSString stringWithFormat:@"ASTC GPU decode: FAIL (shader compile: %@)", error.localizedDescription ?: @"unknown"];
+    id<MTLFunction> function = [library newFunctionWithName:@"readASTC"];
+    id<MTLComputePipelineState> pipeline = [dev newComputePipelineStateWithFunction:function error:&error];
+    if (!pipeline) return [NSString stringWithFormat:@"ASTC GPU decode: FAIL (pipeline: %@)", error.localizedDescription ?: @"unknown"];
+    id<MTLCommandQueue> queue = [dev newCommandQueue];
+    if (!queue) return @"ASTC GPU decode: FAIL (command queue)";
+    id<MTLBuffer> output = [dev newBufferWithLength:16 * sizeof(vector_float4) options:MTLResourceStorageModeShared];
+    if (!output) return @"ASTC GPU decode: FAIL (readback buffer)";
+    id<MTLCommandBuffer> command = [queue commandBuffer];
+    id<MTLComputeCommandEncoder> encoder = [command computeCommandEncoder];
+    [encoder setComputePipelineState:pipeline];
+    [encoder setTexture:texture atIndex:0];
+    [encoder setBuffer:output offset:0 atIndex:0];
+    [encoder dispatchThreads:MTLSizeMake(4, 4, 1) threadsPerThreadgroup:MTLSizeMake(4, 4, 1)];
+    [encoder endEncoding];
+    [command commit];
+    [command waitUntilCompleted];
+    if (command.status != MTLCommandBufferStatusCompleted)
+        return [NSString stringWithFormat:@"ASTC GPU decode: FAIL (GPU command: %@)", command.error.localizedDescription ?: @"not completed"];
+
+    const vector_float4 *pixels = (const vector_float4 *)output.contents;
+    float maxError = 0.0f;
+    for (NSUInteger i = 0; i < 16; i++) {
+        const float expected[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+        for (NSUInteger channel = 0; channel < 4; channel++) {
+            float delta = fabsf(pixels[i][channel] - expected[channel]);
+            if (delta > maxError) maxError = delta;
+        }
+    }
+    if (maxError > 0.02f)
+        return [NSString stringWithFormat:@"ASTC GPU decode: FAIL (red-block max error %.5f)", maxError];
+    return [NSString stringWithFormat:@"ASTC GPU decode/sample/readback: PASS (16/16 texels, max error %.5f)", maxError];
+}
 
 static NSString *runProbe(void) {
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
@@ -43,6 +99,7 @@ static NSString *runProbe(void) {
         td.usage = MTLTextureUsageShaderRead;
         id<MTLTexture> astc = [dev newTextureWithDescriptor:td];
         record([NSString stringWithFormat:@"ASTC 4x4 LDR texture allocation: %@", astc ? @"PASS" : @"FAIL"]);
+        record(runASTCDecodeTest(dev));
     }
 
     BOOL all = dev && dev.hasUnifiedMemory && [dev supportsFamily:MTLGPUFamilyMetal4];
