@@ -1,4 +1,4 @@
-name: no-bc iOS build check (Intel reliable runner)
+name: no-bc iOS build check (Apple Silicon primary)
 
 on:
   workflow_dispatch:
@@ -16,13 +16,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: no-bc-ios-build-intel-${{ github.ref }}
+  group: no-bc-ios-build-apple-silicon-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   ios-build:
     name: Unsigned iOS app (synthetic modules, Swift and link)
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - name: Check out repository
