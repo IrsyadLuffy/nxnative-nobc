@@ -48,6 +48,44 @@ jobs:
         run: |
           set -o pipefail
           python3 dm/ios/tools/build_smoke.py --output "$RUNNER_TEMP/ios-smoke" 2>&1 | tee logs/ios-build.log
+      - name: Sign and package synthetic unsigned IPA
+        env:
+          APP: ${{ runner.temp }}/ios-smoke/derived/Build/Products/Release-iphoneos/DmIOS.app
+          IPA: ${{ runner.temp }}/NXNative-NoBC-Synthetic.ipa
+        run: |
+          set -euo pipefail
+          test -d "$APP"
+          EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          test -f "$APP/$EXE"
+          cat > "$RUNNER_TEMP/NXNative.entitlements" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>com.apple.developer.kernel.increased-memory-limit</key><true/>
+          </dict></plist>
+          PLIST
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/NXNative.entitlements" "$APP/$EXE"
+          codesign -d --entitlements - "$APP/$EXE" > "$RUNNER_TEMP/signed-entitlements.txt" 2>&1
+          grep -q 'com.apple.developer.kernel.increased-memory-limit' "$RUNNER_TEMP/signed-entitlements.txt"
+          python3 dm/ios/tools/pack_ipa.py "$IPA" "Payload/DmIOS.app=$APP"
+          python3 - "$IPA" <<'PY'
+          import sys, zipfile
+          ipa = sys.argv[1]
+          with zipfile.ZipFile(ipa) as z:
+              bad = z.testzip()
+              assert bad is None, f"corrupt IPA member: {bad}"
+              names = set(z.namelist())
+              assert "Payload/DmIOS.app/Info.plist" in names
+              assert any(n.startswith("Payload/DmIOS.app/") and n.rsplit("/", 1)[-1] for n in names)
+              print(f"Validated synthetic IPA: {ipa} ({len(names)} entries)")
+          PY
+      - name: Upload synthetic IPA artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: NXNative-NoBC-Synthetic-IPA
+          path: ${{ runner.temp }}/NXNative-NoBC-Synthetic.ipa
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
