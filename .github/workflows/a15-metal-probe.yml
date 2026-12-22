@@ -1,0 +1,56 @@
+name: A15 Metal 4 device probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [no-bc]
+    paths:
+      - "dm/ios/tests/a15-probe/**"
+      - ".github/workflows/a15-metal-probe.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a15-metal-probe-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-probe:
+    name: Build unsigned device diagnostic IPA
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e030dd5b0abf93d22962f4752f3646cd9
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: dm/ios/tests/a15-probe
+        run: xcodegen generate
+      - name: Build unsigned iOS app
+        working-directory: dm/ios/tests/a15-probe
+        run: |
+          set -o pipefail
+          xcodebuild -project A15MetalProbe.xcodeproj -scheme A15MetalProbe \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/a15-probe-derived" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            build | tee "$RUNNER_TEMP/a15-probe-build.log"
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/a15-probe-derived/Build/Products/Release-iphoneos/A15MetalProbe.app"
+          test -d "$APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/A15MetalProbe-unsigned.ipa" Payload)
+          test -s "$GITHUB_WORKSPACE/A15MetalProbe-unsigned.ipa"
+      - name: Upload diagnostic IPA
+        uses: actions/upload-artifact@cf430e030dd5b0abf93d22962f4752f3646cd9
+        with:
+          name: A15MetalProbe-unsigned-ipa
+          path: A15MetalProbe-unsigned.ipa
+          retention-days: 7
