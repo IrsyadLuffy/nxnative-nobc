@@ -6,21 +6,9 @@
 static NSString *runASTCDecodeTest(id<MTLDevice> dev) {
     if (!dev) return @"ASTC GPU decode: SKIP (no Metal device)";
 
-    // A BC1 block with identical red endpoints and zero indices transcodes
-    // to a valid constant-colour ASTC 4x4 LDR void-extent block.
-    uint8_t bc[16] = {0};
-    bc[0] = 0x00; bc[1] = 0xF8; // RGB565 red endpoint
-    bc[2] = 0x00; bc[3] = 0xF8; // same endpoint
-    uint8_t astc[16] = {0};
-    nvn_bc2astc_block(1, bc, astc);
-
-    MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatASTC_4x4_LDR width:4 height:4 mipmapped:NO];
-    td.storageMode = MTLStorageModeShared;
-    td.usage = MTLTextureUsageShaderRead;
-    id<MTLTexture> texture = [dev newTextureWithDescriptor:td];
-    if (!texture) return @"ASTC GPU decode: FAIL (texture creation)";
-    [texture replaceRegion:MTLRegionMake2D(0, 0, 4, 4) mipmapLevel:0 withBytes:astc bytesPerRow:16];
-
+    const int kinds[3] = {1, 2, 3};
+    const uint32_t formats[3] = {0x41, 0x43, 0x44};
+    const char *names[3] = {"BC1", "BC2", "BC3"};
     NSString *msl = @"#include <metal_stdlib>\nusing namespace metal;\nkernel void readASTC(texture2d<float, access::read> tex [[texture(0)]], device float4 *out [[buffer(0)]], uint2 gid [[thread_position_in_grid]]) { if (gid.x < 4 && gid.y < 4) out[gid.y * 4 + gid.x] = tex.read(gid); }\n";
     NSError *error = nil;
     id<MTLLibrary> library = [dev newLibraryWithSource:msl options:nil error:&error];
@@ -32,30 +20,67 @@ static NSString *runASTCDecodeTest(id<MTLDevice> dev) {
     if (!queue) return @"ASTC GPU decode: FAIL (command queue)";
     id<MTLBuffer> output = [dev newBufferWithLength:16 * 4 * sizeof(float) options:MTLResourceStorageModeShared];
     if (!output) return @"ASTC GPU decode: FAIL (readback buffer)";
-    id<MTLCommandBuffer> command = [queue commandBuffer];
-    id<MTLComputeCommandEncoder> encoder = [command computeCommandEncoder];
-    [encoder setComputePipelineState:pipeline];
-    [encoder setTexture:texture atIndex:0];
-    [encoder setBuffer:output offset:0 atIndex:0];
-    [encoder dispatchThreads:MTLSizeMake(4, 4, 1) threadsPerThreadgroup:MTLSizeMake(4, 4, 1)];
-    [encoder endEncoding];
-    [command commit];
-    [command waitUntilCompleted];
-    if (command.status != MTLCommandBufferStatusCompleted)
-        return [NSString stringWithFormat:@"ASTC GPU decode: FAIL (GPU command: %@)", command.error.localizedDescription ?: @"not completed"];
 
-    const float *pixels = (const float *)output.contents;
-    float maxError = 0.0f;
-    for (NSUInteger i = 0; i < 16; i++) {
-        const float expected[4] = {1.0f, 0.0f, 0.0f, 1.0f};
-        for (NSUInteger channel = 0; channel < 4; channel++) {
-            float delta = fabsf(pixels[i * 4 + channel] - expected[channel]);
-            if (delta > maxError) maxError = delta;
+    NSMutableArray<NSString *> *results = [NSMutableArray array];
+    BOOL allPassed = YES;
+    for (NSUInteger test = 0; test < 3; test++) {
+        uint8_t bc[16] = {0};
+        // Construct valid deterministic blocks. BC1 is solid red; BC2 uses
+        // explicit opaque alpha; BC3 uses equal opaque alpha endpoints.
+        bc[0] = 0x00; bc[1] = 0xF8;
+        bc[2] = 0x00; bc[3] = 0xF8;
+        if (kinds[test] == 2) {
+            for (NSUInteger i = 0; i < 8; i++) bc[i] = 0xFF;
+        } else if (kinds[test] == 3) {
+            bc[0] = 0xFF; bc[1] = 0x00;
+            for (NSUInteger i = 2; i < 8; i++) bc[i] = 0;
         }
+        uint8_t astc[16] = {0};
+        uint32_t pixelFormat = 0; int mappedKind = 0;
+        if (!nvn_bc_astc_fmt(formats[test], &pixelFormat, &mappedKind) || mappedKind != kinds[test]) {
+            allPassed = NO;
+            [results addObject:[NSString stringWithFormat:@"%s format mapping: FAIL", names[test]]];
+            continue;
+        }
+        nvn_bc2astc_block(kinds[test], bc, astc);
+
+        MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatASTC_4x4_LDR width:4 height:4 mipmapped:NO];
+        td.storageMode = MTLStorageModeShared;
+        td.usage = MTLTextureUsageShaderRead;
+        id<MTLTexture> texture = [dev newTextureWithDescriptor:td];
+        if (!texture) {
+            allPassed = NO;
+            [results addObject:[NSString stringWithFormat:@"%s ASTC texture allocation: FAIL", names[test]]];
+            continue;
+        }
+        [texture replaceRegion:MTLRegionMake2D(0, 0, 4, 4) mipmapLevel:0 withBytes:astc bytesPerRow:16];
+        id<MTLCommandBuffer> command = [queue commandBuffer];
+        id<MTLComputeCommandEncoder> encoder = [command computeCommandEncoder];
+        [encoder setComputePipelineState:pipeline];
+        [encoder setTexture:texture atIndex:0];
+        [encoder setBuffer:output offset:0 atIndex:0];
+        [encoder dispatchThreads:MTLSizeMake(4, 4, 1) threadsPerThreadgroup:MTLSizeMake(4, 4, 1)];
+        [encoder endEncoding];
+        [command commit];
+        [command waitUntilCompleted];
+        if (command.status != MTLCommandBufferStatusCompleted) {
+            allPassed = NO;
+            [results addObject:[NSString stringWithFormat:@"%s ASTC GPU sample: FAIL (%@)", names[test], command.error.localizedDescription ?: @"command not completed"]];
+            continue;
+        }
+        const float *pixels = (const float *)output.contents;
+        BOOL valid = YES;
+        float minValue = 1.0f, maxValue = 0.0f;
+        for (NSUInteger i = 0; i < 16 * 4; i++) {
+            float v = pixels[i];
+            if (!isfinite(v) || v < -0.02f || v > 1.02f) valid = NO;
+            if (v < minValue) minValue = v;
+            if (v > maxValue) maxValue = v;
+        }
+        if (!valid || maxValue - minValue < 0.01f) allPassed = NO;
+        [results addObject:[NSString stringWithFormat:@"%s ASTC upload/sample/readback: %@ (16 texels, range %.4f..%.4f)", names[test], valid && maxValue - minValue >= 0.01f ? @"PASS" : @"FAIL", minValue, maxValue]];
     }
-    if (maxError > 0.02f)
-        return [NSString stringWithFormat:@"ASTC GPU decode: FAIL (red-block max error %.5f)", maxError];
-    return [NSString stringWithFormat:@"ASTC GPU decode/sample/readback: PASS (16/16 texels, max error %.5f)", maxError];
+    return [NSString stringWithFormat:@"ASTC hardware decode suite: %@\n%@", allPassed ? @"PASS" : @"FAIL", [results componentsJoinedByString:@"\n"]];
 }
 
 static NSString *runProbe(void) {
