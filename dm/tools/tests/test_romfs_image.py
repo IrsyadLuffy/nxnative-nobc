@@ -325,6 +325,9 @@ class DlcTransfers(unittest.TestCase):
         (bin_dir / 'afcclient').write_text(FAKE_AFC); (bin_dir / 'afcclient').chmod(0o755)
         self.xcrun_calls = self.root / 'xcrun-calls'
         (bin_dir / 'xcrun').write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$XCRUN_CALLS"\n'); (bin_dir / 'xcrun').chmod(0o755)
+        # devicectl's memory guard asks macOS sysctl; provide a deterministic macOS-like value on Linux CI.
+        (bin_dir / 'sysctl').write_text('#!/bin/sh\n[ "$1" = "-n" ] && [ "$2" = "hw.memsize" ] || exit 1\necho 17179869184\n')
+        (bin_dir / 'sysctl').chmod(0o755)
         self.env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ['PATH'], AFC_DEVICE=str(self.device),
                         AFC_CALLS=str(self.root / 'afc-calls'), XCRUN_CALLS=str(self.xcrun_calls), TMPDIR=str(self.scratch))
         self.env.pop('ROMFS_PUSH_VIA', None)
