@@ -1,0 +1,65 @@
+name: Telegram project updates
+
+on:
+  workflow_run:
+    workflows:
+      - Decoder test
+      - Package extraction tests
+      - Shader and rewriter tests
+      - no-bc portable integration tests
+    types: [completed]
+    branches: [no-bc]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  notify:
+    name: Send workflow result to Telegram
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Send Telegram notification
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TELEGRAM_BOT_TOKEN}" ] || [ -z "${TELEGRAM_CHAT_ID}" ]; then
+            echo "::error::Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID repository secret."
+            exit 1
+          fi
+
+          case "${CONCLUSION}" in
+            success) STATUS="✅ PASSED" ;;
+            failure) STATUS="❌ FAILED" ;;
+            cancelled) STATUS="⚪ CANCELLED" ;;
+            timed_out) STATUS="⏱️ TIMED OUT" ;;
+            *) STATUS="ℹ️ ${CONCLUSION}" ;;
+          esac
+
+          SHORT_COMMIT="${COMMIT:0:7}"
+          MESSAGE="$(printf '%s\n' \
+            "NXNative CI update" \
+            "" \
+            "${STATUS}" \
+            "Workflow: ${WORKFLOW_NAME}" \
+            "Branch: ${BRANCH}" \
+            "Commit: ${SHORT_COMMIT}" \
+            "" \
+            "Details: ${RUN_URL}")"
+
+          jq -n \
+            --arg chat_id "${TELEGRAM_CHAT_ID}" \
+            --arg text "${MESSAGE}" \
+            '{chat_id: $chat_id, text: $text, disable_web_page_preview: true}' |
+            curl --fail-with-body --silent --show-error \
+              --request POST \
+              "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --header "Content-Type: application/json" \
+              --data-binary @-
