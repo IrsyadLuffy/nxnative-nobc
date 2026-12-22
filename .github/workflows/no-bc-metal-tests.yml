@@ -1,0 +1,50 @@
+name: no-bc Metal GPU texture tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [no-bc]
+    paths:
+      - "dm/gfx/tests/t_bc2astc_gpu.m"
+      - "dm/gfx/tex/bc2astc_msl.h"
+      - "dm/gfx/tex/bc2astc_body.inc"
+      - "dm/gfx/tex/bc2astc_core.h"
+      - "dm/gfx/tex/nvn_bc2astc.c"
+      - "dm/gfx/tex/nvn_bc2astc.h"
+      - ".github/workflows/no-bc-metal-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: no-bc-metal-tests-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  metal-texture:
+    name: Metal BC-to-ASTC GPU parity
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile GPU parity test
+        run: |
+          set -euo pipefail
+          clang -O2 -g -Wall -Wextra -fobjc-arc \
+            -o "$RUNNER_TEMP/t_bc2astc_gpu" \
+            dm/gfx/tests/t_bc2astc_gpu.m dm/gfx/tex/nvn_bc2astc.c \
+            -framework Metal -framework Foundation
+      - name: Run GPU parity test
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/t_bc2astc_gpu" 2>&1 | tee "$RUNNER_TEMP/no-bc-metal-test.log"
+      - name: Upload test log on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: no-bc-metal-test-logs
+          path: ${{ runner.temp }}/no-bc-metal-test.log
+          retention-days: 7
