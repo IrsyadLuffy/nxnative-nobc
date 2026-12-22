@@ -1,0 +1,66 @@
+name: Shader and rewriter tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [no-bc]
+    paths:
+      - "dm/gfx/tools/**"
+      - "dm/tools/patch_nso.py"
+      - "dm/tools/patch_classify.py"
+      - "dm/tools/nso_match.py"
+      - "dm/tools/sdk_patches.py"
+      - "dm/games/**/patches.py"
+      - "dm/tools/tests/test_shader_readers.py"
+      - "dm/tools/tests/test_shader_package_keys.py"
+      - "dm/tools/tests/test_shader_regressions.py"
+      - "dm/tools/tests/test_shader_rewrites.py"
+      - "dm/tools/tests/test_nvdisasm_shader.py"
+      - "dm/tools/tests/test_patch_classify.py"
+      - ".github/workflows/shader-rewriter-test.yml"
+  pull_request:
+    paths:
+      - "dm/gfx/tools/**"
+      - "dm/tools/patch_nso.py"
+      - "dm/tools/patch_classify.py"
+      - "dm/tools/nso_match.py"
+      - "dm/tools/sdk_patches.py"
+      - "dm/games/**/patches.py"
+      - "dm/tools/tests/test_shader_readers.py"
+      - "dm/tools/tests/test_shader_package_keys.py"
+      - "dm/tools/tests/test_shader_regressions.py"
+      - "dm/tools/tests/test_shader_rewrites.py"
+      - "dm/tools/tests/test_nvdisasm_shader.py"
+      - "dm/tools/tests/test_patch_classify.py"
+      - ".github/workflows/shader-rewriter-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  shader-and-rewriter:
+    name: Synthetic shader and NSO rewriter tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install test dependencies
+        run: python -m pip install --disable-pip-version-check lz4 "capstone>=5,<6"
+      - name: Run synthetic shader reader and package tests
+        run: >-
+          python -m unittest -v
+          dm/tools/tests/test_shader_readers.py
+          dm/tools/tests/test_shader_package_keys.py
+          dm/tools/tests/test_nvdisasm_shader.py
+      - name: Run shader rewrite and regression tests
+        run: >-
+          python -m unittest -v
+          dm/tools/tests/test_shader_rewrites.py
+          dm/tools/tests/test_shader_regressions.py
+      - name: Run patch classification tests
+        run: python -m unittest -v dm/tools/tests/test_patch_classify.py
