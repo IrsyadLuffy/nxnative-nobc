@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <Metal/Metal.h>
-#import "../../../gfx/tex/nvn_bc2astc.h"
+#import <math.h>
+#import "../../../../gfx/tex/nvn_bc2astc.h"
 
 static NSString *runASTCDecodeTest(id<MTLDevice> dev) {
     if (!dev) return @"ASTC GPU decode: SKIP (no Metal device)";
@@ -29,7 +30,7 @@ static NSString *runASTCDecodeTest(id<MTLDevice> dev) {
     if (!pipeline) return [NSString stringWithFormat:@"ASTC GPU decode: FAIL (pipeline: %@)", error.localizedDescription ?: @"unknown"];
     id<MTLCommandQueue> queue = [dev newCommandQueue];
     if (!queue) return @"ASTC GPU decode: FAIL (command queue)";
-    id<MTLBuffer> output = [dev newBufferWithLength:16 * sizeof(vector_float4) options:MTLResourceStorageModeShared];
+    id<MTLBuffer> output = [dev newBufferWithLength:16 * 4 * sizeof(float) options:MTLResourceStorageModeShared];
     if (!output) return @"ASTC GPU decode: FAIL (readback buffer)";
     id<MTLCommandBuffer> command = [queue commandBuffer];
     id<MTLComputeCommandEncoder> encoder = [command computeCommandEncoder];
@@ -43,12 +44,12 @@ static NSString *runASTCDecodeTest(id<MTLDevice> dev) {
     if (command.status != MTLCommandBufferStatusCompleted)
         return [NSString stringWithFormat:@"ASTC GPU decode: FAIL (GPU command: %@)", command.error.localizedDescription ?: @"not completed"];
 
-    const vector_float4 *pixels = (const vector_float4 *)output.contents;
+    const float *pixels = (const float *)output.contents;
     float maxError = 0.0f;
     for (NSUInteger i = 0; i < 16; i++) {
         const float expected[4] = {1.0f, 0.0f, 0.0f, 1.0f};
         for (NSUInteger channel = 0; channel < 4; channel++) {
-            float delta = fabsf(pixels[i][channel] - expected[channel]);
+            float delta = fabsf(pixels[i * 4 + channel] - expected[channel]);
             if (delta > maxError) maxError = delta;
         }
     }
