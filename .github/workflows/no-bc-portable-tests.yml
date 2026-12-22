@@ -11,6 +11,9 @@ on:
       - "dm/games/**"
       - "dm/gfx/tools/**"
       - "dm/gfx/tests/**"
+      - "dm/gfx/tex/**"
+      - "dm/gfx/nvn/**"
+      - "dm/gfx/vk/**"
       - ".github/workflows/no-bc-portable-tests.yml"
       - ".github/workflows/telegram-notify.yml"
   pull_request:
@@ -21,6 +24,9 @@ on:
       - "dm/games/**"
       - "dm/gfx/tools/**"
       - "dm/gfx/tests/**"
+      - "dm/gfx/tex/**"
+      - "dm/gfx/nvn/**"
+      - "dm/gfx/vk/**"
       - ".github/workflows/no-bc-portable-tests.yml"
 
 permissions:
