@@ -133,7 +133,7 @@ static NSString *runProbe(void) {
         BOOL astcAllocationOK = (astc != nil);
         record([NSString stringWithFormat:@"ASTC 4x4 LDR texture allocation: %@", astcAllocationOK ? @"PASS" : @"FAIL"]);
         NSString *decodeResult = runASTCDecodeTest(dev);
-        BOOL astcDecodeOK = [decodeResult hasPrefix:@"ASTC GPU decode/sample/readback: PASS"];
+        BOOL astcDecodeOK = [decodeResult hasPrefix:@"ASTC hardware decode suite: PASS"];
         record(decodeResult);
 
         BOOL all = dev.hasUnifiedMemory && metal4 && residencyOK && queueOK && allocatorOK && astcAllocationOK && astcDecodeOK;
