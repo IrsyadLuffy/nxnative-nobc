@@ -160,12 +160,12 @@ struct NXGameOptionsView: View {
 
     var body: some View {
         Form {
-            Section("Input") {
+            Section {
                 LabeledContent("Format", value: game.sourceExtension.uppercased())
                 LabeledContent("Type", value: game.importKind == .component ? "Component file" : (game.importKind == .extractedDump ? "Extracted game folder" : "Game package"))
                 LabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: game.sourceBytes, countStyle: .file))
             }
-            Section("Build options") {
+            Section {
                 Toggle("Rebuild executable modules", isOn: $options.rebuildModules)
                     .disabled(!game.canBuildAsGame)
                 Toggle("Translate shaders", isOn: $options.translateShaders)
@@ -178,6 +178,8 @@ struct NXGameOptionsView: View {
                 } else {
                     Text("These choices are saved per game. The actual on-device rewrite and Metal shader pipeline will be connected in later milestones.")
                 }
+            } header: {
+                Text("Build options")
             }
             Section {
                 Button("Save build options") { onSave(options) }
