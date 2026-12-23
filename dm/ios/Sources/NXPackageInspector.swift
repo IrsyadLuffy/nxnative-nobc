@@ -99,13 +99,84 @@ enum NXPackageInspector {
     }
 
     private static func inspectXCI(handle: FileHandle, fileSize: UInt64) throws -> Report {
-        guard fileSize >= 0x104 else { throw InspectionError.truncated }
+        guard fileSize >= 0x200 else { throw InspectionError.truncated }
         try handle.seek(toOffset: 0x100)
-        let signature = try readExactly(handle, count: 4)
-        guard signature == Data("HEAD".utf8) else {
+        let header = try readExactly(handle, count: 0x100)
+        guard header.prefix(4) == Data("HEAD".utf8) else {
             throw InspectionError.invalidHeader("XCI HEAD signature was not found at offset 0x100.")
         }
-        return Report(format: "XCI", summary: "Recognized XCI cartridge header (HEAD). Full partition and secure-area parsing is not implemented yet.", entries: [])
+        let rootOffsetUnits = UInt64(u64(header, 0x30))
+        let rootSizeUnits = UInt64(u64(header, 0x38))
+        let (rootOffset, offsetOverflow) = rootOffsetUnits.multipliedReportingOverflow(by: 0x200)
+        let (rootSize, sizeOverflow) = rootSizeUnits.multipliedReportingOverflow(by: 0x200)
+        guard !offsetOverflow, !sizeOverflow, rootOffset >= 0x10000,
+              rootOffset <= fileSize, rootSize > 0, rootSize <= fileSize - rootOffset else {
+            throw InspectionError.invalidHeader("XCI root HFS0 partition range is outside the file.")
+        }
+        let root = try inspectHFS0(handle: handle, partitionOffset: rootOffset, partitionSize: rootSize, entryStride: 0x40)
+        var partitions: [String] = []
+        var entries: [Entry] = []
+        for item in root {
+            let lower = item.name.lowercased()
+            if ["secure", "normal", "update", "logo"].contains(lower) {
+                partitions.append(item.name)
+                entries.append(Entry(name: "partition/" + item.name, offset: item.offset, size: item.size))
+                if lower == "secure" || lower == "normal" || lower == "update" || lower == "logo" {
+                    let (absolute, addOverflow) = rootOffset.addingReportingOverflow(item.offset)
+                    guard !addOverflow, item.offset <= rootSize, item.size <= rootSize - item.offset else {
+                        throw InspectionError.invalidHeader("XCI partition entry exceeds the root HFS0 data region.")
+                    }
+                    if item.size >= 0x10 {
+                        let nested = try inspectHFS0(handle: handle, partitionOffset: absolute, partitionSize: item.size, entryStride: 0x40)
+                        for file in nested {
+                            entries.append(Entry(name: item.name + "/" + file.name, offset: absolute + file.offset, size: file.size))
+                        }
+                    }
+                }
+            }
+        }
+        let names = partitions.isEmpty ? "no named partitions found" : "partitions: " + partitions.sorted().joined(separator: ", ")
+        return Report(format: "XCI", summary: "Valid XCI HEAD header; root HFS0 at byte offset \\(rootOffset), size \\(rootSize); \\(names). Nested entries are structural only; hashes and encrypted NCA contents are not verified.", entries: entries)
+    }
+
+    private static func inspectHFS0(handle: FileHandle, partitionOffset: UInt64, partitionSize: UInt64, entryStride: Int) throws -> [Entry] {
+        guard partitionSize >= 0x10 else { throw InspectionError.truncated }
+        try handle.seek(toOffset: partitionOffset)
+        let fixed = try readExactly(handle, count: 0x10)
+        guard fixed.prefix(4) == Data("HFS0".utf8) else {
+            throw InspectionError.invalidHeader("HFS0 signature was not found at the declared partition offset.")
+        }
+        let count = Int(u32(fixed, 4))
+        let stringBytes = Int(u32(fixed, 8))
+        guard count <= 100_000, stringBytes <= 16 * 1024 * 1024 else { throw InspectionError.unreasonableDirectory }
+        let (entryBytes, overflow) = count.multipliedReportingOverflow(by: entryStride)
+        guard !overflow else { throw InspectionError.unreasonableDirectory }
+        let (tableSize, tableOverflow) = entryBytes.addingReportingOverflow(stringBytes)
+        let (dataStart, startOverflow) = UInt64(0x10).addingReportingOverflow(UInt64(tableSize))
+        guard !tableOverflow, !startOverflow, dataStart <= partitionSize,
+              UInt64(tableSize) <= 32 * 1024 * 1024 else { throw InspectionError.unreasonableDirectory }
+        try handle.seek(toOffset: partitionOffset + 0x10)
+        let table = try readExactly(handle, count: tableSize)
+        var result: [Entry] = []
+        result.reserveCapacity(count)
+        for index in 0..<count {
+            let base = index * entryStride
+            let offset = u64(table, base)
+            let size = u64(table, base + 8)
+            let nameOffset = Int(u32(table, base + 16))
+            guard nameOffset < stringBytes else { throw InspectionError.invalidHeader("HFS0 filename offset is outside the string table.") }
+            let nameStart = entryBytes + nameOffset
+            guard nameStart < table.count, let terminator = table[nameStart...].firstIndex(of: 0) else {
+                throw InspectionError.invalidHeader("HFS0 filename is not NUL-terminated.")
+            }
+            let name = String(decoding: table[nameStart..<terminator], as: UTF8.self)
+            guard !name.isEmpty, offset <= partitionSize - dataStart,
+                  size <= partitionSize - dataStart - offset else {
+                throw InspectionError.invalidHeader("HFS0 entry extends beyond its partition.")
+            }
+            result.append(Entry(name: name, offset: partitionOffset + dataStart + offset, size: size))
+        }
+        return result
     }
 
     private static func readExactly(_ handle: FileHandle, count: Int) throws -> Data {
