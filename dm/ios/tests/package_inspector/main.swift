@@ -8,10 +8,11 @@ enum PackageInspectorTests {
         try testOutOfRangeNSPEntry()
         try testValidXCI()
         try testBadXCISignature()
+        try testXCIOutOfRangePartition()
         try testTruncatedXCI()
         try testEmptyFile()
         try testUnsupportedFormat()
-        print("PASS: 9 package inspector tests")
+        print("PASS: 10 package inspector tests")
     }
 
     private static func withFile(_ data: Data, _ body: (URL) throws -> Void) throws {
@@ -75,12 +76,29 @@ enum PackageInspectorTests {
             try expectError(.invalidHeader("")) { _ = try NXPackageInspector.inspect(url: url, format: "nsp") }
         }
     }
-    private static func testValidXCI() throws {
-        var data = Data(repeating: 0, count: 0x104)
+    private static func put64(_ value: UInt64, at offset: Int, in data: inout Data) {
+        for shift in stride(from: 0, to: 64, by: 8) { data[offset + shift / 8] = UInt8((value >> UInt64(shift)) & 0xff) }
+    }
+    private static func validXCI() -> Data {
+        var data = Data(repeating: 0, count: 0x10010)
         data.replaceSubrange(0x100..<0x104, with: Data("HEAD".utf8))
-        try withFile(data) { url in
+        put64(0x10000, at: 0x130, in: &data)
+        put64(0x10, at: 0x138, in: &data)
+        data.replaceSubrange(0x10000..<0x10004, with: Data("HFS0".utf8))
+        return data
+    }
+    private static func testValidXCI() throws {
+        try withFile(validXCI()) { url in
             let report = try NXPackageInspector.inspect(url: url, format: "xci")
             try check(report.format == "XCI", "XCI format mismatch")
+            try check(report.summary.contains("root HFS0"), "XCI root partition should be inspected")
+        }
+    }
+    private static func testXCIOutOfRangePartition() throws {
+        var data = validXCI()
+        put64(0xfffffffffffffff0, at: 0x130, in: &data)
+        try withFile(data) { url in
+            try expectError(.invalidHeader("")) { _ = try NXPackageInspector.inspect(url: url, format: "xci") }
         }
     }
     private static func testBadXCISignature() throws {
