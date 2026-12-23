@@ -29,6 +29,21 @@ The remaining compile-time coupling must be addressed:
 
 Therefore the first runtime refactor should introduce an explicit per-game manifest/configuration and a game-root path, then make the host select module names, profile constants, RomFS, and shader libraries from that manifest. The existing directory-based loader can be reused where its assumptions hold. Do not remove the current embedded-module path until the dynamic path has its own synthetic integration test.
 
+## Additional build-system findings
+
+The current XcodeGen template `dm/ios/project.yml` is explicitly per-game: it compiles `Gen/embed.S`, stages `Gen/dm`, and includes generated game-profile headers and source. The `build_ipa.sh` entry point requires `GAME` and a work directory, then derives the bundle name, version, icon, game marker, profile constants, rewritten module set and shader resources from that one profile. This confirms that a universal builder cannot be achieved by only adding an import button or changing the RomFS path.
+
+The runtime already has a precedent for multiple programs belonging to one title (the `DM_GAME_MULTI` / `DM_PROGRAM` path and `program_env()`), but that is still a single IPA containing compile-time generated profiles and embedded code sections for those programs. It is not the required multi-title architecture.
+
+Recommended refactor order:
+1. Introduce a runtime-owned game manifest and app-managed game root without changing the existing single-game boot path.
+2. Extend the host's profile access so game constants and module lists can be loaded from a selected per-game manifest/profile rather than compile-time `DM_GAME_*` macros. Keep a compatibility adapter for existing builds.
+3. Add a dynamic module-loading mode that uses the existing `load_modules(dir, names, n)` file-based interface and avoids relying on generated `Gen/embed.S` for those games. Validate the loader's signed-code / executable-memory assumptions on iOS before implementing it.
+4. Make RomFS, DLC, shader-map, MSL library and launcher-settings roots derive from the same selected game manifest.
+5. Only after a dynamic synthetic package boots, implement the import/build UI and port the build stages.
+
+This order avoids building a polished import UI on top of a runtime that cannot yet execute dynamically prepared modules.
+
 ## Required architecture
 
 ### 1. Shared runtime IPA
