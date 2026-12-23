@@ -42,6 +42,7 @@ final class NXGameLibrary: ObservableObject {
     private let fm = FileManager.default
     private let root: URL
     private var importsURL: URL { root.appendingPathComponent("Imports", isDirectory: true) }
+    private var workspacesURL: URL { root.appendingPathComponent("Workspaces", isDirectory: true) }
     private var manifestURL: URL { root.appendingPathComponent("library.json") }
 
     init(root: URL? = nil) {
@@ -49,6 +50,7 @@ final class NXGameLibrary: ObservableObject {
             .appendingPathComponent("NXNative", isDirectory: true)
         do {
             try fm.createDirectory(at: importsURL, withIntermediateDirectories: true)
+            try fm.createDirectory(at: workspacesURL, withIntermediateDirectories: true)
             try load()
         } catch {
             errorMessage = "Library could not be opened: \(error.localizedDescription)"
@@ -94,6 +96,7 @@ final class NXGameLibrary: ObservableObject {
                 buildState: .imported,
                 buildOptions: NXBuildOptions()
             )
+            try createWorkspace(for: record)
             games.insert(record, at: 0)
             try save()
         } catch {
@@ -114,11 +117,31 @@ final class NXGameLibrary: ObservableObject {
         do {
             let file = importsURL.appendingPathComponent(game.sourceFilename, isDirectory: game.importKind == .extractedDump)
             if fm.fileExists(atPath: file.path) { try fm.removeItem(at: file) }
+            let workspace = workspacesURL.appendingPathComponent(game.id, isDirectory: true)
+            if fm.fileExists(atPath: workspace.path) { try fm.removeItem(at: workspace) }
             games.removeAll { $0.id == game.id }
             try save()
         } catch {
             errorMessage = "Could not remove input: \(error.localizedDescription)"
         }
+    }
+
+    private func createWorkspace(for game: NXGameRecord) throws {
+        let workspace = workspacesURL.appendingPathComponent(game.id, isDirectory: true)
+        let directories = ["survey", "extract", "modules/original", "modules/rewritten", "shaders/source", "shaders/translated", "shaders/metallib", "logs", "tmp"]
+        try fm.createDirectory(at: workspace, withIntermediateDirectories: true)
+        for relative in directories {
+            try fm.createDirectory(at: workspace.appendingPathComponent(relative, isDirectory: true), withIntermediateDirectories: true)
+        }
+        let descriptor: [String: Any] = [
+            "game_id": game.id, "display_name": game.title, "source_filename": game.sourceFilename,
+            "source_format": game.sourceExtension, "source_bytes": game.sourceBytes,
+            "import_kind": game.importKind.rawValue,
+            "created_at": ISO8601DateFormatter().string(from: game.importedAt),
+            "stage_status": ["inspection": "pending", "extraction": "pending", "module_rewrite": "pending", "shader_translation": "pending", "metal_compilation": "pending"]
+        ]
+        let data = try JSONSerialization.data(withJSONObject: descriptor, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: workspace.appendingPathComponent("workspace.json"), options: .atomic)
     }
 
     private func directorySize(_ url: URL) -> Int64 {
