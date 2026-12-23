@@ -12,12 +12,30 @@ import os
 from pathlib import Path
 import plistlib
 import shutil
+import struct
 import subprocess
 import sys
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / 'dm/games'))
 import game
+
+
+def synthetic_module():
+    """Return a tiny valid AArch64 NSO image for exercising the real loader."""
+    image = bytearray(0x10000)
+    # The loader reads the MOD0 file offset from image+4. MOD0's dynamic
+    # section pointer is relative to MOD0; the table contains only the two
+    # required symbol-table pointers and DT_NULL.
+    struct.pack_into('<I', image, 4, 0x100)
+    image[0x100:0x104] = b'MOD0'
+    struct.pack_into('<i', image, 0x104, 0x20)
+    struct.pack_into('<i', image, 0x10c, 0x1000)  # BSS end, within the image.
+    struct.pack_into('<qQ', image, 0x120, 6, 0x200)   # DT_SYMTAB
+    struct.pack_into('<qQ', image, 0x130, 5, 0x218)   # DT_STRTAB
+    struct.pack_into('<qQ', image, 0x140, 0, 0)       # DT_NULL
+    # One zeroed Elf64_Sym (24 bytes), followed by an empty string table.
+    return image
 
 
 def main():
@@ -45,7 +63,7 @@ def main():
     patched.mkdir()
     modules = profile.words('modules')
     for name in modules:
-        (patched / f'{name}.patched.bin').write_bytes(bytes(0x10000))
+        (patched / f'{name}.patched.bin').write_bytes(synthetic_module())
         fixups = patched / f'{name}.fixups.tsv'
         fixups.write_text('# PATCH_OFF\t0xc000\n'
                           '# KEY_PAGE_OFF\t0x8000\n# KEY_PAGE_SIZE\t0x4000\n'
