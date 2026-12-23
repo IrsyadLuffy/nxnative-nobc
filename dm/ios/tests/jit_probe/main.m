@@ -38,25 +38,47 @@ static NSString *run_probe(const char *name, int use_map_jit) {
 }
 
 @interface ProbeViewController : UIViewController
+@property(nonatomic, strong) UILabel *resultLabel;
 @end
 @implementation ProbeViewController
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemBackgroundColor;
-    UILabel *label = [[UILabel alloc] initWithFrame:CGRectZero];
-    label.translatesAutoresizingMaskIntoConstraints = NO;
-    label.numberOfLines = 0;
-    label.font = [UIFont monospacedSystemFontOfSize:14 weight:UIFontWeightRegular];
-    label.textColor = UIColor.labelColor;
-    label.text = [NSString stringWithFormat:
-      @"NXNative iOS executable-memory probe\n\n%@\n\n%@\n\nThis tests only a tiny generated AArch64 function. It does not load game modules or establish that a full dynamic loader is safe or compatible.",
-      run_probe("ordinary RW → RX", 0), run_probe("MAP_JIT RW → RX", 1)];
-    [self.view addSubview:label];
+    UIStackView *stack = [[UIStackView alloc] initWithFrame:CGRectZero];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 18;
+    self.resultLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+    self.resultLabel.numberOfLines = 0;
+    self.resultLabel.font = [UIFont monospacedSystemFontOfSize:14 weight:UIFontWeightRegular];
+    self.resultLabel.textColor = UIColor.labelColor;
+    self.resultLabel.text = @"NXNative iOS 27 executable-memory probe\n\nNo code has executed yet. Run each test separately.";
+    UIButton *(^makeButton)(NSString *, SEL) = ^UIButton *(NSString *title, SEL action) {
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+        [button setTitle:title forState:UIControlStateNormal];
+        button.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+        [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+        return button;
+    };
+    [stack addArrangedSubview:self.resultLabel];
+    [stack addArrangedSubview:makeButton(@"Test MAP_JIT execution", @selector(testMapJit))];
+    [stack addArrangedSubview:makeButton(@"Test ordinary RW → RX", @selector(testOrdinary))];
+    [stack addArrangedSubview:makeButton(@"Reset results", @selector(resetResults))];
+    [self.view addSubview:stack];
     [NSLayoutConstraint activateConstraints:@[
-      [label.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:20],
-      [label.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-20],
-      [label.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor]
+      [stack.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:20],
+      [stack.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-20],
+      [stack.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor]
     ]];
+}
+- (void)testMapJit {
+    self.resultLabel.text = [NSString stringWithFormat:@"%@\n\n%@", self.resultLabel.text, run_probe("MAP_JIT RW → RX", 1)];
+}
+- (void)testOrdinary {
+    self.resultLabel.text = [NSString stringWithFormat:@"%@\n\n%@", self.resultLabel.text, run_probe("ordinary RW → RX", 0)];
+}
+- (void)resetResults {
+    self.resultLabel.text = @"NXNative iOS 27 executable-memory probe\n\nNo code has executed yet. Run each test separately.";
 }
 @end
 
