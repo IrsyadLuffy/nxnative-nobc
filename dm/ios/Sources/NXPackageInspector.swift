@@ -107,9 +107,10 @@ enum NXPackageInspector {
         }
         let rootOffsetUnits = UInt64(u64(header, 0x30))
         let rootSizeUnits = UInt64(u64(header, 0x38))
-        let (rootOffset, offsetOverflow) = rootOffsetUnits.multipliedReportingOverflow(by: 0x200)
-        let (rootHeaderSize, sizeOverflow) = rootSizeUnits.multipliedReportingOverflow(by: 0x200)
-        guard !offsetOverflow, !sizeOverflow, rootOffset >= 0x10000, rootOffset < fileSize,
+        // These two XCI header fields are byte offsets/sizes (unlike media-unit fields elsewhere).
+        let rootOffset = rootOffsetUnits
+        let rootHeaderSize = rootSizeUnits
+        guard rootOffset >= 0x10000, rootOffset < fileSize,
               rootHeaderSize >= 0x10, rootHeaderSize <= fileSize - rootOffset,
               rootHeaderSize <= 32 * 1024 * 1024 else {
             throw InspectionError.invalidHeader("XCI root HFS0 header range is outside the file.")
