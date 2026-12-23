@@ -29,6 +29,33 @@ The remaining compile-time coupling must be addressed:
 
 Therefore the first runtime refactor should introduce an explicit per-game manifest/configuration and a game-root path, then make the host select module names, profile constants, RomFS, and shader libraries from that manifest. The existing directory-based loader can be reused where its assumptions hold. Do not remove the current embedded-module path until the dynamic path has its own synthetic integration test.
 
+## iOS executable-code constraint discovered in loader inspection
+
+A critical platform constraint was confirmed in `dm/host/loader.c`. Its iOS-specific loader path explains that iOS does not allow arbitrary code loaded at runtime to execute, and therefore the current game module text and patch areas are embedded into signed Mach-O executable sections by `dm/ios/tools/gen_embed.py`. The runtime then remaps those already-signed pages into the guest address layout. The ordinary file-backed `map_image()` path that reads `<module>.patched.bin` and applies executable page permissions is not the iOS path.
+
+Consequently, the existing file-based `load_modules(dir, names, n)` interface is not, by itself, proof that an iOS app can execute modules produced after installation. It reads metadata and files, but the iOS code mapping path obtains executable pages from the signed host image. A dynamic game builder must not bypass this constraint or assume that an entitlement is available.
+
+### Revised architecture decision gate
+
+Before implementing a runtime dynamic-module loader, build a minimal iOS feasibility probe for the supported execution model:
+
+- **Signed per-game executable container:** build or sign a small game-specific executable payload after import, then verify whether iOS can launch/load it under the user's actual signing and sideloading model. This may require a separately signed executable or app installation/update, so it may conflict with the desired one-IPA/no-reinstall experience.
+- **Authorized JIT execution:** investigate whether the target install and entitlement setup can legally and reliably support a JIT-backed translation path on the user's iPhone. Treat this as conditional on the actual signing/runtime permissions; do not assume SideStore/JIT permission automatically grants the app a general-purpose executable memory path.
+- **AOT code embedded in a newly generated app:** retain the current signed-section approach and generate a new signed IPA for each imported game. This is technically aligned with the current loader but does not meet the requested single-install universal builder goal.
+
+The project should choose among these only after a tiny physical-device probe confirms the actual platform behavior. Do not implement a disk-backed executable loader on iOS as if it were already supported. Metadata, RomFS, shader caches and other non-executable game resources can still live in per-game app storage; the executable module path remains a separate unresolved gate.
+
+### Updated next milestone
+
+Create a focused iOS code-execution feasibility probe, independent of any real game. It should distinguish:
+1. reading a synthetic module payload from app-managed storage;
+2. allocating and writing the required memory;
+3. whether the process can obtain executable permission under the actual signing model;
+4. whether the resulting code can be safely invoked;
+5. whether the approach survives a normal app relaunch.
+
+A failure at step 3 is a platform limitation for that execution route, not a game-profile or shader bug. Keep the existing signed-section synthetic IPA unchanged as the known-good baseline.
+
 ## Additional build-system findings
 
 The current XcodeGen template `dm/ios/project.yml` is explicitly per-game: it compiles `Gen/embed.S`, stages `Gen/dm`, and includes generated game-profile headers and source. The `build_ipa.sh` entry point requires `GAME` and a work directory, then derives the bundle name, version, icon, game marker, profile constants, rewritten module set and shader resources from that one profile. This confirms that a universal builder cannot be achieved by only adding an import button or changing the RomFS path.
