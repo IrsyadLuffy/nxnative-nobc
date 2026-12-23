@@ -23,6 +23,7 @@
 #include "account_users.h"
 #include "dm_lan_peers.h"
 #import "CloudSaves.h"
+#import "DmIOS-Swift.h"
 
 void dm_gamepad_active(void);
 void dm_gamepad_inactive(void);
@@ -272,7 +273,11 @@ static void launcher_done(void) { [g_root startGame]; }
 - (BOOL)prefersStatusBarHidden { return YES; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return dm_rotation_vc_mask(); }
 @end
-UIViewController *front_ios_root(void) { return [DmRootVC new]; }
+UIViewController *front_ios_root(void) {
+    // A universal-builder install has no embedded game at first launch. Show its private game library instead of the legacy missing-RomFS hint.
+    if (!front_ios_boot_ok()) return [NXGameLibraryControllerFactory make];
+    return [DmRootVC new];
+}
 
 // Rotation (DM_ROTATION; DmRotation.h, DmLayout.h dm_rotation_mask). The phone's Info.plist lists only the two landscapes (the Duo's inner display follows its bounds) and the iPad's
 // all four; the app delegate (main.m) answers with this, which replaces that list, so portrait can be chosen on a phone too while auto keeps each device's list
