@@ -10,6 +10,7 @@ targets:
       - path: main.swift
       - path: bridge_check.m
       - path: ../../Sources/GameLibrary.swift
+      - path: ../../Sources/NXPackageInspector.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.nxnative.libraryprobe
       PRODUCT_NAME: NXNativeLibraryProbe
