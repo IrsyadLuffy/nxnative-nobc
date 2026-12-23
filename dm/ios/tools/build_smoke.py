@@ -22,21 +22,39 @@ import game
 
 
 def synthetic_module():
-    """Return a tiny valid AArch64 NSO image for exercising the real loader."""
+    """Return a tiny AArch64 NSO image with safe no-op SDK bootstrap exports."""
     image = bytearray(0x10000)
-    # The loader reads the MOD0 file offset from image+4. MOD0's dynamic
-    # section pointer is relative to MOD0; the table contains only the two
-    # required symbol-table pointers and DT_NULL.
     struct.pack_into('<I', image, 4, 0x100)
     image[0x100:0x104] = b'MOD0'
     struct.pack_into('<i', image, 0x104, 0x20)
-    struct.pack_into('<i', image, 0x10c, 0x1000)  # BSS end, within the image.
-    struct.pack_into('<qQ', image, 0x120, 6, 0x200)   # DT_SYMTAB
-    struct.pack_into('<qQ', image, 0x130, 5, 0x218)   # DT_STRTAB
-    struct.pack_into('<qQ', image, 0x140, 0, 0)       # DT_NULL
-    # One zeroed Elf64_Sym (24 bytes), followed by an empty string table.
-    return image
+    struct.pack_into('<i', image, 0x10c, 0x1000)
 
+    # The guest bootstrap in dm/host/main.c requires these exports. Each
+    # synthetic implementation is a single AArch64 RET instruction so the
+    # fixture can exercise symbol resolution without pretending to be an SDK.
+    names = [
+        '_init_libc0', 'nnosInitialize', '_init_libc1',
+        'nninitInitializeSdkModule', 'nninitStartup', '_init_libc2', 'nnMain',
+    ]
+    symtab_off = 0x200
+    strtab_off = symtab_off + (len(names) + 1) * 24
+    strings = bytearray(b'\\0')
+    name_offsets = []
+    for name in names:
+        name_offsets.append(len(strings))
+        strings.extend(name.encode('ascii') + b'\\0')
+
+    struct.pack_into('<qQ', image, 0x120, 6, symtab_off)  # DT_SYMTAB
+    struct.pack_into('<qQ', image, 0x130, 5, strtab_off)  # DT_STRTAB
+    struct.pack_into('<qQ', image, 0x140, 0, 0)           # DT_NULL
+
+    for index, (name_off, name) in enumerate(zip(name_offsets, names), start=1):
+        # Elf64_Sym: global function, defined in section 1.
+        struct.pack_into('<IBBHQQ', image, symtab_off + index * 24,
+                         name_off, 0x12, 0, 1, 0x400 + (index - 1) * 4, 4)
+        struct.pack_into('<I', image, 0x400 + (index - 1) * 4, 0xD65F03C0)  # RET
+    image[strtab_off:strtab_off + len(strings)] = strings
+    return image
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
