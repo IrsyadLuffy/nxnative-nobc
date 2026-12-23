@@ -1,0 +1,38 @@
+name: iOS game library compile probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [on-device-builder]
+    paths:
+      - "dm/ios/Sources/GameLibrary.swift"
+      - "dm/ios/tests/library_probe/**"
+      - ".github/workflows/ios-library-probe.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nxnative-ios-library-probe-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Compile SwiftUI game library on iOS SDK
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Generate and compile
+        run: |
+          set -euo pipefail
+          cd dm/ios/tests/library_probe
+          xcodegen generate
+          xcodebuild -project NXNativeLibraryProbe.xcodeproj -scheme NXNativeLibraryProbe \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/library-probe-derived" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
