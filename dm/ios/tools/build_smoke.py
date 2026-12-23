@@ -35,6 +35,7 @@ def synthetic_module():
     names = [
         '_init_libc0', 'nnosInitialize', '_init_libc1',
         'nninitInitializeSdkModule', 'nninitStartup', '_init_libc2', 'nnMain',
+        '_ZN2nn2os11SetHostArgcEi', '_ZN2nn2os11SetHostArgvEPPc',
     ]
     symtab_off = 0x200
     strtab_off = symtab_off + (len(names) + 1) * 24
