@@ -1,0 +1,73 @@
+name: on-device builder integrated iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [on-device-builder]
+    paths:
+      - "dm/ios/Sources/GameLibrary.swift"
+      - "dm/ios/Sources/front_ios.m"
+      - "dm/ios/project.yml"
+      - "dm/ios/tools/build_smoke.py"
+      - ".github/workflows/on-device-builder-ipa.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nxnative-on-device-builder-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build integrated NXNative iOS IPA
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Report Xcode and install XcodeGen
+        run: |
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+      - name: Build production iOS project with synthetic runtime fixture
+        env:
+          DM_GAME: 010015100B514000
+        run: |
+          set -euo pipefail
+          python3 dm/ios/tools/build_smoke.py --output "$RUNNER_TEMP/nxnative-integrated"
+      - name: Ad-hoc sign and package IPA
+        env:
+          APP: ${{ runner.temp }}/nxnative-integrated/derived/Build/Products/Release-iphoneos/DmIOS.app
+          IPA: ${{ runner.temp }}/NXNative-OnDeviceBuilder-Integration.ipa
+        run: |
+          set -euo pipefail
+          test -d "$APP"
+          EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          cat > "$RUNNER_TEMP/NXNative.entitlements" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>com.apple.developer.kernel.increased-memory-limit</key><true/>
+          </dict></plist>
+          PLIST
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/NXNative.entitlements" "$APP/$EXE"
+          codesign --force --sign - "$APP"
+          python3 dm/ios/tools/pack_ipa.py "$IPA" "Payload/DmIOS.app=$APP"
+          python3 - "$IPA" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              bad = z.testzip()
+              assert bad is None, bad
+              assert "Payload/DmIOS.app/Info.plist" in z.namelist()
+              print("Integrated NXNative IPA archive validation passed")
+          PY
+      - name: Upload integrated IPA
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: NXNative-OnDeviceBuilder-Integration
+          path: ${{ runner.temp }}/NXNative-OnDeviceBuilder-Integration.ipa
+          if-no-files-found: error
+          retention-days: 7
