@@ -108,12 +108,16 @@ enum NXPackageInspector {
         let rootOffsetUnits = UInt64(u64(header, 0x30))
         let rootSizeUnits = UInt64(u64(header, 0x38))
         let rootOffset = rootOffsetUnits
-        let rootSize = rootSizeUnits
-        guard rootOffset >= 0x10000,
-              rootOffset <= fileSize, rootSize > 0, rootSize <= fileSize - rootOffset else {
-            throw InspectionError.invalidHeader("XCI root HFS0 partition range is outside the file.")
+        let rootHeaderSize = rootSizeUnits
+        guard rootOffset >= 0x10000, rootOffset < fileSize,
+              rootHeaderSize >= 0x10, rootHeaderSize <= fileSize - rootOffset,
+              rootHeaderSize <= 32 * 1024 * 1024 else {
+            throw InspectionError.invalidHeader("XCI root HFS0 header range is outside the file.")
         }
-        let root = try inspectHFS0(handle: handle, partitionOffset: rootOffset, partitionSize: rootSize, entryStride: 0x40)
+        // PartitionFsHeaderSize covers the HFS0 header/table, not all partition data.
+        // Bound root entries against the remaining XCI file, not this header-size field.
+        let rootPartitionSize = fileSize - rootOffset
+        let root = try inspectHFS0(handle: handle, partitionOffset: rootOffset, partitionSize: rootPartitionSize, entryStride: 0x40)
         var partitions: [String] = []
         var entries: [Entry] = []
         for item in root {
@@ -123,8 +127,8 @@ enum NXPackageInspector {
                 entries.append(Entry(name: "partition/" + item.name, offset: item.offset, size: item.size))
                 if lower == "secure" || lower == "normal" || lower == "update" || lower == "logo" {
                     let absolute = item.offset
-                    guard item.offset >= rootOffset, item.offset - rootOffset <= rootSize,
-                          item.size <= rootSize - (item.offset - rootOffset) else {
+                    guard item.offset >= rootOffset, item.offset <= fileSize,
+                          item.size <= fileSize - item.offset else {
                         throw InspectionError.invalidHeader("XCI partition entry exceeds the root HFS0 data region.")
                     }
                     if item.size >= 0x10 {
@@ -137,7 +141,7 @@ enum NXPackageInspector {
             }
         }
         let names = partitions.isEmpty ? "no named partitions found" : "partitions: " + partitions.sorted().joined(separator: ", ")
-        return Report(format: "XCI", summary: "Valid XCI HEAD header; root HFS0 at byte offset \\(rootOffset), size \\(rootSize); \\(names). Nested entries are structural only; hashes and encrypted NCA contents are not verified.", entries: entries)
+        return Report(format: "XCI", summary: "Valid XCI HEAD header; root HFS0 at byte offset \\(rootOffset), header size \\(rootHeaderSize); \\(names). Nested entries are structural only; hashes and encrypted NCA contents are not verified.", entries: entries)
     }
 
     private static func inspectHFS0(handle: FileHandle, partitionOffset: UInt64, partitionSize: UInt64, entryStride: Int) throws -> [Entry] {
