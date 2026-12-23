@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#include <libkern/OSCacheControl.h>
 
 static NSString *run_probe(const char *name, int use_map_jit) {
     long page = sysconf(_SC_PAGESIZE);
@@ -28,7 +29,7 @@ static NSString *run_probe(const char *name, int use_map_jit) {
         int e = errno; munmap(p, (size_t)page);
         return [NSString stringWithFormat:@"%s: mprotect(RX) failed errno=%d (%s)", name, e, strerror(e)];
     }
-    __builtin___clear_cache((char *)p, (char *)p + 8);
+    sys_icache_invalidate(p, 8);
     int (*fn)(void) = (int (*)(void))p;
     int value = fn();
     munmap(p, (size_t)page);
