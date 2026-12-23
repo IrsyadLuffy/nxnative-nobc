@@ -14,7 +14,7 @@ on:
       - fuzz
       - lint-c
       - lint-python
-    types: [completed]
+    types: [requested, in_progress, completed]
     branches: [no-bc]
 
 permissions:
@@ -32,6 +32,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          EVENT_ACTION: ${{ github.event.action }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           COMMIT: ${{ github.event.workflow_run.head_sha }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
@@ -47,17 +48,24 @@ jobs:
             exit 1
           fi
 
-          case "${CONCLUSION}" in
-            success) STATUS="✅ PASSED" ;;
-            failure) STATUS="❌ FAILED" ;;
-            cancelled) STATUS="⚪ CANCELLED" ;;
-            timed_out) STATUS="⏱️ TIMED OUT" ;;
-            action_required) STATUS="🟠 ACTION REQUIRED" ;;
-            neutral) STATUS="➖ NEUTRAL" ;;
-            skipped) STATUS="⏭️ SKIPPED" ;;
-            startup_failure) STATUS="🚨 STARTUP FAILURE" ;;
-            stale) STATUS="⌛ STALE" ;;
-            *) STATUS="ℹ️ ${CONCLUSION:-UNKNOWN}" ;;
+          case "${EVENT_ACTION}" in
+            requested) STATUS="🕒 QUEUED" ;;
+            in_progress) STATUS="🔄 RUNNING" ;;
+            completed)
+              case "${CONCLUSION}" in
+                success) STATUS="✅ PASSED" ;;
+                failure) STATUS="❌ FAILED" ;;
+                cancelled) STATUS="⚪ CANCELLED" ;;
+                timed_out) STATUS="⏱️ TIMED OUT" ;;
+                action_required) STATUS="🟠 ACTION REQUIRED" ;;
+                neutral) STATUS="➖ NEUTRAL" ;;
+                skipped) STATUS="⏭️ SKIPPED" ;;
+                startup_failure) STATUS="🚨 STARTUP FAILURE" ;;
+                stale) STATUS="⌛ STALE" ;;
+                *) STATUS="ℹ️ ${CONCLUSION:-UNKNOWN}" ;;
+              esac
+              ;;
+            *) STATUS="ℹ️ ${EVENT_ACTION:-UNKNOWN}" ;;
           esac
 
           SHORT_COMMIT="${COMMIT:0:7}"
