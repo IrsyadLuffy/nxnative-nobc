@@ -159,34 +159,32 @@ struct NXGameOptionsView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                LabeledContent("Format", value: game.sourceExtension.uppercased())
-                LabeledContent("Type", value: game.importKind == .component ? "Component file" : (game.importKind == .extractedDump ? "Extracted game folder" : "Game package"))
-                LabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: game.sourceBytes, countStyle: .file))
-            }
-            Section {
-                Toggle("Rebuild executable modules", isOn: $options.rebuildModules)
-                    .disabled(!game.canBuildAsGame)
-                Toggle("Translate shaders", isOn: $options.translateShaders)
-                    .disabled(!game.canBuildAsGame)
-                Toggle("Rebuild shader libraries", isOn: $options.rebuildShaderLibraries)
-                    .disabled(!game.canBuildAsGame || !options.translateShaders)
-            } footer: {
-                if game.importKind == .component {
-                    Text("This is an individual NCA/NSO/NRO component, not a complete game. Import a matching package or extracted dump before running a game build.")
-                } else {
-                    Text("These choices are saved per game. The actual on-device rewrite and Metal shader pipeline will be connected in later milestones.")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                GroupBox("Input") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        LabeledContent("Format", value: game.sourceExtension.uppercased())
+                        LabeledContent("Type", value: game.importKind == .component ? "Component file" : (game.importKind == .extractedDump ? "Extracted game folder" : "Game package"))
+                        LabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: game.sourceBytes, countStyle: .file))
+                    }
                 }
-            } header: {
-                Text("Build options")
-            }
-            Section {
-                Button("Save build options") { onSave(options) }
-            }
+                GroupBox("Build options") {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Toggle("Rebuild executable modules", isOn: $options.rebuildModules).disabled(!game.canBuildAsGame)
+                        Toggle("Translate shaders", isOn: $options.translateShaders).disabled(!game.canBuildAsGame)
+                        Toggle("Rebuild shader libraries", isOn: $options.rebuildShaderLibraries).disabled(!game.canBuildAsGame || !options.translateShaders)
+                    }
+                }
+                Text(game.importKind == .component
+                     ? "This is an individual component, not a complete game."
+                     : "These settings are saved per game. Build operations will be connected in later milestones.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Button("Save build options") { onSave(options) }.buttonStyle(.borderedProminent)
+            }.padding()
         }
         .navigationTitle(game.title)
     }
+}
 }
 
 struct NXGameLibraryView: View {
