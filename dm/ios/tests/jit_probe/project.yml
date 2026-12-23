@@ -1,0 +1,28 @@
+name: NXNativeJITProbe
+options:
+  deploymentTarget:
+    iOS: "26.0"
+targets:
+  NXNativeJITProbe:
+    type: application
+    platform: iOS
+    sources:
+      - path: main.m
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.nxnative.jitprobe
+      PRODUCT_NAME: NXNativeJITProbe
+      TARGETED_DEVICE_FAMILY: "1,2"
+      IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+      GCC_C_LANGUAGE_STANDARD: gnu11
+      ENABLE_BITCODE: NO
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: NXNative JIT Probe
+        CFBundleVersion: "1"
+        CFBundleShortVersionString: "1.0"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
