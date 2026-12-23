@@ -78,6 +78,7 @@ final class NXGameLibrary: ObservableObject {
     }
 
     func reportImportError(_ message: String) { errorMessage = message }
+    func clearError() { errorMessage = nil }
 
     func remove(_ game: NXGameRecord) {
         do {
@@ -168,9 +169,9 @@ struct NXGameLibraryView: View {
             }
             .alert("NXNative Library", isPresented: Binding(
                 get: { library.errorMessage != nil },
-                set: { if !$0 { library.errorMessage = nil } }
+                set: { if !$0 { library.clearError() } }
             )) {
-                Button("OK", role: .cancel) { library.errorMessage = nil }
+                Button("OK", role: .cancel) { library.clearError() }
             } message: {
                 Text(library.errorMessage ?? "")
             }
