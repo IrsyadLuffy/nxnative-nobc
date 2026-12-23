@@ -8,6 +8,7 @@ targets:
     platform: iOS
     sources:
       - path: main.swift
+      - path: bridge_check.m
       - path: ../../Sources/GameLibrary.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.nxnative.libraryprobe
