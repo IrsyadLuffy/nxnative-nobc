@@ -2,22 +2,36 @@ import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Metadata for an imported title. Game bytes stay in the app's private Application Support container.
+/// Import classification is deliberately explicit: a standalone module/archive is not
+/// treated as a complete installable game package.
+enum NXImportKind: String, Codable {
+    case gamePackage
+    case extractedDump
+    case component
+}
+
+struct NXBuildOptions: Codable, Equatable {
+    var rebuildModules = true
+    var translateShaders = true
+    var rebuildShaderLibraries = true
+}
+
 struct NXGameRecord: Codable, Identifiable, Equatable {
-    var id: String                 // normalized 16-digit title ID
+    var id: String
     var title: String
     var sourceFilename: String
+    var sourceExtension: String
     var sourceBytes: Int64
+    var importKind: NXImportKind
     var importedAt: Date
     var buildState: BuildState
+    var buildOptions: NXBuildOptions
 
     enum BuildState: String, Codable {
-        case imported
-        case surveyed
-        case building
-        case ready
-        case failed
+        case imported, surveyed, building, ready, failed
     }
+
+    var canBuildAsGame: Bool { importKind != .component }
 }
 
 @MainActor
@@ -27,48 +41,58 @@ final class NXGameLibrary: ObservableObject {
 
     private let fm = FileManager.default
     private let root: URL
+    private var importsURL: URL { root.appendingPathComponent("Imports", isDirectory: true) }
     private var manifestURL: URL { root.appendingPathComponent("library.json") }
 
     init(root: URL? = nil) {
-        let base = root ?? (fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("NXNative", isDirectory: true))
-        self.root = base
+        self.root = root ?? fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("NXNative", isDirectory: true)
         do {
-            try fm.createDirectory(at: base, withIntermediateDirectories: true)
+            try fm.createDirectory(at: importsURL, withIntermediateDirectories: true)
             try load()
         } catch {
             errorMessage = "Library could not be opened: \(error.localizedDescription)"
         }
     }
 
-    func importPackage(from url: URL) {
+    func importItem(from url: URL) {
         errorMessage = nil
         let ext = url.pathExtension.lowercased()
-        guard ext == "xci" || ext == "nsp" else {
-            errorMessage = "Choose an XCI or NSP package."
+        let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+        let packages: Set<String> = ["xci", "nsp", "nsz", "xcz", "nup"]
+        let components: Set<String> = ["nca", "nso", "nro"]
+        guard isDirectory || packages.contains(ext) || components.contains(ext) else {
+            errorMessage = "Unsupported input. Choose XCI, NSP, NSZ, XCZ, NUP, NCA, NSO, NRO, or an extracted game folder."
             return
         }
+
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
 
         do {
-            let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
-            guard values.isRegularFile == true, let bytes = values.fileSize, bytes > 0 else {
+            let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isDirectoryKey])
+            guard values.isDirectory == true || (values.isRegularFile == true && (values.fileSize ?? 0) > 0) else {
                 throw ImportError.invalidFile
             }
-            let imports = root.appendingPathComponent("Imports", isDirectory: true)
-            try fm.createDirectory(at: imports, withIntermediateDirectories: true)
-            let destination = imports.appendingPathComponent(UUID().uuidString + "." + ext)
-            try fm.copyItem(at: url, to: destination)
-
-            // The title ID is intentionally unknown until the package survey stage.
+            let kind: NXImportKind = isDirectory ? .extractedDump : (components.contains(ext) ? .component : .gamePackage)
+            let suffix = isDirectory ? "dump" : ext
+            let destination = importsURL.appendingPathComponent(UUID().uuidString + (isDirectory ? "" : "." + suffix), isDirectory: isDirectory)
+            if isDirectory {
+                try fm.copyItem(at: url, to: destination)
+            } else {
+                try fm.copyItem(at: url, to: destination)
+            }
+            let bytes = isDirectory ? directorySize(destination) : Int64(values.fileSize ?? 0)
             let record = NXGameRecord(
                 id: UUID().uuidString,
                 title: url.deletingPathExtension().lastPathComponent,
                 sourceFilename: destination.lastPathComponent,
-                sourceBytes: Int64(bytes),
+                sourceExtension: isDirectory ? "folder" : ext,
+                sourceBytes: bytes,
+                importKind: kind,
                 importedAt: Date(),
-                buildState: .imported
+                buildState: .imported,
+                buildOptions: NXBuildOptions()
             )
             games.insert(record, at: 0)
             try save()
@@ -77,19 +101,33 @@ final class NXGameLibrary: ObservableObject {
         }
     }
 
+    func updateOptions(for game: NXGameRecord, _ options: NXBuildOptions) {
+        guard let index = games.firstIndex(where: { $0.id == game.id }) else { return }
+        games[index].buildOptions = options
+        do { try save() } catch { errorMessage = "Could not save build options: \(error.localizedDescription)" }
+    }
+
     func reportImportError(_ message: String) { errorMessage = message }
     func clearError() { errorMessage = nil }
 
     func remove(_ game: NXGameRecord) {
         do {
-            let file = root.appendingPathComponent("Imports", isDirectory: true)
-                .appendingPathComponent(game.sourceFilename)
+            let file = importsURL.appendingPathComponent(game.sourceFilename, isDirectory: game.importKind == .extractedDump)
             if fm.fileExists(atPath: file.path) { try fm.removeItem(at: file) }
             games.removeAll { $0.id == game.id }
             try save()
         } catch {
-            errorMessage = "Could not remove package: \(error.localizedDescription)"
+            errorMessage = "Could not remove input: \(error.localizedDescription)"
         }
+    }
+
+    private func directorySize(_ url: URL) -> Int64 {
+        guard let enumerator = fm.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey], options: [.skipsHiddenFiles]) else { return 0 }
+        var total: Int64 = 0
+        for case let file as URL in enumerator {
+            total += Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+        return total
     }
 
     private func load() throws {
@@ -105,15 +143,59 @@ final class NXGameLibrary: ObservableObject {
 
     private enum ImportError: LocalizedError {
         case invalidFile
-        var errorDescription: String? { "The selected package is empty or is not a regular file." }
+        var errorDescription: String? { "The selected input is empty or is not a regular file or folder." }
     }
 }
 
-/// First UI slice of the universal builder. The existing game launcher remains untouched;
-/// this screen is integrated as the app's top-level library in a later runtime milestone.
+struct NXGameOptionsView: View {
+    let game: NXGameRecord
+    let onSave: (NXBuildOptions) -> Void
+    @State private var options: NXBuildOptions
+
+    init(game: NXGameRecord, onSave: @escaping (NXBuildOptions) -> Void) {
+        self.game = game
+        self.onSave = onSave
+        _options = State(initialValue: game.buildOptions)
+    }
+
+    var body: some View {
+        Form {
+            Section("Input") {
+                LabeledContent("Format", value: game.sourceExtension.uppercased())
+                LabeledContent("Type", value: game.importKind == .component ? "Component file" : (game.importKind == .extractedDump ? "Extracted game folder" : "Game package"))
+                LabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: game.sourceBytes, countStyle: .file))
+            }
+            Section("Build options") {
+                Toggle("Rebuild executable modules", isOn: $options.rebuildModules)
+                    .disabled(!game.canBuildAsGame)
+                Toggle("Translate shaders", isOn: $options.translateShaders)
+                    .disabled(!game.canBuildAsGame)
+                Toggle("Rebuild shader libraries", isOn: $options.rebuildShaderLibraries)
+                    .disabled(!game.canBuildAsGame || !options.translateShaders)
+            } footer: {
+                if game.importKind == .component {
+                    Text("This is an individual NCA/NSO/NRO component, not a complete game. Import a matching package or extracted dump before running a game build.")
+                } else {
+                    Text("These choices are saved per game. The actual on-device rewrite and Metal shader pipeline will be connected in later milestones.")
+                }
+            }
+            Section {
+                Button("Save build options") { onSave(options) }
+            }
+        }
+        .navigationTitle(game.title)
+    }
+}
+
 struct NXGameLibraryView: View {
     @StateObject private var library = NXGameLibrary()
     @State private var showingImporter = false
+
+    private var supportedTypes: [UTType] {
+        ["xci", "nsp", "nsz", "xcz", "nup", "nca", "nso", "nro"].compactMap {
+            UTType(filenameExtension: $0) ?? UTType.data
+        } + [.folder]
+    }
 
     var body: some View {
         NavigationStack {
@@ -122,26 +204,27 @@ struct NXGameLibraryView: View {
                     ContentUnavailableView {
                         Label("Your Game Library", systemImage: "gamecontroller")
                     } description: {
-                        Text("Import an XCI or NSP package to begin building your library.")
+                        Text("Import XCI, NSP, compressed packages, individual modules, or an extracted game folder.")
                     } actions: {
-                        Button {
-                            showingImporter = true
-                        } label: {
+                        Button { showingImporter = true } label: {
                             Label("Import Game", systemImage: "plus")
-                        }
-                        .buttonStyle(.borderedProminent)
+                        }.buttonStyle(.borderedProminent)
                     }
                 } else {
                     List {
                         ForEach(library.games) { game in
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(game.title).font(.headline)
-                                Text("\(game.sourceFilename) · \(ByteCountFormatter.string(fromByteCount: game.sourceBytes, countStyle: .file))")
-                                    .font(.caption).foregroundStyle(.secondary)
-                                Label(game.buildState.rawValue.capitalized, systemImage: "tray")
-                                    .font(.caption).foregroundStyle(.secondary)
+                            NavigationLink {
+                                NXGameOptionsView(game: game) { library.updateOptions(for: game, $0) }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(game.title).font(.headline)
+                                    Text("\(game.sourceFilename) · \(ByteCountFormatter.string(fromByteCount: game.sourceBytes, countStyle: .file))")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    Label(game.importKind == .component ? "Component · not a complete game" : game.buildState.rawValue.capitalized,
+                                          systemImage: game.importKind == .component ? "doc" : "tray")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }.padding(.vertical, 4)
                             }
-                            .padding(.vertical, 4)
                             .swipeActions {
                                 Button("Remove", role: .destructive) { library.remove(game) }
                             }
@@ -152,19 +235,15 @@ struct NXGameLibraryView: View {
             .navigationTitle("NXNative Library")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showingImporter = true } label: {
-                        Label("Import", systemImage: "plus")
-                    }
+                    Button { showingImporter = true } label: { Label("Import", systemImage: "plus") }
                 }
             }
-            .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
+            .fileImporter(isPresented: $showingImporter, allowedContentTypes: supportedTypes, allowsMultipleSelection: false) { result in
                 switch result {
                 case .success(let urls):
-                    if let url = urls.first { library.importPackage(from: url) }
+                    if let url = urls.first { library.importItem(from: url) }
                 case .failure(let error):
-                    if (error as NSError).code != NSUserCancelledError {
-                        library.reportImportError(error.localizedDescription)
-                    }
+                    if (error as NSError).code != NSUserCancelledError { library.reportImportError(error.localizedDescription) }
                 }
             }
             .alert("NXNative Library", isPresented: Binding(
@@ -172,16 +251,12 @@ struct NXGameLibraryView: View {
                 set: { if !$0 { library.clearError() } }
             )) {
                 Button("OK", role: .cancel) { library.clearError() }
-            } message: {
-                Text(library.errorMessage ?? "")
-            }
+            } message: { Text(library.errorMessage ?? "") }
         }
         .preferredColorScheme(.dark)
     }
 }
 
-
-/// Objective-C bridge used by the existing UIKit root controller when no game is bundled.
 @objc(NXGameLibraryControllerFactory)
 final class NXGameLibraryControllerFactory: NSObject {
     @objc static func make() -> UIViewController {
