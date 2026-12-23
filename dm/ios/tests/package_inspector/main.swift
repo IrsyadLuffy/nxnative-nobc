@@ -21,15 +21,16 @@ enum PackageInspectorTests {
         try body(url)
     }
     private static func expectError(_ expected: NXPackageInspector.InspectionError, _ body: () throws -> Void) throws {
-        do { try body(); throw TestFailure.expectedError }
-        catch TestFailure.expectedError { throw TestFailure.expectedError }
-        catch let error as NXPackageInspector.InspectionError {
+        do {
+            try body()
+        } catch let error as NXPackageInspector.InspectionError {
             switch (expected, error) {
             case (.emptyFile, .emptyFile), (.truncated, .truncated), (.unsupportedFormat, .unsupportedFormat), (.unreasonableDirectory, .unreasonableDirectory): return
             case (.invalidHeader, .invalidHeader): return
             default: throw TestFailure.wrongError(String(describing: error))
             }
         }
+        throw TestFailure.expectedError
     }
     private enum TestFailure: Error { case expectedError, wrongError(String), assertion(String) }
     private static func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
@@ -43,7 +44,7 @@ enum PackageInspectorTests {
     }
     private static func validNSP() -> Data {
         var data = Data("PFS0".utf8)
-        append32(1, to: &data); append32(8, to: &data); append32(0, to: &data)
+        append32(1, to: &data); append32(9, to: &data); append32(0, to: &data)
         append64(0, to: &data); append64(4, to: &data); append32(0, to: &data); append32(0, to: &data)
         data.append(contentsOf: Data("test.nca\0".utf8))
         data.append(contentsOf: [0xaa, 0xbb, 0xcc, 0xdd])
@@ -106,4 +107,4 @@ enum PackageInspectorTests {
 }
 
 do { try PackageInspectorTests.run() }
-catch { fputs("FAIL: \\(error)\\n", stderr); exit(1) }
+catch { fputs("FAIL: \(error)\n", stderr); exit(1) }
