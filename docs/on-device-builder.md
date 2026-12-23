@@ -45,6 +45,25 @@ Before implementing a runtime dynamic-module loader, build a minimal iOS feasibi
 
 The project should choose among these only after a tiny physical-device probe confirms the actual platform behavior. Do not implement a disk-backed executable loader on iOS as if it were already supported. Metadata, RomFS, shader caches and other non-executable game resources can still live in per-game app storage; the executable module path remains a separate unresolved gate.
 
+### Physical iPhone 14 Plus / iOS 27 probe results (December 23, 2026)
+
+The standalone memory-permission probe now launches on the user's physical iPhone 14 Plus. The user tested both diagnostic buttons:
+
+- **MAP_JIT:** anonymous RW allocation with MAP_JIT was denied by `mmap` with `errno=1 (EPERM / Operation not permitted)`.
+- **Ordinary RW → RX:** anonymous RW allocation and `mprotect(PROT_READ | PROT_EXEC)` succeeded.
+- The safe diagnostic build does **not** execute generated code. An earlier build that executed the ordinary RW→RX test force-closed when tapped.
+- The safe diagnostic app itself launches and remains open.
+
+Interpretation: this ad-hoc-signed probe does not have a successful MAP_JIT allocation path. Ordinary executable protection can be requested, but actual execution previously crashed, so this is not a passing JIT test. These observations do not establish that all iOS 27 JIT support is unavailable; they establish only the behavior of this app under its current signing, entitlement, and runtime setup. Do not claim dynamic game modules can execute yet.
+
+The safe probe's GitHub Actions build completed successfully (run `51253627939`), and the user installed and ran it. Keep diagnostics non-executing until the crash cause and actual iOS 27 JIT authorization model are understood.
+
+### Updated next milestone
+
+Investigate the actual iOS 27 JIT authorization and signing path separately from ordinary memory permissions. Verify which entitlement or system-supported activation mechanism applies to this app and its sideloading method; do not assume a generic `MAP_JIT` request is sufficient. If an authorized path can be established, create a narrowly scoped test that confirms execution without running at app startup. If not, document the limitation and evaluate signed payload alternatives before implementing the dynamic loader.
+
+Keep the existing signed-section synthetic IPA unchanged as the known-good baseline.
+
 ### Updated next milestone
 
 Create a focused iOS code-execution feasibility probe, independent of any real game. It should distinguish:
