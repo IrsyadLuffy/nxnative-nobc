@@ -185,7 +185,6 @@ struct NXGameOptionsView: View {
         .navigationTitle(game.title)
     }
 }
-}
 
 struct NXGameLibraryView: View {
     @StateObject private var library = NXGameLibrary()
