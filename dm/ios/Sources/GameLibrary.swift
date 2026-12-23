@@ -38,6 +38,7 @@ struct NXGameRecord: Codable, Identifiable, Equatable {
 final class NXGameLibrary: ObservableObject {
     @Published private(set) var games: [NXGameRecord] = []
     @Published private(set) var errorMessage: String?
+    @Published private(set) var inspectionReports: [String: String] = [:]
 
     private let fm = FileManager.default
     private let root: URL
@@ -104,6 +105,18 @@ final class NXGameLibrary: ObservableObject {
         }
     }
 
+    func inspectPackage(_ game: NXGameRecord) {
+        let source = importsURL.appendingPathComponent(game.sourceFilename)
+        let workspace = workspacesURL.appendingPathComponent(game.id, isDirectory: true)
+        do {
+            let report = try NXPackageInspector.inspect(url: source, format: game.sourceExtension)
+            let rows = [report.format, report.summary] + report.entries.map { $0.name + " — offset " + String($0.offset) + ", size " + String($0.size) }
+            let text = rows.joined(separator: "\n")
+            try Data(text.utf8).write(to: workspace.appendingPathComponent("survey/package-inspection.txt"), options: .atomic)
+            inspectionReports[game.id] = text
+            if let index = games.firstIndex(where: { $0.id == game.id }) { games[index].buildState = .surveyed; try save() }
+        } catch { errorMessage = "Package inspection failed: " + error.localizedDescription }
+    }
     func updateOptions(for game: NXGameRecord, _ options: NXBuildOptions) {
         guard let index = games.firstIndex(where: { $0.id == game.id }) else { return }
         games[index].buildOptions = options
@@ -173,10 +186,14 @@ final class NXGameLibrary: ObservableObject {
 struct NXGameOptionsView: View {
     let game: NXGameRecord
     let onSave: (NXBuildOptions) -> Void
+    let onInspect: () -> Void
+    let inspectionReport: String?
     @State private var options: NXBuildOptions
 
-    init(game: NXGameRecord, onSave: @escaping (NXBuildOptions) -> Void) {
+    init(game: NXGameRecord, inspectionReport: String?, onInspect: @escaping () -> Void, onSave: @escaping (NXBuildOptions) -> Void) {
         self.game = game
+        self.inspectionReport = inspectionReport
+        self.onInspect = onInspect
         self.onSave = onSave
         _options = State(initialValue: game.buildOptions)
     }
@@ -189,6 +206,13 @@ struct NXGameOptionsView: View {
                         LabeledContent("Format", value: game.sourceExtension.uppercased())
                         LabeledContent("Type", value: game.importKind == .component ? "Component file" : (game.importKind == .extractedDump ? "Extracted game folder" : "Game package"))
                         LabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: game.sourceBytes, countStyle: .file))
+                    }
+                }
+                GroupBox("Package inspection") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Button("Inspect package", action: onInspect).buttonStyle(.borderedProminent).disabled(game.importKind != .gamePackage)
+                        if let inspectionReport { Text(inspectionReport).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
+                        else { Text("No inspection report yet.").font(.footnote).foregroundStyle(.secondary) }
                     }
                 }
                 GroupBox("Build options") {
@@ -236,7 +260,7 @@ struct NXGameLibraryView: View {
                     List {
                         ForEach(library.games) { game in
                             NavigationLink {
-                                NXGameOptionsView(game: game) { library.updateOptions(for: game, $0) }
+                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], onInspect: { library.inspectPackage(game) }) { library.updateOptions(for: game, $0) }
                             } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(game.title).font(.headline)
