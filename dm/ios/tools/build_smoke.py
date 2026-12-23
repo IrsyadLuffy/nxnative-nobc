@@ -47,9 +47,11 @@ def main():
     for name in modules:
         (patched / f'{name}.patched.bin').write_bytes(bytes(0x10000))
         fixups = patched / f'{name}.fixups.tsv'
-        fixups.write_text('# TEXT_END 0x4000\n# PATCH_OFF 0xc000\n'
-                          '# KEY_PAGE_OFF 0x8000\n# KEY_PAGE_SIZE 0x4000\n'
-                          '# ALIAS_CUT\t0x100\t1f2003d5\t00000000\n')
+        fixups.write_text('# PATCH_OFF\t0xc000\n'
+                          '# KEY_PAGE_OFF\t0x8000\n# KEY_PAGE_SIZE\t0x4000\n'
+                          '# TEXT_END\t0x4000\n# RO_OFF\t0x4000\n# DATA_OFF\t0x4000\n'
+                          '# KEY_K18_IDX\t0\n# KEY_KTLS_IDX\t1\n'
+                          '# KEY_KTLR_IDX\t2\n# KEY_KGATE_IDX\t3\n')
         shutil.copyfile(fixups, tables / fixups.name)
 
     env = dict(os.environ, GAME=profile.id, DM_GAME=profile.id,
