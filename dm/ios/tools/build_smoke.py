@@ -72,9 +72,16 @@ def main():
     shaders = root / 'shaders'
     romfs.mkdir()
     shaders.mkdir()
-    marker = 'ci-fixture.txt'
-    (romfs / marker).write_text('Synthetic CI resource; no game data.\n')
-    (shaders / marker).write_text('Synthetic CI resource; no shader library.\n')
+    # Use the profile's required RomFS marker so the diagnostic app reaches
+    # the launcher instead of the missing-game hint. Contents remain synthetic.
+    marker = profile.get('romfs_marker')
+    if not marker:
+        raise RuntimeError(f'{profile.id} has no romfs_marker for the synthetic fixture')
+    marker_path = romfs / marker
+    marker_path.parent.mkdir(parents=True, exist_ok=True)
+    marker_path.write_text('Synthetic CI resource; no game data.\\n')
+    shader_marker = 'ci-fixture.txt'
+    (shaders / shader_marker).write_text('Synthetic CI resource; no shader library.\\n')
     chain_h = REPO / 'dm/gfx/nvn/dmsh_chain.h'
     chain = next(line.split('"')[1] for line in chain_h.read_text().splitlines()
                  if line.startswith('#define DMSH_CHAIN "'))
@@ -94,7 +101,7 @@ def main():
     if not executable.is_file():
         raise RuntimeError(f'No linked executable: {executable}')
     for source, packed in ((romfs / marker, app / 'romfs' / marker),
-                           (shaders / marker, app / 'msl' / f'b-{chain}' / marker)):
+                           (shaders / shader_marker, app / 'msl' / f'b-{chain}' / shader_marker)):
         if source.read_bytes() != packed.read_bytes():
             raise RuntimeError(f'Resource staging failed: {packed}')
     if (app / '_CodeSignature').exists() or (app / 'embedded.mobileprovision').exists():
