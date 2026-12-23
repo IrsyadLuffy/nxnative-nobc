@@ -1,0 +1,110 @@
+# On-device multi-game builder architecture
+
+Status: architecture milestone; implementation has not started. This document records the target and the constraints verified in the current source tree.
+
+## Product target
+
+One iOS IPA is installed once. From its library, the user imports their own game package or extracted game files. The app prepares a per-game build on the iPhone, then launches that game through the shared NXNative runtime. Adding another game must not require rebuilding or reinstalling the IPA.
+
+The builder is a front end and orchestrator for per-game build products. It is not a claim that every game will work automatically: games may still need profiles, shader facts, patches, runtime fixes, or other compatibility work.
+
+## Existing code that can be reused
+
+- The iOS app, controller interface, runtime, and No-BC graphics path already exist under `dm/ios`, `dm/host`, and `dm/gfx`.
+- `scripts/build_ipa_from_nsp.py` documents the current per-game pipeline: identify package/title, extract, rewrite code modules, prepare shader inputs, translate/build shader libraries, then package an IPA.
+- `dm/tools/patch_nso.py` is the generic Switch AArch64 module rewriter. It currently runs as a Python tool and depends on Capstone 5 plus several repository Python modules.
+- `dm/gfx/tools/dmsh_build.py` is the offline shader build pipeline. It invokes the in-repository translator and SPIRV-Cross and uses an iOS Metal compile step for iPhone libraries.
+- `dm/ios/Sources/main.m` already supports game resources outside the app bundle in some cases (notably Documents RomFS images/folders). However, the current launcher settings and embedded executable/module setup are still substantially per-game.
+- The existing CI smoke IPA uses synthetic modules and synthetic resources. It is a validated startup fixture, not a universal game builder.
+
+## Required architecture
+
+### 1. Shared runtime IPA
+
+Keep common code in the installed app:
+- NXNative host/runtime and iOS UI
+- Metal renderer and BC-to-ASTC No-BC implementation
+- controller/input/audio/services
+- game library and build-job UI
+- common build tools that can be ported to iOS
+
+The runtime must not be compiled with one game's generated module list, launcher settings, or game-specific shader library as a prerequisite for adding another title.
+
+### 2. Per-game workspace
+
+Use an app-managed directory per title ID, for example:
+
+```
+Application Support/NXNative/Games/<title-id>/
+  source/       imported package or extracted dump
+  work/         extraction and intermediate files
+  profile/      generated/reviewed game profile
+  modules/      rewritten modules and fixup metadata
+  shaders/      translated sources, compiled libraries and cache
+  content/      RomFS and add-on content
+  manifest.json build state, versions, hashes and compatibility metadata
+```
+
+The exact on-disk layout is provisional. The app should use file-provider/document-picker access to import content, copy it into its managed workspace, and avoid keeping a fragile security-scoped bookmark as the only source of truth.
+
+### 3. Build stages
+
+1. Import and validate the user-selected XCI/NSP or extracted dump. Keep package parsing and key handling local to the device.
+2. Identify title ID, program IDs, version, control metadata and module inventory.
+3. Extract the package and RomFS.
+4. Generate a provisional profile when no maintained profile exists; surface missing facts rather than silently inventing compatibility data.
+5. Rewrite each AArch64 module and store fixups/gates/cuts metadata.
+6. Discover, split and translate shaders into the existing intermediate representation.
+7. Compile iOS Metal libraries and generate reflection/metadata.
+8. Validate output hashes, module manifests, resource paths and required shader coverage.
+9. Register the game in the library and launch it through the shared runtime.
+
+Each stage needs resumable state and explicit errors. A failed shader compile should not force the user to repeat extraction and rewriting.
+
+## Main feasibility risks
+
+### Python-based tools
+
+The package pipeline, profile generation and NSO rewriter are currently Python programs. iOS does not provide a normal desktop Python/Xcode toolchain environment. Options to evaluate:
+- port the required core algorithms to native C/C++/Swift;
+- embed a constrained Python runtime only if its dependencies and iOS execution model are viable;
+- keep a minimal native build engine and reuse existing C/C++ libraries where possible.
+
+Do not assume the existing Python scripts can simply be launched unchanged on iOS.
+
+### Shader toolchain
+
+The translator and SPIRV-Cross are potential native-port candidates, but the current iOS shader step uses Apple's Metal compiler through the Xcode toolchain. The on-device path must prove that translated MSL can be compiled and cached with APIs available to an ordinary iOS app. Test a tiny shader first before porting the full translation pipeline.
+
+The existing build toolchain and its version locks must remain reproducible. Shader output must match the runtime's expected chain version and reflection metadata.
+
+### Package parsing and keys
+
+XCI/NSP parsing and decryption must run locally for the user's own content. Keys must never be committed, uploaded as build artifacts, printed in logs, or sent to a remote runner. Imported game content must not be placed in the public repository or ordinary CI artifacts.
+
+### Resource and memory limits
+
+Large games can exceed practical temporary storage and memory budgets. Use streaming extraction, bounded worker counts, disk-space checks, resumable stages, and cleanup controls. Avoid loading full archives or shader collections into RAM.
+
+### Runtime module loading
+
+The existing iOS runtime embeds rewritten modules and generated fixup resources in the app executable/bundle. A multi-game IPA needs a verified way to load per-game rewritten modules and their fixups from app-managed storage without weakening the existing loader assumptions. This is a core architectural task, not just a library-screen change.
+
+## Implementation milestones
+
+1. **Architecture and build inventory** — map dependencies and classify each current stage as reusable native code, Python-only, Mac/Xcode-only, or runtime-only.
+2. **On-device import prototype** — file picker, private workspace, package metadata inspection, safe cancellation and storage reporting. No game execution required.
+3. **Native build primitives** — prove one module rewrite and one small shader translation/compile path on iOS.
+4. **Dynamic game package loading** — make the runtime load one externally built synthetic game package from the app workspace.
+5. **End-to-end builder** — extraction, profile, rewrite, shader build, package validation and library registration.
+6. **Real-game integration** — only after the synthetic dynamic-package path is stable, use a locally imported game for integration testing.
+
+## Acceptance criteria for the first usable builder
+
+- One IPA installs once and displays an empty game library.
+- A user can import a supported game package using the iOS document picker.
+- Build progress, cancellation, errors and resumability are visible.
+- All game data and keys remain on-device.
+- A game can be built and registered without rebuilding/reinstalling the IPA.
+- The shared runtime can launch a dynamically registered synthetic package.
+- No-BC BC1/BC2/BC3 conversion remains on the validated production Metal path.
