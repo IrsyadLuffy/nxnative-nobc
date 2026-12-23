@@ -179,3 +179,12 @@ struct NXGameLibraryView: View {
         .preferredColorScheme(.dark)
     }
 }
+
+
+/// Objective-C bridge used by the existing UIKit root controller when no game is bundled.
+@objc(NXGameLibraryControllerFactory)
+final class NXGameLibraryControllerFactory: NSObject {
+    @objc static func make() -> UIViewController {
+        UIHostingController(rootView: NXGameLibraryView())
+    }
+}
