@@ -38,6 +38,17 @@ jobs:
         run: |
           set -euo pipefail
           python3 dm/ios/tools/build_smoke.py --output "$RUNNER_TEMP/nxnative-integrated"
+      - name: Switch synthetic fixture to empty-library startup
+        env:
+          APP: ${{ runner.temp }}/nxnative-integrated/derived/Build/Products/Release-iphoneos/DmIOS.app
+          DM_GAME: 010015100B514000
+        run: |
+          set -euo pipefail
+          MARKER=$(python3 -c 'import os,sys; sys.path.insert(0,"dm/games"); import game; print(game.load(os.environ["DM_GAME"]).get("romfs_marker"))')
+          test -n "$MARKER"
+          test -f "$APP/romfs/$MARKER"
+          rm "$APP/romfs/$MARKER"
+          echo "Removed only the synthetic RomFS marker; app will take the empty-library path."
       - name: Ad-hoc sign and package IPA
         env:
           APP: ${{ runner.temp }}/nxnative-integrated/derived/Build/Products/Release-iphoneos/DmIOS.app
