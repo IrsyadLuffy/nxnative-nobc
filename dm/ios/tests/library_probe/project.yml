@@ -1,0 +1,24 @@
+name: NXNativeLibraryProbe
+options:
+  deploymentTarget:
+    iOS: "26.0"
+targets:
+  NXNativeLibraryProbe:
+    type: application
+    platform: iOS
+    sources:
+      - path: main.swift
+      - path: ../../Sources/GameLibrary.swift
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.nxnative.libraryprobe
+      PRODUCT_NAME: NXNativeLibraryProbe
+      SWIFT_VERSION: "5.0"
+      TARGETED_DEVICE_FAMILY: "1,2"
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      CODE_SIGNING_ALLOWED: NO
+schemes:
+  NXNativeLibraryProbe:
+    build:
+      targets:
+        NXNativeLibraryProbe: all
