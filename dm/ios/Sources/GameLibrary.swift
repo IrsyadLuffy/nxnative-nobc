@@ -109,7 +109,7 @@ final class NXGameLibrary: ObservableObject {
         let source = importsURL.appendingPathComponent(game.sourceFilename)
         let workspace = workspacesURL.appendingPathComponent(game.id, isDirectory: true)
         do {
-            let report = try NXPackageInspector.inspect(url: source, format: game.sourceExtension)
+            let report = game.importKind == .extractedDump ? try NXPackageInspector.inspectDirectory(url: source) : try NXPackageInspector.inspect(url: source, format: game.sourceExtension)
             let rows = [report.format, report.summary] + report.entries.map { $0.name + " — offset " + String($0.offset) + ", size " + String($0.size) }
             let text = rows.joined(separator: "\n")
             try Data(text.utf8).write(to: workspace.appendingPathComponent("survey/package-inspection.txt"), options: .atomic)
@@ -210,7 +210,7 @@ struct NXGameOptionsView: View {
                 }
                 GroupBox("Package inspection") {
                     VStack(alignment: .leading, spacing: 10) {
-                        Button("Inspect package", action: onInspect).buttonStyle(.borderedProminent).disabled(game.importKind != .gamePackage)
+                        Button(game.importKind == .extractedDump ? "Inspect folder" : "Inspect package", action: onInspect).buttonStyle(.borderedProminent).disabled(game.importKind == .component)
                         if let inspectionReport { Text(inspectionReport).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
                         else { Text("No inspection report yet.").font(.footnote).foregroundStyle(.secondary) }
                     }
