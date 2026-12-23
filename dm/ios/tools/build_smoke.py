@@ -38,11 +38,11 @@ def synthetic_module():
     ]
     symtab_off = 0x200
     strtab_off = symtab_off + (len(names) + 1) * 24
-    strings = bytearray(b'\\0')
+    strings = bytearray(b'\0')
     name_offsets = []
     for name in names:
         name_offsets.append(len(strings))
-        strings.extend(name.encode('ascii') + b'\\0')
+        strings.extend(name.encode('ascii') + b'\0')
 
     struct.pack_into('<qQ', image, 0x120, 6, symtab_off)  # DT_SYMTAB
     struct.pack_into('<qQ', image, 0x130, 5, strtab_off)  # DT_STRTAB
