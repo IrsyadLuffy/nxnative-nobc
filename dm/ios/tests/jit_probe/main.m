@@ -5,9 +5,8 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
-#include <libkern/OSCacheControl.h>
 
-static NSString *run_probe(const char *name, int use_map_jit) {
+static NSString *run_memory_probe(const char *name, int use_map_jit) {
     long page = sysconf(_SC_PAGESIZE);
     if (page <= 0) page = 16384;
     int map_flags = MAP_PRIVATE | MAP_ANON;
@@ -17,24 +16,20 @@ static NSString *run_probe(const char *name, int use_map_jit) {
     if (use_map_jit) return [NSString stringWithFormat:@"%s: MAP_JIT unavailable in SDK headers", name];
 #endif
     void *p = mmap(NULL, (size_t)page, PROT_READ | PROT_WRITE, map_flags, -1, 0);
-    if (p == MAP_FAILED) return [NSString stringWithFormat:@"%s: mmap failed errno=%d (%s)", name, errno, strerror(errno)];
-#if defined(__aarch64__) || defined(__arm64__)
-    const uint32_t code[] = { 0x52800540u, 0xD65F03C0u }; // mov w0,#42; ret
+    if (p == MAP_FAILED)
+        return [NSString stringWithFormat:@"%s: mmap(RW) denied, errno=%d (%s)", name, errno, strerror(errno)];
+
+    const uint32_t code[] = { 0x52800540u, 0xD65F03C0u }; // test bytes only; never executed
     memcpy(p, code, sizeof(code));
-#else
-    munmap(p, (size_t)page);
-    return [NSString stringWithFormat:@"%s: device is not arm64", name];
-#endif
+
     if (mprotect(p, (size_t)page, PROT_READ | PROT_EXEC) != 0) {
-        int e = errno; munmap(p, (size_t)page);
-        return [NSString stringWithFormat:@"%s: mprotect(RX) failed errno=%d (%s)", name, e, strerror(e)];
+        int e = errno;
+        munmap(p, (size_t)page);
+        return [NSString stringWithFormat:@"%s: mprotect(RX) denied, errno=%d (%s)", name, e, strerror(e)];
     }
-    sys_icache_invalidate(p, 8);
-    int (*fn)(void) = (int (*)(void))p;
-    int value = fn();
+
     munmap(p, (size_t)page);
-    return [NSString stringWithFormat:@"%s: EXECUTED, returned %d%@", name, value,
-            value == 42 ? @" (PASS)" : @" (unexpected result)"];
+    return [NSString stringWithFormat:@"%s: RW allocation and RX protection succeeded. No generated code was executed.", name];
 }
 
 @interface ProbeViewController : UIViewController
@@ -52,7 +47,7 @@ static NSString *run_probe(const char *name, int use_map_jit) {
     self.resultLabel.numberOfLines = 0;
     self.resultLabel.font = [UIFont monospacedSystemFontOfSize:14 weight:UIFontWeightRegular];
     self.resultLabel.textColor = UIColor.labelColor;
-    self.resultLabel.text = @"NXNative iOS 27 executable-memory probe\n\nNo code has executed yet. Run each test separately.";
+    self.resultLabel.text = @"NXNative iOS 27 memory-permission probe\n\nSafe diagnostic only: it will not execute generated code.";
     UIButton *(^makeButton)(NSString *, SEL) = ^UIButton *(NSString *title, SEL action) {
         UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
         [button setTitle:title forState:UIControlStateNormal];
@@ -61,8 +56,8 @@ static NSString *run_probe(const char *name, int use_map_jit) {
         return button;
     };
     [stack addArrangedSubview:self.resultLabel];
-    [stack addArrangedSubview:makeButton(@"Test MAP_JIT execution", @selector(testMapJit))];
-    [stack addArrangedSubview:makeButton(@"Test ordinary RW → RX", @selector(testOrdinary))];
+    [stack addArrangedSubview:makeButton(@"Check MAP_JIT permissions", @selector(testMapJit))];
+    [stack addArrangedSubview:makeButton(@"Check ordinary RW → RX permissions", @selector(testOrdinary))];
     [stack addArrangedSubview:makeButton(@"Reset results", @selector(resetResults))];
     [self.view addSubview:stack];
     [NSLayoutConstraint activateConstraints:@[
@@ -72,13 +67,13 @@ static NSString *run_probe(const char *name, int use_map_jit) {
     ]];
 }
 - (void)testMapJit {
-    self.resultLabel.text = [NSString stringWithFormat:@"%@\n\n%@", self.resultLabel.text, run_probe("MAP_JIT RW → RX", 1)];
+    self.resultLabel.text = [NSString stringWithFormat:@"%@\n\n%@", self.resultLabel.text, run_memory_probe("MAP_JIT", 1)];
 }
 - (void)testOrdinary {
-    self.resultLabel.text = [NSString stringWithFormat:@"%@\n\n%@", self.resultLabel.text, run_probe("ordinary RW → RX", 0)];
+    self.resultLabel.text = [NSString stringWithFormat:@"%@\n\n%@", self.resultLabel.text, run_memory_probe("ordinary RW → RX", 0)];
 }
 - (void)resetResults {
-    self.resultLabel.text = @"NXNative iOS 27 executable-memory probe\n\nNo code has executed yet. Run each test separately.";
+    self.resultLabel.text = @"NXNative iOS 27 memory-permission probe\n\nSafe diagnostic only: it will not execute generated code.";
 }
 @end
 
