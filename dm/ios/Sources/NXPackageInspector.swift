@@ -107,9 +107,9 @@ enum NXPackageInspector {
         }
         let rootOffsetUnits = UInt64(u64(header, 0x30))
         let rootSizeUnits = UInt64(u64(header, 0x38))
-        let (rootOffset, offsetOverflow) = rootOffsetUnits.multipliedReportingOverflow(by: 0x200)
-        let (rootSize, sizeOverflow) = rootSizeUnits.multipliedReportingOverflow(by: 0x200)
-        guard !offsetOverflow, !sizeOverflow, rootOffset >= 0x10000,
+        let rootOffset = rootOffsetUnits
+        let rootSize = rootSizeUnits
+        guard rootOffset >= 0x10000,
               rootOffset <= fileSize, rootSize > 0, rootSize <= fileSize - rootOffset else {
             throw InspectionError.invalidHeader("XCI root HFS0 partition range is outside the file.")
         }
@@ -122,8 +122,9 @@ enum NXPackageInspector {
                 partitions.append(item.name)
                 entries.append(Entry(name: "partition/" + item.name, offset: item.offset, size: item.size))
                 if lower == "secure" || lower == "normal" || lower == "update" || lower == "logo" {
-                    let (absolute, addOverflow) = rootOffset.addingReportingOverflow(item.offset)
-                    guard !addOverflow, item.offset <= rootSize, item.size <= rootSize - item.offset else {
+                    let absolute = item.offset
+                    guard item.offset >= rootOffset, item.offset - rootOffset <= rootSize,
+                          item.size <= rootSize - (item.offset - rootOffset) else {
                         throw InspectionError.invalidHeader("XCI partition entry exceeds the root HFS0 data region.")
                     }
                     if item.size >= 0x10 {
