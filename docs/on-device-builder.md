@@ -17,6 +17,18 @@ The builder is a front end and orchestrator for per-game build products. It is n
 - `dm/ios/Sources/main.m` already supports game resources outside the app bundle in some cases (notably Documents RomFS images/folders). However, the current launcher settings and embedded executable/module setup are still substantially per-game.
 - The existing CI smoke IPA uses synthetic modules and synthetic resources. It is a validated startup fixture, not a universal game builder.
 
+## Source inspection findings
+
+A closer read of `dm/host/loader.c` shows that `load_modules(dir, names, n)` already reads module fixup tables from the supplied module directory and maps each module's rewritten image from files such as `<name>.patched.bin`; it also reads the associated gate metadata. This is a useful existing seam for a per-game module directory. It does not yet prove the complete runtime can switch game profiles dynamically.
+
+The remaining compile-time coupling must be addressed:
+- `dm/host/main.c` has profile-derived module lists and game constants (including the `DM_GAME_MULTI` path).
+- The iOS project currently generates and links `Gen/embed.S` for each build, embedding rewritten modules into Mach-O sections.
+- `dm/ios/Sources/main.m` and generated profile headers select the active game's resource marker and startup configuration.
+- Shader libraries are staged into the app bundle by `dm/ios/tools/stage_resources.sh`; the runtime expects the selected game's shader library layout and chain metadata.
+
+Therefore the first runtime refactor should introduce an explicit per-game manifest/configuration and a game-root path, then make the host select module names, profile constants, RomFS, and shader libraries from that manifest. The existing directory-based loader can be reused where its assumptions hold. Do not remove the current embedded-module path until the dynamic path has its own synthetic integration test.
+
 ## Required architecture
 
 ### 1. Shared runtime IPA
