@@ -14,8 +14,11 @@ on:
       - fuzz
       - lint-c
       - lint-python
+      - on-device builder integrated iOS IPA
+      - iOS game library compile probe
+      - iOS JIT feasibility probe
     types: [completed]
-    branches: [no-bc]
+    branches: [no-bc, on-device-builder]
 
 permissions:
   actions: read
