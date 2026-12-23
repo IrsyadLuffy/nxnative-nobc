@@ -77,6 +77,8 @@ final class NXGameLibrary: ObservableObject {
         }
     }
 
+    func reportImportError(_ message: String) { errorMessage = message }
+
     func remove(_ game: NXGameRecord) {
         do {
             let file = root.appendingPathComponent("Imports", isDirectory: true)
@@ -160,7 +162,7 @@ struct NXGameLibraryView: View {
                     if let url = urls.first { library.importPackage(from: url) }
                 case .failure(let error):
                     if (error as NSError).code != NSUserCancelledError {
-                        library.errorMessage = error.localizedDescription
+                        library.reportImportError(error.localizedDescription)
                     }
                 }
             }
