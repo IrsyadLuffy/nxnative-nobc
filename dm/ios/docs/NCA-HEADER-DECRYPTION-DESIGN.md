@@ -64,13 +64,16 @@ reference for vectors, but its 3.6 support window ends 28 March 2027. Mbed TLS
 4.1 / TF-PSA-Crypto does not currently expose XTS through its PSA API, so it is
 not a suitable long-term replacement without adding and maintaining that mode.
 
-The hactool reference implementation constructs each 16-byte XTS tweak by
-writing the sector number from byte 15 down to byte 0, taking the least
-significant byte first. In other words, the numeric sector value is encoded
-little-endian across the 16-byte tweak buffer (the comment in hactool calls
-this Nintendo's custom sector convention). It then sets that tweak and
-processes each 0x200-byte sector as a separate XTS data unit. The implementation
-must preserve those exact bytes rather than assuming that a library's
+The hactool reference implementation constructs each 16-byte XTS tweak
+by iterating from byte 15 down to byte 0 and writing the least-significant
+byte of the sector number at each position. For a 64-bit sector number this
+produces a 16-byte buffer with the numeric value in big-endian order in the
+last eight bytes (sector 1 is
+`00000000000000000000000000000001`). The hactool source comment calls this
+Nintendo's custom sector convention; follow the actual byte-writing loop,
+not an ambiguous endian label. It then sets that tweak and processes each
+0x200-byte sector as a separate XTS data unit. The implementation must
+preserve those exact bytes rather than assuming that a library's
 "data-unit number" helper uses the same encoding.
 
 This is a candidate selection, not an integration approval. Before adopting
