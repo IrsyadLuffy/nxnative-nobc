@@ -16,31 +16,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  xts:
-    name: Verify OpenSSL AES-XTS and arm64 iOS linkage
-    runs-on: macos-26-intel
-    timeout-minutes: 45
+  native-xts:
+    name: Verify AES-XTS and Nintendo sector handling on Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 1
 
+      - name: Install native build tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git
+
       - name: Fetch pinned OpenSSL source
         run: |
           set -euo pipefail
           git clone --depth 1 --branch openssl-3.5.8 https://github.com/openssl/openssl.git "$RUNNER_TEMP/openssl"
           git -C "$RUNNER_TEMP/openssl" rev-parse HEAD
-          git -C "$RUNNER_TEMP/openssl" status --short
 
       - name: Build native OpenSSL static library
-        timeout-minutes: 15
+        timeout-minutes: 12
         working-directory: ${{ runner.temp }}/openssl
         run: |
           set -euo pipefail
           echo "Runner architecture: $(uname -m)"
-          echo "Available CPU cores: $(sysctl -n hw.ncpu)"
-          ./Configure darwin64-x86_64-cc no-shared no-apps no-docs no-tests
+          echo "Available CPU cores: $(nproc)"
+          ./Configure linux-x86_64 no-shared no-apps no-docs no-tests
           make -j4
 
       - name: Run project IEEE 1619 XTS known-answer test
@@ -49,12 +54,11 @@ jobs:
         run: |
           set -euo pipefail
           cc -Iinclude "$GITHUB_WORKSPACE/dm/ios/tests/xts_probe/xts_kat.c" \
-            ./libcrypto.a \
-            -o "$RUNNER_TEMP/xts-kat"
+            ./libcrypto.a -o "$RUNNER_TEMP/xts-kat"
           "$RUNNER_TEMP/xts-kat"
 
       - name: Build independent Mbed TLS AES-XTS reference
-        timeout-minutes: 10
+        timeout-minutes: 8
         run: |
           set -euo pipefail
           git clone --depth 1 --recurse-submodules --shallow-submodules --branch v3.6.4 https://github.com/Mbed-TLS/mbedtls.git "$RUNNER_TEMP/mbedtls"
@@ -76,12 +80,29 @@ jobs:
             -o "$RUNNER_TEMP/xts-nintendo-crosscheck"
           "$RUNNER_TEMP/xts-nintendo-crosscheck"
 
+  ios-link:
+    name: Build and link OpenSSL for arm64 iOS
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Fetch pinned OpenSSL source
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch openssl-3.5.8 https://github.com/openssl/openssl.git "$RUNNER_TEMP/openssl"
+          git -C "$RUNNER_TEMP/openssl" rev-parse HEAD
+
       - name: Build minimal static OpenSSL for arm64 iOS
-        timeout-minutes: 15
+        timeout-minutes: 22
         working-directory: ${{ runner.temp }}/openssl
         run: |
           set -euo pipefail
-          make clean
+          echo "Runner architecture: $(uname -m)"
+          echo "Available CPU cores: $(sysctl -n hw.ncpu)"
           ./Configure ios64-xcrun no-shared no-apps no-docs no-tests -miphoneos-version-min=15.0
           make -j4
           ls -lh libcrypto.a
@@ -98,8 +119,7 @@ jobs:
             -o "$RUNNER_TEMP/xts-kat-ios.o"
           xcrun --sdk iphoneos clang -arch arm64 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
             -miphoneos-version-min=15.0 "$RUNNER_TEMP/xts-kat-ios.o" \
-            ./libcrypto.a \
-            -o "$RUNNER_TEMP/xts-kat-ios"
+            ./libcrypto.a -o "$RUNNER_TEMP/xts-kat-ios"
           file "$RUNNER_TEMP/xts-kat-ios"
           ls -lh "$RUNNER_TEMP/xts-kat-ios"
           xcrun vtool -show-build "$RUNNER_TEMP/xts-kat-ios"
