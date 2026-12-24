@@ -83,7 +83,7 @@ enum PackageInspectorTests {
     private static func validXCI() -> Data {
         var data = Data(repeating: 0, count: 0x10200)
         data.replaceSubrange(0x100..<0x104, with: Data("HEAD".utf8))
-        put64(0x10000, at: 0x130, in: &data)
+        put64(0x80, at: 0x130, in: &data)
         put64(0x200, at: 0x138, in: &data)
         data.replaceSubrange(0x10000..<0x10004, with: Data("HFS0".utf8))
         return data
@@ -99,7 +99,7 @@ enum PackageInspectorTests {
     private static func testXCINestedEntryAbsoluteOffset() throws {
         var data = Data(repeating: 0, count: 0x10400)
         data.replaceSubrange(0x100..<0x104, with: Data("HEAD".utf8))
-        put64(0x10000, at: 0x130, in: &data)
+        put64(0x80, at: 0x130, in: &data)
         put64(0x200, at: 0x138, in: &data)
 
         // Root HFS0: one "secure" partition. HFS0 entry offsets are relative
