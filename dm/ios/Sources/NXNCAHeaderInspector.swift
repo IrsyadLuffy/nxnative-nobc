@@ -90,7 +90,10 @@ enum NXNCAHeaderInspector {
         let contentSize: UInt64
         let programID: UInt64
         let contentIndex: UInt32
+        let oldKeyGeneration: UInt8
+        let keyAreaEncryptionKeyIndex: UInt8
         let keyGeneration: UInt8
+        let signatureKeyGeneration: UInt8
         let rightsIDHex: String
         let sections: [Section]
     }
@@ -156,7 +159,10 @@ enum NXNCAHeaderInspector {
             contentSize: contentSize,
             programID: readU64(data, 0x210),
             contentIndex: readU32(data, 0x218),
+            oldKeyGeneration: data[0x206],
+            keyAreaEncryptionKeyIndex: data[0x207],
             keyGeneration: data[0x220],
+            signatureKeyGeneration: data[0x221],
             rightsIDHex: data.subdata(in: 0x230..<0x240).map { String(format: "%02x", $0) }.joined(),
             sections: sections
         )
