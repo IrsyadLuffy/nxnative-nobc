@@ -58,6 +58,7 @@ enum PackageInspectorTests {
             try check(report.entries.count == 1, "NSP should contain one entry")
             try check(report.entries[0].name == "test.nca", "NSP entry name mismatch")
             try check(report.entries[0].size == 4, "NSP entry size mismatch")
+            try check(report.entries[0].offset == 0x31, "NSP entry offset must be absolute from the start of the package")
         }
     }
     private static func testBadNSPMagic() throws {
