@@ -6,6 +6,7 @@ enum NCAHeaderInspectorTests {
         try testInvalidMagic()
         try testTruncatedEntry()
         try testEntryOffset()
+        try testPackageEntryIntegration()
         print("PASS: 4 NCA header signature tests")
     }
 
@@ -49,6 +50,33 @@ enum NCAHeaderInspectorTests {
             guard report.magic == "NCA3", report.headerOffset == 0x400 else { throw Failure.assertion }
         }
     }
+
+    private static func testPackageEntryIntegration() throws {
+        var package = Data("PFS0".utf8)
+        package.append(contentsOf: [1, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0])
+        package.append(contentsOf: [UInt8](repeating: 0, count: 0x18))
+        package[0x18] = 0x00
+        package[0x19] = 0x0c // NCA entry size: 0xC00 bytes
+        package.append(contentsOf: Data("game.nca".utf8))
+        package.append(0)
+        let absoluteDataOffset = package.count
+        var nca = Data(repeating: 0, count: 0xC00)
+        nca.replaceSubrange(0x200..<0x204, with: Data("NCA3".utf8))
+        package.append(nca)
+        try withFile(package) { url in
+            let inventory = try NXPackageInspector.inspect(url: url, format: "nsp")
+            let reports = NXNCAHeaderInspector.inspectPackageEntries(url: url, entries: inventory.entries)
+            guard reports.count == 1, reports[0].offset == UInt64(absoluteDataOffset) else {
+                throw Failure.assertion
+            }
+            if case .recognized(let magic, let version) = reports[0].status {
+                guard magic == "NCA3", version == 3 else { throw Failure.assertion }
+            } else {
+                throw Failure.assertion
+            }
+        }
+    }
+
 }
 do { try NCAHeaderInspectorTests.run() }
 catch { fputs("FAIL: NCA header inspector test\n", stderr); exit(1) }
