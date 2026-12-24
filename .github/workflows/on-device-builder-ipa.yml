@@ -53,7 +53,7 @@ jobs:
             ln -s "$PRESETS" "$INSTALL_ROOT/share/xcodegen/SettingPresets"
             echo "Installed XcodeGen presets."
           fi
-          xcodegen --version
+          "$INSTALL_ROOT/bin/xcodegen" --version
       - name: Build production iOS project with synthetic runtime fixture
         env:
           DM_GAME: 010015100B514000
