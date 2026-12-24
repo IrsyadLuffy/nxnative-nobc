@@ -64,6 +64,15 @@ reference for vectors, but its 3.6 support window ends 28 March 2027. Mbed TLS
 4.1 / TF-PSA-Crypto does not currently expose XTS through its PSA API, so it is
 not a suitable long-term replacement without adding and maintaining that mode.
 
+The hactool reference implementation constructs each 16-byte XTS tweak by
+writing the sector number from byte 15 down to byte 0, taking the least
+significant byte first. In other words, the numeric sector value is encoded
+little-endian across the 16-byte tweak buffer (the comment in hactool calls
+this Nintendo's custom sector convention). It then sets that tweak and
+processes each 0x200-byte sector as a separate XTS data unit. The implementation
+must preserve those exact bytes rather than assuming that a library's
+"data-unit number" helper uses the same encoding.
+
 This is a candidate selection, not an integration approval. Before adopting
 OpenSSL, prove:
 - the required EVP XTS implementation links in a minimal arm64 iOS static build;
