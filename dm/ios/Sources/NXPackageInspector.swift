@@ -112,7 +112,9 @@ enum NXPackageInspector {
         guard rootOffset >= 0x10000, rootOffset < fileSize,
               rootHeaderSize >= 0x10, rootHeaderSize <= fileSize - rootOffset,
               rootHeaderSize <= 32 * 1024 * 1024 else {
-            throw InspectionError.invalidHeader("XCI root HFS0 header range is outside the file.")
+            throw InspectionError.invalidHeader(
+                "XCI root HFS0 range invalid: fileSize=\\(fileSize), rootOffset=\\(rootOffset), rootHeaderSize=\\(rootHeaderSize)."
+            )
         }
         // PartitionFsHeaderSize covers the HFS0 header/table, not all partition data.
         // Bound root entries against the remaining XCI file, not this header-size field.
