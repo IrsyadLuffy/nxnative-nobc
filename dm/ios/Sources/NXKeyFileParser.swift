@@ -47,7 +47,7 @@ enum NXKeyFileParser {
             guard !name.isEmpty, name.range(of: "^[A-Za-z0-9_]+$", options: .regularExpression) != nil else {
                 throw ParseError.malformedLine(lineNumber)
             }
-            guard !seen.contains(name) else { throw ParseError.duplicateName(name) }
+            guard seen.insert(name).inserted else { throw ParseError.duplicateName(name) }
             guard !hex.isEmpty, hex.count.isMultiple(of: 2),
                   hex.range(of: "^[0-9A-Fa-f]+$", options: .regularExpression) != nil else {
                 throw ParseError.invalidHex(name, lineNumber)
