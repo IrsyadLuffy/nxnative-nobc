@@ -30,10 +30,30 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Report Xcode and install XcodeGen
+      - name: Report Xcode and install prebuilt XcodeGen
         run: |
+          set -euo pipefail
           xcodebuild -version
-          command -v xcodegen || brew install xcodegen
+          XCODEGEN_VERSION="2.49.1"
+          INSTALL_ROOT="$RUNNER_TEMP/xcodegen"
+          mkdir -p "$INSTALL_ROOT"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip" \
+            --output "$RUNNER_TEMP/xcodegen.zip"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$INSTALL_ROOT/unpacked"
+          XCODEGEN_BIN="$(find "$INSTALL_ROOT/unpacked" -type f -path '*/bin/xcodegen' -print -quit)"
+          test -n "$XCODEGEN_BIN"
+          chmod +x "$XCODEGEN_BIN"
+          mkdir -p "$INSTALL_ROOT/bin"
+          ln -sf "$XCODEGEN_BIN" "$INSTALL_ROOT/bin/xcodegen"
+          echo "$INSTALL_ROOT/bin" >> "$GITHUB_PATH"
+          PRESETS="$(find "$INSTALL_ROOT/unpacked" -type d -name SettingPresets -print -quit)"
+          if [ -n "$PRESETS" ]; then
+            mkdir -p "$INSTALL_ROOT/share/xcodegen"
+            ln -s "$PRESETS" "$INSTALL_ROOT/share/xcodegen/SettingPresets"
+            echo "Installed XcodeGen presets."
+          fi
+          xcodegen --version
       - name: Build production iOS project with synthetic runtime fixture
         env:
           DM_GAME: 010015100B514000
