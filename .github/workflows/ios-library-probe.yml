@@ -45,6 +45,8 @@ jobs:
           "$RUNNER_TEMP/key-file-parser-tests"
           swiftc dm/ios/Sources/NXPackageInspector.swift dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/tests/nca_header_inspector/main.swift -o "$RUNNER_TEMP/nca-header-inspector-tests"
           "$RUNNER_TEMP/nca-header-inspector-tests"
+          swiftc dm/ios/Sources/NXCNMTInspector.swift dm/ios/tests/cnmt_inspector/main.swift -o "$RUNNER_TEMP/cnmt-inspector-tests"
+          "$RUNNER_TEMP/cnmt-inspector-tests"
       - name: Install prebuilt XcodeGen
         run: |
           set -euo pipefail
