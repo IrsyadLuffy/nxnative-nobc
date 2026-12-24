@@ -54,6 +54,37 @@ int main(void) {
         return 2;
     }
 
-    puts("NX AES-128-XTS wrapper tests passed");
+    /* Exercise the NCA2/NCA3 six-block sector schedules with dummy data. */
+    uint8_t original[0xC00], encrypted[0xC00], recovered[0xC00];
+    for (size_t i = 0; i < sizeof(original); ++i)
+        original[i] = (uint8_t)((i * 37U + 11U) & 0xffU);
+
+    for (unsigned int version = 2; version <= 3; ++version) {
+        static const uint64_t nca2_sectors[6] = {0, 1, 0, 0, 0, 0};
+        memcpy(encrypted, original, sizeof(original));
+        for (size_t block = 0; block < 6; ++block) {
+            uint64_t sector = version == 3 ? (uint64_t)block : nca2_sectors[block];
+            uint8_t temporary[0x200];
+            if (!nx_aes128_xts_crypt_data_unit(key, sector,
+                    original + block * 0x200, temporary, sizeof(temporary), 1)) {
+                fprintf(stderr, "NCA%u test encryption failed at block %zu\\n", version, block);
+                return 3;
+            }
+            memcpy(encrypted + block * 0x200, temporary, sizeof(temporary));
+        }
+        memcpy(recovered, encrypted, sizeof(encrypted));
+        if (!nx_nca_decrypt_header(recovered, key, version) ||
+            memcmp(recovered, original, sizeof(original)) != 0) {
+            fprintf(stderr, "NCA%u header schedule test failed\\n", version);
+            return 4;
+        }
+    }
+    if (nx_nca_decrypt_header(recovered, key, 1) ||
+        nx_nca_decrypt_header(recovered, key, 4)) {
+        fprintf(stderr, "NCA header decryptor accepted unsupported version\\n");
+        return 5;
+    }
+
+    puts("NX AES-128-XTS wrapper and NCA2/NCA3 schedule tests passed");
     return 0;
 }
