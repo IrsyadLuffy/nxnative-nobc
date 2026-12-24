@@ -6,6 +6,8 @@ on:
     branches: [on-device-builder]
     paths:
       - "dm/ios/tests/xts_probe/**"
+      - "dm/ios/tests/xts_reference/**"
+      - "dm/ios/Sources/NXAESXTS.*"
       - ".github/workflows/xts-probe.yml"
 
 permissions:
@@ -65,6 +67,17 @@ jobs:
           cc -Iinclude "$GITHUB_WORKSPACE/dm/ios/tests/xts_reference/nintendo_xts_kat.c" \
             ./libcrypto.a -o "$RUNNER_TEMP/nintendo-xts-kat"
           "$RUNNER_TEMP/nintendo-xts-kat"
+
+      - name: Test the project AES-XTS wrapper
+        timeout-minutes: 2
+        working-directory: ${{ runner.temp }}/openssl
+        run: |
+          set -euo pipefail
+          cc -Iinclude -I"$GITHUB_WORKSPACE/dm/ios/Sources" \\
+            "$GITHUB_WORKSPACE/dm/ios/Sources/NXAESXTS.c" \\
+            "$GITHUB_WORKSPACE/dm/ios/tests/xts_reference/nx_aes_xts_wrapper_test.c" \\
+            ./libcrypto.a -o "$RUNNER_TEMP/nx-aes-xts-wrapper-test"
+          "$RUNNER_TEMP/nx-aes-xts-wrapper-test"
 
       - name: Build independent Mbed TLS AES-XTS reference
         timeout-minutes: 8
@@ -128,7 +141,7 @@ jobs:
             -o "$RUNNER_TEMP/xts-kat-ios.o"
           xcrun --sdk iphoneos clang -arch arm64 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
             -miphoneos-version-min=15.0 "$RUNNER_TEMP/xts-kat-ios.o" \
-            ./libcrypto.a -o "$RUNNER_TEMP/xts-kat-ios"
+            "$RUNNER_TEMP/nx-aes-xts-ios.o" ./libcrypto.a -o "$RUNNER_TEMP/xts-kat-ios"
           file "$RUNNER_TEMP/xts-kat-ios"
           ls -lh "$RUNNER_TEMP/xts-kat-ios"
           xcrun vtool -show-build "$RUNNER_TEMP/xts-kat-ios"
