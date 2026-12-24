@@ -106,7 +106,7 @@ enum NXNCAHeaderInspector {
             case .invalidHeaderSize: return "A decrypted NCA header must contain 0xC00 bytes."
             case .invalidMagic: return "The decrypted NCA header has an unsupported magic value."
             case .invalidContentSize: return "The NCA content size is smaller than its header or exceeds the supplied file size."
-            case .invalidSection(let index): return "NCA section \\(index) has an invalid or out-of-range media extent."
+            case .invalidSection(let index): return "NCA section \(index) has an invalid or out-of-range media extent."
             }
         }
     }
