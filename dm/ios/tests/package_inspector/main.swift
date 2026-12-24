@@ -97,7 +97,7 @@ enum PackageInspectorTests {
     }
 
     private static func testXCINestedEntryAbsoluteOffset() throws {
-        var data = Data(repeating: 0, count:: 0x10400)
+        var data = Data(repeating: 0, count: 0x10400)
         data.replaceSubrange(0x100..<0x104, with: Data("HEAD".utf8))
         put64(0x10000, at: 0x130, in: &data)
         put64(0x200, at: 0x138, in: &data)
@@ -106,7 +106,6 @@ enum PackageInspectorTests {
         // to the data region; inspector reports absolute file offsets.
         let root = 0x10000
         data.replaceSubrange(root..<(root + 4), with: Data("HFS0".utf8))
-        for i in 0..<4 { data[root + 4 + i] = 1 == (1 << (i * 8)) ? 1 : 0 }
         // count = 1, string table size = 7
         data[root + 4] = 1
         data[root + 8] = 7
@@ -119,12 +118,12 @@ enum PackageInspectorTests {
         let partition = root + rootDataStart
         data.replaceSubrange(partition..<(partition + 4), with: Data("HFS0".utf8))
         data[partition + 4] = 1
-        data[partition + 8] = 5
-        let nestedDataStart = 0x10 + 0x40 + 5
+        data[partition + 8] = 6
+        let nestedDataStart = 0x10 + 0x40 + 6
         put64(0, at: partition + 0x10, in: &data)
         put64(4, at: partition + 0x18, in: &data)
         data[partition + 0x20] = 0
-        data.replaceSubrange((partition + 0x50)..<(partition + 0x55), with: Data("a.nca\\0".utf8))
+        data.replaceSubrange((partition + 0x50)..<(partition + 0x56), with: Data("a.nca\\0".utf8))
         let expectedOffset = UInt64(partition + nestedDataStart)
         try withFile(data) { url in
             let report = try NXPackageInspector.inspect(url: url, format: "xci")
