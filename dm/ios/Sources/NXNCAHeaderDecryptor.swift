@@ -48,7 +48,7 @@ enum NXNCAHeaderDecryptor {
             headerKey.withUnsafeBytes { keyBytes in
                 guard let header = headerBytes.bindMemory(to: UInt8.self).baseAddress,
                       let key = keyBytes.bindMemory(to: UInt8.self).baseAddress else {
-                    return 0
+                    return Int32(0)
                 }
                 return nx_nca_decrypt_header(header, key, UInt32(formatVersion))
             }
