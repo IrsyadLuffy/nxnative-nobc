@@ -57,6 +57,15 @@ jobs:
             ./libcrypto.a -o "$RUNNER_TEMP/xts-kat"
           "$RUNNER_TEMP/xts-kat"
 
+      - name: Run fixed Nintendo-style XTS reference vectors
+        timeout-minutes: 2
+        working-directory: ${{ runner.temp }}/openssl
+        run: |
+          set -euo pipefail
+          cc -Iinclude "$GITHUB_WORKSPACE/dm/ios/tests/xts_reference/nintendo_xts_kat.c" \
+            ./libcrypto.a -o "$RUNNER_TEMP/nintendo-xts-kat"
+          "$RUNNER_TEMP/nintendo-xts-kat"
+
       - name: Build independent Mbed TLS AES-XTS reference
         timeout-minutes: 8
         run: |
@@ -124,3 +133,12 @@ jobs:
           ls -lh "$RUNNER_TEMP/xts-kat-ios"
           xcrun vtool -show-build "$RUNNER_TEMP/xts-kat-ios"
           xcrun --sdk iphoneos nm -arch arm64 "$RUNNER_TEMP/xts-kat-ios" | grep -E 'EVP_CIPHER_fetch|EVP_EncryptInit_ex2'
+          xcrun --sdk iphoneos clang -arch arm64 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
+            -miphoneos-version-min=15.0 -Iinclude \
+            -c "$GITHUB_WORKSPACE/dm/ios/tests/xts_reference/nintendo_xts_kat.c" \
+            -o "$RUNNER_TEMP/nintendo-xts-kat-ios.o"
+          xcrun --sdk iphoneos clang -arch arm64 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
+            -miphoneos-version-min=15.0 "$RUNNER_TEMP/nintendo-xts-kat-ios.o" \
+            ./libcrypto.a -o "$RUNNER_TEMP/nintendo-xts-kat-ios"
+          file "$RUNNER_TEMP/nintendo-xts-kat-ios"
+          xcrun vtool -show-build "$RUNNER_TEMP/nintendo-xts-kat-ios"
