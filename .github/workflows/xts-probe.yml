@@ -73,9 +73,9 @@ jobs:
         working-directory: ${{ runner.temp }}/openssl
         run: |
           set -euo pipefail
-          cc -Iinclude -I"$GITHUB_WORKSPACE/dm/ios/Sources" \\
-            "$GITHUB_WORKSPACE/dm/ios/Sources/NXAESXTS.c" \\
-            "$GITHUB_WORKSPACE/dm/ios/tests/xts_reference/nx_aes_xts_wrapper_test.c" \\
+          cc -Iinclude -I"$GITHUB_WORKSPACE/dm/ios/Sources" \
+            "$GITHUB_WORKSPACE/dm/ios/Sources/NXAESXTS.c" \
+            "$GITHUB_WORKSPACE/dm/ios/tests/xts_reference/nx_aes_xts_wrapper_test.c" \
             ./libcrypto.a -o "$RUNNER_TEMP/nx-aes-xts-wrapper-test"
           "$RUNNER_TEMP/nx-aes-xts-wrapper-test"
 
