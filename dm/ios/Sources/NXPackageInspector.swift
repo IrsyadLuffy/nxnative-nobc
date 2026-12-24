@@ -109,7 +109,7 @@ enum NXPackageInspector {
         // Do not scale it by the 0x200-byte media unit used by other card-header fields.
         let rootOffset = UInt64(u64(header, 0x30))
         let rootHeaderSize = UInt64(u64(header, 0x38))
-        guard rootOffset >= 0x10000, rootOffset < fileSize,
+        guard rootOffset >= 0x200, rootOffset < fileSize,
               rootHeaderSize >= 0x10, rootHeaderSize <= fileSize - rootOffset,
               rootHeaderSize <= 32 * 1024 * 1024 else {
             throw InspectionError.invalidHeader(
