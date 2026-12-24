@@ -35,7 +35,7 @@ enum CNMTInspectorTests {
               report.version == 7,
               report.contentCount == 1,
               report.contents.count == 1,
-              report.contents[0].contentIDHex == (0xA0...0xAF).map { String(format: "%02x", $0) }.joined(),
+              report.contents[0].contentIDHex == (0xA0...0xAF).map({ String(format: "%02x", $0) }).joined(),
               report.contents[0].trailingMetadataHex == "f0f1f2f3f4f5f6f7" else {
             throw Failure.assertion
         }
