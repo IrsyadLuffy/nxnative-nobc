@@ -105,13 +105,10 @@ enum NXPackageInspector {
         guard header.prefix(4) == Data("HEAD".utf8) else {
             throw InspectionError.invalidHeader("XCI HEAD signature was not found at offset 0x100.")
         }
-        let rootOffsetUnits = UInt64(u64(header, 0x30))
+        // PartitionFsHeaderAddress is an absolute byte offset in the XCI file.
+        // Do not scale it by the 0x200-byte media unit used by other card-header fields.
+        let rootOffset = UInt64(u64(header, 0x30))
         let rootHeaderSize = UInt64(u64(header, 0x38))
-        // PartitionFsHeaderAddress is expressed in 0x200-byte gamecard media units.
-        let (rootOffset, offsetOverflow) = rootOffsetUnits.multipliedReportingOverflow(by: 0x200)
-        guard !offsetOverflow else {
-            throw InspectionError.invalidHeader("XCI root HFS0 address overflows the file offset range.")
-        }
         guard rootOffset >= 0x10000, rootOffset < fileSize,
               rootHeaderSize >= 0x10, rootHeaderSize <= fileSize - rootOffset,
               rootHeaderSize <= 32 * 1024 * 1024 else {
