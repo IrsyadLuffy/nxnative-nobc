@@ -9,7 +9,7 @@ enum NCAHeaderInspectorTests {
         try testPackageEntryIntegration()
         try testDecryptedHeaderSections()
         try testDecryptedHeaderRejectsOutOfRangeSection()
-        print("PASS: 6 NCA header inspector tests")
+        print("PASS: 7 NCA header inspector tests")
     }
 
     private enum Failure: Error { case assertion, expectedError }
@@ -91,7 +91,10 @@ enum NCAHeaderInspectorTests {
         put(0x1000, into: &data, at: 0x208, count: 8)
         put(0x0100AABBCCDDEEFF, into: &data, at: 0x210, count: 8)
         put(3, into: &data, at: 0x218, count: 4)
+        data[0x206] = 0x02
+        data[0x207] = 0x01
         data[0x220] = 0x0F
+        data[0x221] = 0x03
         put(6, into: &data, at: 0x240, count: 4)
         put(8, into: &data, at: 0x244, count: 4)
         data[0x402] = 1
@@ -103,7 +106,10 @@ enum NCAHeaderInspectorTests {
               report.contentSize == 0x1000,
               report.programID == 0x0100AABBCCDDEEFF,
               report.contentIndex == 3,
+              report.oldKeyGeneration == 0x02,
+              report.keyAreaEncryptionKeyIndex == 0x01,
               report.keyGeneration == 0x0F,
+              report.signatureKeyGeneration == 0x03,
               report.sections.count == 1,
               report.sections[0].index == 0,
               report.sections[0].startOffset == 0xC00,
