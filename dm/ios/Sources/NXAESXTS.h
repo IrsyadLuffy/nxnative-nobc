@@ -18,6 +18,15 @@ extern "C" {
  *
  * Returns 1 on success, 0 on invalid arguments or cryptographic failure.
  */
+/*
+ * Decrypts the encrypted 0xC00-byte NCA header in place.
+ * format_version must be 2 or 3. NCA3 uses sectors 0..5; NCA2 uses
+ * sectors 0,1,0,0,0,0 for the six 0x200-byte blocks.
+ */
+int nx_nca_decrypt_header(uint8_t header[0xC00],
+                          const uint8_t header_key[32],
+                          unsigned int format_version);
+
 int nx_aes128_xts_crypt_data_unit(const uint8_t key[32],
                                   uint64_t sector_number,
                                   const uint8_t *input,
