@@ -108,8 +108,8 @@ def main():
     flags = run(sys.executable, ios / 'tools/gen_embed.py', patched, gen / 'embed.S', *modules, capture=True).stdout.strip()
     openssl_include = openssl_dir / "include"
     openssl_archive = openssl_dir / "libcrypto.a"
-    config += f'HEADER_SEARCH_PATHS = $(inherited) "{openssl_include}"\\n'
-    config += f'OTHER_LDFLAGS = $(inherited) $(DM_FRAMEWORKS) {flags} -Wl,-force_load,{openssl_archive}\\n'
+    config += f'HEADER_SEARCH_PATHS = $(inherited) "{openssl_include}"\n'
+    config += f'OTHER_LDFLAGS = $(inherited) $(DM_FRAMEWORKS) {flags} -Wl,-force_load,{openssl_archive}\n'
     (gen / 'dm.xcconfig').write_text(config)
     run('xcodegen', 'generate')
 
