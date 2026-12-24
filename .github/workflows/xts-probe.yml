@@ -34,13 +34,17 @@ jobs:
           git -C "$RUNNER_TEMP/openssl" status --short
 
       - name: Build native OpenSSL static library
+        timeout-minutes: 15
         working-directory: ${{ runner.temp }}/openssl
         run: |
           set -euo pipefail
+          echo "Runner architecture: $(uname -m)"
+          echo "Available CPU cores: $(sysctl -n hw.ncpu)"
           ./Configure darwin64-x86_64-cc no-shared no-apps no-docs no-tests
-          make -j2
+          make -j4
 
       - name: Run project IEEE 1619 XTS known-answer test
+        timeout-minutes: 2
         working-directory: ${{ runner.temp }}/openssl
         run: |
           set -euo pipefail
@@ -50,6 +54,7 @@ jobs:
           "$RUNNER_TEMP/xts-kat"
 
       - name: Build independent Mbed TLS AES-XTS reference
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           git clone --depth 1 --recurse-submodules --shallow-submodules --branch v3.6.4 https://github.com/Mbed-TLS/mbedtls.git "$RUNNER_TEMP/mbedtls"
@@ -57,10 +62,11 @@ jobs:
           cmake -S "$RUNNER_TEMP/mbedtls" -B "$RUNNER_TEMP/mbedtls-build" \
             -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF \
             -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON
-          cmake --build "$RUNNER_TEMP/mbedtls-build" --target mbedcrypto --parallel 2
+          cmake --build "$RUNNER_TEMP/mbedtls-build" --target mbedcrypto --parallel 4
           test -f "$RUNNER_TEMP/mbedtls-build/library/libmbedcrypto.a"
 
       - name: Cross-check Nintendo XTS sector tweaks and NCA header schedules
+        timeout-minutes: 2
         working-directory: ${{ runner.temp }}/openssl
         run: |
           set -euo pipefail
@@ -71,16 +77,18 @@ jobs:
           "$RUNNER_TEMP/xts-nintendo-crosscheck"
 
       - name: Build minimal static OpenSSL for arm64 iOS
+        timeout-minutes: 15
         working-directory: ${{ runner.temp }}/openssl
         run: |
           set -euo pipefail
           make clean
           ./Configure ios64-xcrun no-shared no-apps no-docs no-tests -miphoneos-version-min=15.0
-          make -j2
+          make -j4
           ls -lh libcrypto.a
           xcrun vtool -show-build crypto/aes/libcrypto-lib-aes_core.o
 
       - name: Link the XTS harness against the arm64 iOS static library
+        timeout-minutes: 3
         working-directory: ${{ runner.temp }}/openssl
         run: |
           set -euo pipefail
