@@ -18,8 +18,8 @@ fi
 if [ ! -s "$DEST/libcrypto.a" ] || [ ! -f "$DEST/Makefile" ]; then
   (
     cd "$DEST"
-    ./Configure ios64-xcrun no-shared no-apps no-docs no-tests -miphoneos-version-min=26.0
-    make -j"$(sysctl -n hw.ncpu)"
+    ./Configure ios64-xcrun no-shared no-apps no-docs no-tests -miphoneos-version-min=26.0 >&2
+    make -j"$(sysctl -n hw.ncpu)" >&2
   )
 fi
 test -s "$DEST/libcrypto.a"
