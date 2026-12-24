@@ -101,9 +101,14 @@ def main():
         return subprocess.run([str(c) for c in command], cwd=project, env=env,
                               check=True, text=True, stdout=subprocess.PIPE if capture else None)
 
+    # Build the same pinned static OpenSSL library used by the real IPA script.
+    openssl_dir = root / 'openssl-ios'
+    openssl_dir = Path(run(ios / 'tools/build_openssl_ios.sh', openssl_dir, capture=True).stdout.strip())
     config = run(sys.executable, ios / 'tools/gen_build.py', REPO / 'dm/host', gen, capture=True).stdout
     flags = run(sys.executable, ios / 'tools/gen_embed.py', patched, gen / 'embed.S', *modules, capture=True).stdout.strip()
-    (gen / 'dm.xcconfig').write_text(config + f'OTHER_LDFLAGS = $(inherited) $(DM_FRAMEWORKS) {flags}\n')
+    config += f'HEADER_SEARCH_PATHS = $(inherited) "{openssl_dir / "include"}"\\n'
+    config += f'OTHER_LDFLAGS = $(inherited) $(DM_FRAMEWORKS) {flags} -Wl,-force_load,{openssl_dir / "libcrypto.a"}\\n'
+    (gen / 'dm.xcconfig').write_text(config)
     run('xcodegen', 'generate')
 
     # Exercise the real resource-copy phase with tiny, clearly synthetic data.
