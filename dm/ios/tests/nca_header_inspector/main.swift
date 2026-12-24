@@ -7,7 +7,9 @@ enum NCAHeaderInspectorTests {
         try testTruncatedEntry()
         try testEntryOffset()
         try testPackageEntryIntegration()
-        print("PASS: 4 NCA header signature tests")
+        try testDecryptedHeaderSections()
+        try testDecryptedHeaderRejectsOutOfRangeSection()
+        print("PASS: 6 NCA header inspector tests")
     }
 
     private enum Failure: Error { case assertion, expectedError }
@@ -74,6 +76,53 @@ enum NCAHeaderInspectorTests {
             } else {
                 throw Failure.assertion
             }
+        }
+    }
+
+
+    private static func put(_ value: UInt64, into data: inout Data, at offset: Int, count: Int) {
+        for index in 0..<count { data[offset + index] = UInt8((value >> (index * 8)) & 0xff) }
+    }
+
+    private static func testDecryptedHeaderSections() throws {
+        var data = Data(repeating: 0, count: 0xC00)
+        data.replaceSubrange(0x200..<0x204, with: Data("NCA3".utf8))
+        data[0x205] = 0
+        put(0x1000, into: &data, at: 0x208, count: 8)
+        put(0x0100AABBCCDDEEFF, into: &data, at: 0x210, count: 8)
+        put(3, into: &data, at: 0x218, count: 4)
+        data[0x220] = 0x0F
+        put(6, into: &data, at: 0x240, count: 4)
+        put(8, into: &data, at: 0x244, count: 4)
+        data[0x402] = 1
+        data[0x403] = 2
+        data[0x404] = 3
+
+        let report = try NXNCAHeaderInspector.inspectDecryptedHeader(data: data, fileSize: 0x1000)
+        guard report.magic == "NCA3",
+              report.contentSize == 0x1000,
+              report.programID == 0x0100AABBCCDDEEFF,
+              report.contentIndex == 3,
+              report.keyGeneration == 0x0F,
+              report.sections.count == 1,
+              report.sections[0].index == 0,
+              report.sections[0].startOffset == 0xC00,
+              report.sections[0].size == 0x400,
+              report.sections[0].filesystemType == 1,
+              report.sections[0].hashType == 2,
+              report.sections[0].encryptionType == 3 else {
+            throw Failure.assertion
+        }
+    }
+
+    private static func testDecryptedHeaderRejectsOutOfRangeSection() throws {
+        var data = Data(repeating: 0, count: 0xC00)
+        data.replaceSubrange(0x200..<0x204, with: Data("NCA3".utf8))
+        put(0x1000, into: &data, at: 0x208, count: 8)
+        put(6, into: &data, at: 0x240, count: 4)
+        put(9, into: &data, at: 0x244, count: 4)
+        try expectError {
+            _ = try NXNCAHeaderInspector.inspectDecryptedHeader(data: data, fileSize: 0x1000)
         }
     }
 
