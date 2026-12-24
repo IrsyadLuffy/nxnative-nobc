@@ -136,6 +136,10 @@ jobs:
         run: |
           set -euo pipefail
           xcrun --sdk iphoneos clang -arch arm64 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
+            -miphoneos-version-min=15.0 -Iinclude -I"$GITHUB_WORKSPACE/dm/ios/Sources" \
+            -c "$GITHUB_WORKSPACE/dm/ios/Sources/NXAESXTS.c" \
+            -o "$RUNNER_TEMP/nx-aes-xts-ios.o"
+          xcrun --sdk iphoneos clang -arch arm64 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
             -miphoneos-version-min=15.0 -Iinclude \
             -c "$GITHUB_WORKSPACE/dm/ios/tests/xts_probe/xts_kat.c" \
             -o "$RUNNER_TEMP/xts-kat-ios.o"
