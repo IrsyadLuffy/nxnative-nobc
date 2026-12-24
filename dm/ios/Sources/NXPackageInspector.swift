@@ -93,9 +93,9 @@ enum NXPackageInspector {
             guard offset <= fileSize - min(dataStart, fileSize), size <= fileSize - dataStart - offset else {
                 throw InspectionError.invalidHeader("PFS0 entry extends beyond the package file.")
             }
-            entries.append(Entry(name: name, offset: offset, size: size))
+            entries.append(Entry(name: name, offset: dataStart + offset, size: size))
         }
-        return Report(format: "NSP / PFS0", summary: "Valid PFS0 directory. \(count) entries; directory size \(total) bytes. Entry offsets are relative to the PFS0 data region.", entries: entries)
+        return Report(format: "NSP / PFS0", summary: "Valid PFS0 directory. \(count) entries; directory size \(total) bytes. Entry offsets are absolute file offsets.", entries: entries)
     }
 
     private static func inspectXCI(handle: FileHandle, fileSize: UInt64) throws -> Report {
