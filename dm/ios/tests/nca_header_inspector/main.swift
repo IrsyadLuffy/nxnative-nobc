@@ -9,7 +9,10 @@ enum NCAHeaderInspectorTests {
         try testPackageEntryIntegration()
         try testDecryptedHeaderSections()
         try testDecryptedHeaderRejectsOutOfRangeSection()
-        print("PASS: 7 NCA header inspector tests")
+        try testDecryptedHeaderRejectsHeaderOverlap()
+        try testDecryptedHeaderRejectsOverlappingSections()
+        try testDecryptedHeaderRejectsShortBackingFile()
+        print("PASS: 10 NCA header inspector tests")
     }
 
     private enum Failure: Error { case assertion, expectedError }
@@ -118,6 +121,40 @@ enum NCAHeaderInspectorTests {
               report.sections[0].hashType == 2,
               report.sections[0].encryptionType == 3 else {
             throw Failure.assertion
+        }
+    }
+
+
+    private static func testDecryptedHeaderRejectsHeaderOverlap() throws {
+        var data = Data(repeating: 0, count: 0xC00)
+        data.replaceSubrange(0x200..<0x204, with: Data("NCA3".utf8))
+        put(0x1000, into: &data, at: 0x208, count: 8)
+        put(1, into: &data, at: 0x240, count: 4)
+        put(2, into: &data, at: 0x244, count: 4)
+        try expectError {
+            _ = try NXNCAHeaderInspector.inspectDecryptedHeader(data: data, fileSize: 0x1000)
+        }
+    }
+
+    private static func testDecryptedHeaderRejectsOverlappingSections() throws {
+        var data = Data(repeating: 0, count: 0xC00)
+        data.replaceSubrange(0x200..<0x204, with: Data("NCA3".utf8))
+        put(0x2000, into: &data, at: 0x208, count: 8)
+        put(6, into: &data, at: 0x240, count: 4)
+        put(10, into: &data, at: 0x244, count: 4)
+        put(8, into: &data, at: 0x250, count: 4)
+        put(12, into: &data, at: 0x254, count: 4)
+        try expectError {
+            _ = try NXNCAHeaderInspector.inspectDecryptedHeader(data: data, fileSize: 0x2000)
+        }
+    }
+
+    private static func testDecryptedHeaderRejectsShortBackingFile() throws {
+        var data = Data(repeating: 0, count: 0xC00)
+        data.replaceSubrange(0x200..<0x204, with: Data("NCA3".utf8))
+        put(0x1000, into: &data, at: 0x208, count: 8)
+        try expectError {
+            _ = try NXNCAHeaderInspector.inspectDecryptedHeader(data: data, fileSize: 0x800)
         }
     }
 
