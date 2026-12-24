@@ -46,6 +46,35 @@ API exists, isolate an audited implementation behind a narrow protocol and
 review its licensing, constant-time properties, test vectors, and maintenance
 status before adoption.
 
+## Crypto backend evaluation (24 December 2026)
+
+The initial CommonCrypto probe was removed after the iOS 26.5 SDK compile failed:
+`kCCModeXTS` is not declared in the public iOS CommonCrypto headers. Do not
+reintroduce that API assumption.
+
+Current candidate: **OpenSSL 3.5 LTS EVP AES-XTS**, subject to a minimal iOS
+static-build and known-answer-test spike. OpenSSL documents AES-128-XTS and
+AES-256-XTS, requires a combined double-length key, and treats the EVP IV input
+as the XTS tweak. The 3.5 LTS series is supported until 8 April 2030 and is
+Apache-2.0 licensed. The intended evaluation is crypto-only; do not include TLS,
+apps, command-line tools, or unused providers in the shipped app.
+
+Mbed TLS 3.6 has a working low-level AES-XTS API and is a useful independent
+reference for vectors, but its 3.6 support window ends 28 March 2027. Mbed TLS
+4.1 / TF-PSA-Crypto does not currently expose XTS through its PSA API, so it is
+not a suitable long-term replacement without adding and maintaining that mode.
+
+This is a candidate selection, not an integration approval. Before adopting
+OpenSSL, prove:
+- the required EVP XTS implementation links in a minimal arm64 iOS static build;
+- the binary-size and build-time cost are acceptable;
+- standard NIST / IEEE XTS known-answer vectors pass (not only round trips);
+- Nintendo's combined header-key ordering and sector tweak encoding match the
+  hactool reference behavior, including the NCA2 sector-zero exception.
+
+No game keys, decrypted headers, or user package data may enter CI. Only
+synthetic test vectors are permitted.
+
 ## Required tests before integration
 
 - AES-XTS known-answer tests from an independent implementation, including
