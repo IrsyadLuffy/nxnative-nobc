@@ -16,3 +16,6 @@ workflows:
         - content: |
             set -euo pipefail
             bash scripts/bitrise-runner-check.sh
+    triggers:
+      push:
+      - branch: on-device-builder
