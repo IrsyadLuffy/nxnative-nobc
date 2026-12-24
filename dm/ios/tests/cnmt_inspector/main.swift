@@ -61,13 +61,13 @@ enum CNMTInspectorTests {
     }
 
     private static func testTruncatedHeader() throws {
-        try expectError { _ = try NXCNMTInspector.inspect(data: Data(repeating: 0, count: 0x1F)) }
+        try expectError({ _ = try NXCNMTInspector.inspect(data: Data(repeating: 0, count: 0x1F)) })
     }
 
     private static func testInvalidRecordLayout() throws {
         var data = Data(repeating: 0, count: 0x20)
         put(1, into: &data, at: 0x10, count: 2)
-        try expectError { _ = try NXCNMTInspector.inspect(data: data) }
+        try expectError({ _ = try NXCNMTInspector.inspect(data: data) })
     }
 }
 
