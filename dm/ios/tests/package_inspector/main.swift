@@ -113,7 +113,7 @@ enum PackageInspectorTests {
         put64(0, at: root + 0x10, in: &data)
         put64(0x200, at: root + 0x18, in: &data)
         data[root + 0x20] = 0
-        data.replaceSubrange((root + 0x50)..<(root + 0x57), with: Data("secure\\0".utf8))
+        data.replaceSubrange((root + 0x50)..<(root + 0x57), with: Data("secure\0".utf8))
 
         let partition = root + rootDataStart
         data.replaceSubrange(partition..<(partition + 4), with: Data("HFS0".utf8))
@@ -123,7 +123,7 @@ enum PackageInspectorTests {
         put64(0, at: partition + 0x10, in: &data)
         put64(4, at: partition + 0x18, in: &data)
         data[partition + 0x20] = 0
-        data.replaceSubrange((partition + 0x50)..<(partition + 0x56), with: Data("a.nca\\0".utf8))
+        data.replaceSubrange((partition + 0x50)..<(partition + 0x56), with: Data("a.nca\0".utf8))
         let expectedOffset = UInt64(partition + nestedDataStart)
         try withFile(data) { url in
             let report = try NXPackageInspector.inspect(url: url, format: "xci")
