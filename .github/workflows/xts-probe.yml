@@ -1,0 +1,76 @@
+name: AES-XTS OpenSSL iOS spike
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [on-device-builder]
+    paths:
+      - "dm/ios/tests/xts_probe/**"
+      - ".github/workflows/xts-probe.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nxnative-xts-probe-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  xts:
+    name: Verify OpenSSL AES-XTS and arm64 iOS linkage
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Fetch pinned OpenSSL source
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch openssl-3.5.8 https://github.com/openssl/openssl.git "$RUNNER_TEMP/openssl"
+          git -C "$RUNNER_TEMP/openssl" rev-parse HEAD
+          git -C "$RUNNER_TEMP/openssl" status --short
+
+      - name: Build native OpenSSL and run upstream EVP tests
+        working-directory: ${{ runner.temp }}/openssl
+        run: |
+          set -euo pipefail
+          ./Configure darwin64-x86_64-cc no-shared no-apps no-docs
+          make -j2
+          make test TESTS=30-test_evp
+
+      - name: Run project IEEE 1619 XTS known-answer test
+        working-directory: ${{ runner.temp }}/openssl
+        run: |
+          set -euo pipefail
+          cc -Iinclude "$GITHUB_WORKSPACE/dm/ios/tests/xts_probe/xts_kat.c" \
+            -L. -Wl,-Bstatic -lcrypto -Wl,-Bdynamic \
+            -framework Security -framework CoreFoundation \
+            -o "$RUNNER_TEMP/xts-kat"
+          "$RUNNER_TEMP/xts-kat"
+
+      - name: Build minimal static OpenSSL for arm64 iOS
+        working-directory: ${{ runner.temp }}/openssl
+        run: |
+          set -euo pipefail
+          make clean
+          ./Configure ios64-xcrun no-shared no-apps no-docs no-tests
+          make -j2
+
+      - name: Link the XTS harness against the arm64 iOS static library
+        working-directory: ${{ runner.temp }}/openssl
+        run: |
+          set -euo pipefail
+          xcrun --sdk iphoneos clang -arch arm64 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
+            -miphoneos-version-min=15.0 -Iinclude \
+            -c "$GITHUB_WORKSPACE/dm/ios/tests/xts_probe/xts_kat.c" \
+            -o "$RUNNER_TEMP/xts-kat-ios.o"
+          xcrun --sdk iphoneos clang -arch arm64 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
+            -miphoneos-version-min=15.0 "$RUNNER_TEMP/xts-kat-ios.o" \
+            -L. -Wl,-force_load,libcrypto.a \
+            -framework Security -framework CoreFoundation \
+            -o "$RUNNER_TEMP/xts-kat-ios"
+          file "$RUNNER_TEMP/xts-kat-ios"
+          xcrun --sdk iphoneos nm -arch arm64 "$RUNNER_TEMP/xts-kat-ios" | grep -E 'EVP_CIPHER_fetch|EVP_EncryptInit_ex2'
