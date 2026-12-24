@@ -106,8 +106,10 @@ def main():
     openssl_dir = Path(run(ios / 'tools/build_openssl_ios.sh', openssl_dir, capture=True).stdout.strip())
     config = run(sys.executable, ios / 'tools/gen_build.py', REPO / 'dm/host', gen, capture=True).stdout
     flags = run(sys.executable, ios / 'tools/gen_embed.py', patched, gen / 'embed.S', *modules, capture=True).stdout.strip()
-    config += f'HEADER_SEARCH_PATHS = $(inherited) "{openssl_dir / "include"}"\\n'
-    config += f'OTHER_LDFLAGS = $(inherited) $(DM_FRAMEWORKS) {flags} -Wl,-force_load,{openssl_dir / "libcrypto.a"}\\n'
+    openssl_include = openssl_dir / "include"
+    openssl_archive = openssl_dir / "libcrypto.a"
+    config += f'HEADER_SEARCH_PATHS = $(inherited) "{openssl_include}"\\n'
+    config += f'OTHER_LDFLAGS = $(inherited) $(DM_FRAMEWORKS) {flags} -Wl,-force_load,{openssl_archive}\\n'
     (gen / 'dm.xcconfig').write_text(config)
     run('xcodegen', 'generate')
 
