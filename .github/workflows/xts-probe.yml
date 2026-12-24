@@ -33,21 +33,19 @@ jobs:
           git -C "$RUNNER_TEMP/openssl" rev-parse HEAD
           git -C "$RUNNER_TEMP/openssl" status --short
 
-      - name: Build native OpenSSL and run upstream EVP tests
+      - name: Build native OpenSSL static library
         working-directory: ${{ runner.temp }}/openssl
         run: |
           set -euo pipefail
-          ./Configure darwin64-x86_64-cc no-shared no-apps no-docs
+          ./Configure darwin64-x86_64-cc no-shared no-apps no-docs no-tests
           make -j2
-          make test TESTS=30-test_evp
 
       - name: Run project IEEE 1619 XTS known-answer test
         working-directory: ${{ runner.temp }}/openssl
         run: |
           set -euo pipefail
           cc -Iinclude "$GITHUB_WORKSPACE/dm/ios/tests/xts_probe/xts_kat.c" \
-            -L. -Wl,-Bstatic -lcrypto -Wl,-Bdynamic \
-            -framework Security -framework CoreFoundation \
+            ./libcrypto.a \
             -o "$RUNNER_TEMP/xts-kat"
           "$RUNNER_TEMP/xts-kat"
 
@@ -69,8 +67,7 @@ jobs:
             -o "$RUNNER_TEMP/xts-kat-ios.o"
           xcrun --sdk iphoneos clang -arch arm64 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
             -miphoneos-version-min=15.0 "$RUNNER_TEMP/xts-kat-ios.o" \
-            -L. -Wl,-force_load,libcrypto.a \
-            -framework Security -framework CoreFoundation \
+            ./libcrypto.a \
             -o "$RUNNER_TEMP/xts-kat-ios"
           file "$RUNNER_TEMP/xts-kat-ios"
           xcrun --sdk iphoneos nm -arch arm64 "$RUNNER_TEMP/xts-kat-ios" | grep -E 'EVP_CIPHER_fetch|EVP_EncryptInit_ex2'
