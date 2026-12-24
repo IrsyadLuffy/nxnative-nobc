@@ -126,7 +126,7 @@ enum NXNCAHeaderInspector {
 
         let contentSize = readU64(data, 0x208)
         guard contentSize >= 0xC00,
-              fileSize.map({ contentSize <= $0 }) ?? true else {
+              fileSize.map({ $0 >= 0xC00 && contentSize <= $0 }) ?? true else {
             throw HeaderParseError.invalidContentSize
         }
 
@@ -136,7 +136,9 @@ enum NXNCAHeaderInspector {
             let startBlock = UInt64(readU32(data, entry))
             let endBlock = UInt64(readU32(data, entry + 4))
             if startBlock == 0 && endBlock == 0 { continue }
-            guard endBlock > startBlock else { throw HeaderParseError.invalidSection(index: index) }
+            guard endBlock > startBlock, startBlock >= 0xC00 / 0x200 else {
+                throw HeaderParseError.invalidSection(index: index)
+            }
             let (start, startOverflow) = startBlock.multipliedReportingOverflow(by: 0x200)
             let (end, endOverflow) = endBlock.multipliedReportingOverflow(by: 0x200)
             guard !startOverflow, !endOverflow, end <= contentSize else {
@@ -151,6 +153,16 @@ enum NXNCAHeaderInspector {
                 hashType: data[fsHeader + 0x03],
                 encryptionType: data[fsHeader + 0x04]
             ))
+        }
+
+        let orderedSections = sections.sorted { $0.startOffset < $1.startOffset }
+        if orderedSections.count > 1 {
+            for pair in zip(orderedSections, orderedSections.dropFirst()) {
+                let (previousEnd, overflow) = pair.0.startOffset.addingReportingOverflow(pair.0.size)
+                guard !overflow, previousEnd <= pair.1.startOffset else {
+                    throw HeaderParseError.invalidSection(index: pair.1.index)
+                }
+            }
         }
 
         return DecryptedHeaderReport(
