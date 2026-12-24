@@ -38,7 +38,9 @@ enum NXNCAHeaderInspector {
               magic == "NCA0" || magic == "NCA1" || magic == "NCA2" || magic == "NCA3" else {
             throw InspectionError.invalidMagic
         }
-        guard let versionCharacter = magic.last, let version = versionCharacter.wholeNumberValue else {\n            throw InspectionError.invalidMagic\n        }
+        guard let versionCharacter = magic.last, let version = versionCharacter.wholeNumberValue else {
+            throw InspectionError.invalidMagic
+        }
         return Report(magic: magic, formatVersion: version, headerOffset: signatureOffset)
     }
 }
