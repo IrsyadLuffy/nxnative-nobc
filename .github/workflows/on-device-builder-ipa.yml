@@ -10,6 +10,8 @@ on:
       - "dm/ios/tests/package_inspector/**"
       - "dm/ios/Sources/front_ios.m"
       - "dm/ios/Sources/NXAESXTS.*"
+      - "dm/ios/Sources/NXNCAHeaderDecryptor.swift"
+      - "dm/ios/Sources/DmIOS-Bridging-Header.h"
       - "dm/ios/project.yml"
       - "dm/ios/tools/build_smoke.py"
       - "dm/ios/tools/build_ipa.sh"
