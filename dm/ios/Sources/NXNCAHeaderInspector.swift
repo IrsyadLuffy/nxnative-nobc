@@ -21,6 +21,37 @@ enum NXNCAHeaderInspector {
         }
     }
 
+
+    enum EntryStatus {
+        case recognized(magic: String, formatVersion: Int)
+        case noPlainSignature
+        case tooSmall
+    }
+
+    struct EntryReport {
+        let name: String
+        let offset: UInt64
+        let size: UInt64
+        let status: EntryStatus
+    }
+
+    /// Entry offsets must be absolute file offsets. A missing raw signature is
+    /// unrecognized, not proof of encryption or corruption.
+    static func inspectPackageEntries(url: URL, entries: [NXPackageInspector.Entry]) -> [EntryReport] {
+        entries.compactMap { entry in
+            guard entry.name.lowercased().hasSuffix(".nca") else { return nil }
+            do {
+                let report = try inspect(url: url, entryOffset: entry.offset, entrySize: entry.size)
+                return EntryReport(name: entry.name, offset: entry.offset, size: entry.size,
+                                   status: .recognized(magic: report.magic, formatVersion: report.formatVersion))
+            } catch InspectionError.truncated {
+                return EntryReport(name: entry.name, offset: entry.offset, size: entry.size, status: .tooSmall)
+            } catch {
+                return EntryReport(name: entry.name, offset: entry.offset, size: entry.size, status: .noPlainSignature)
+            }
+        }
+    }
+
     static func inspect(url: URL, entryOffset: UInt64 = 0, entrySize: UInt64? = nil) throws -> Report {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
