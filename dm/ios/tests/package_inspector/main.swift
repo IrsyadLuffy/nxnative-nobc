@@ -7,12 +7,13 @@ enum PackageInspectorTests {
         try testTruncatedNSP()
         try testOutOfRangeNSPEntry()
         try testValidXCI()
+        try testXCINestedEntryAbsoluteOffset()
         try testBadXCISignature()
         try testXCIOutOfRangePartition()
         try testTruncatedXCI()
         try testEmptyFile()
         try testUnsupportedFormat()
-        print("PASS: 10 package inspector tests")
+        print("PASS: 11 package inspector tests")
     }
 
     private static func withFile(_ data: Data, _ body: (URL) throws -> Void) throws {
@@ -94,6 +95,47 @@ enum PackageInspectorTests {
             try check(report.summary.contains("root HFS0"), "XCI root partition should be inspected")
         }
     }
+
+    private static func testXCINestedEntryAbsoluteOffset() throws {
+        var data = Data(repeating: 0, count:: 0x10400)
+        data.replaceSubrange(0x100..<0x104, with: Data("HEAD".utf8))
+        put64(0x10000, at: 0x130, in: &data)
+        put64(0x200, at: 0x138, in: &data)
+
+        // Root HFS0: one "secure" partition. HFS0 entry offsets are relative
+        // to the data region; inspector reports absolute file offsets.
+        let root = 0x10000
+        data.replaceSubrange(root..<(root + 4), with: Data("HFS0".utf8))
+        for i in 0..<4 { data[root + 4 + i] = 1 == (1 << (i * 8)) ? 1 : 0 }
+        // count = 1, string table size = 7
+        data[root + 4] = 1
+        data[root + 8] = 7
+        let rootDataStart = 0x10 + 0x40 + 7
+        put64(0, at: root + 0x10, in: &data)
+        put64(0x200, at: root + 0x18, in: &data)
+        data[root + 0x20] = 0
+        data.replaceSubrange((root + 0x50)..<(root + 0x57), with: Data("secure\\0".utf8))
+
+        let partition = root + rootDataStart
+        data.replaceSubrange(partition..<(partition + 4), with: Data("HFS0".utf8))
+        data[partition + 4] = 1
+        data[partition + 8] = 5
+        let nestedDataStart = 0x10 + 0x40 + 5
+        put64(0, at: partition + 0x10, in: &data)
+        put64(4, at: partition + 0x18, in: &data)
+        data[partition + 0x20] = 0
+        data.replaceSubrange((partition + 0x50)..<(partition + 0x55), with: Data("a.nca\\0".utf8))
+        let expectedOffset = UInt64(partition + nestedDataStart)
+        try withFile(data) { url in
+            let report = try NXPackageInspector.inspect(url: url, format: "xci")
+            guard let entry = report.entries.first(where: { $0.name == "secure/a.nca" }) else {
+                throw TestFailure.assertion("Nested XCI entry was not reported")
+            }
+            try check(entry.offset == expectedOffset, "Nested XCI entry offset must be absolute and must not add the partition offset twice")
+            try check(entry.size == 4, "Nested XCI entry size mismatch")
+        }
+    }
+
     private static func testXCIOutOfRangePartition() throws {
         var data = validXCI()
         put64(0xfffffffffffffff0, at: 0x130, in: &data)
