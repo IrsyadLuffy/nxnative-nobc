@@ -74,4 +74,101 @@ enum NXNCAHeaderInspector {
         }
         return Report(magic: magic, formatVersion: version, headerOffset: signatureOffset)
     }
+
+    struct Section {
+        let index: Int
+        let startOffset: UInt64
+        let size: UInt64
+        let filesystemType: UInt8
+        let hashType: UInt8
+        let encryptionType: UInt8
+    }
+
+    struct DecryptedHeaderReport {
+        let magic: String
+        let contentType: UInt8
+        let contentSize: UInt64
+        let programID: UInt64
+        let contentIndex: UInt32
+        let keyGeneration: UInt8
+        let rightsIDHex: String
+        let sections: [Section]
+    }
+
+    enum HeaderParseError: LocalizedError {
+        case invalidHeaderSize
+        case invalidMagic
+        case invalidContentSize
+        case invalidSection(index: Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidHeaderSize: return "A decrypted NCA header must contain 0xC00 bytes."
+            case .invalidMagic: return "The decrypted NCA header has an unsupported magic value."
+            case .invalidContentSize: return "The NCA content size is smaller than its header or exceeds the supplied file size."
+            case .invalidSection(let index): return "NCA section \\(index) has an invalid or out-of-range media extent."
+            }
+        }
+    }
+
+    /// Parses a caller-supplied plaintext 0xC00-byte NCA header.
+    /// This method performs no cryptography and never reads or modifies game files.
+    static func inspectDecryptedHeader(data: Data, fileSize: UInt64? = nil) throws -> DecryptedHeaderReport {
+        guard data.count >= 0xC00 else { throw HeaderParseError.invalidHeaderSize }
+        let magicData = data.subdata(in: 0x200..<0x204)
+        guard let magic = String(data: magicData, encoding: .ascii),
+              ["NCA0", "NCA1", "NCA2", "NCA3"].contains(magic) else {
+            throw HeaderParseError.invalidMagic
+        }
+
+        let contentSize = readU64(data, 0x208)
+        guard contentSize >= 0xC00,
+              fileSize.map({ contentSize <= $0 }) ?? true else {
+            throw HeaderParseError.invalidContentSize
+        }
+
+        var sections: [Section] = []
+        for index in 0..<4 {
+            let entry = 0x240 + index * 0x10
+            let startBlock = UInt64(readU32(data, entry))
+            let endBlock = UInt64(readU32(data, entry + 4))
+            if startBlock == 0 && endBlock == 0 { continue }
+            guard endBlock > startBlock else { throw HeaderParseError.invalidSection(index: index) }
+            let (start, startOverflow) = startBlock.multipliedReportingOverflow(by: 0x200)
+            let (end, endOverflow) = endBlock.multipliedReportingOverflow(by: 0x200)
+            guard !startOverflow, !endOverflow, end <= contentSize else {
+                throw HeaderParseError.invalidSection(index: index)
+            }
+            let fsHeader = 0x400 + index * 0x200
+            sections.append(Section(
+                index: index,
+                startOffset: start,
+                size: end - start,
+                filesystemType: data[fsHeader + 0x02],
+                hashType: data[fsHeader + 0x03],
+                encryptionType: data[fsHeader + 0x04]
+            ))
+        }
+
+        return DecryptedHeaderReport(
+            magic: magic,
+            contentType: data[0x205],
+            contentSize: contentSize,
+            programID: readU64(data, 0x210),
+            contentIndex: readU32(data, 0x218),
+            keyGeneration: data[0x220],
+            rightsIDHex: data.subdata(in: 0x230..<0x240).map { String(format: "%02x", $0) }.joined(),
+            sections: sections
+        )
+    }
+
+    private static func readU32(_ data: Data, _ offset: Int) -> UInt32 {
+        UInt32(data[offset]) | (UInt32(data[offset + 1]) << 8) |
+        (UInt32(data[offset + 2]) << 16) | (UInt32(data[offset + 3]) << 24)
+    }
+
+    private static func readU64(_ data: Data, _ offset: Int) -> UInt64 {
+        UInt64(readU32(data, offset)) | (UInt64(readU32(data, offset + 4)) << 32)
+    }
+
 }
