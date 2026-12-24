@@ -113,7 +113,7 @@ enum NXPackageInspector {
               rootHeaderSize >= 0x10, rootHeaderSize <= fileSize - rootOffset,
               rootHeaderSize <= 32 * 1024 * 1024 else {
             throw InspectionError.invalidHeader(
-                "XCI root HFS0 range invalid: fileSize=\\(fileSize), rootOffset=\\(rootOffset), rootHeaderSize=\\(rootHeaderSize)."
+                "XCI root HFS0 range invalid: fileSize=\(fileSize), rootOffset=\(rootOffset), rootHeaderSize=\(rootHeaderSize)."
             )
         }
         // PartitionFsHeaderSize covers the HFS0 header/table, not all partition data.
@@ -143,7 +143,7 @@ enum NXPackageInspector {
             }
         }
         let names = partitions.isEmpty ? "no named partitions found" : "partitions: " + partitions.sorted().joined(separator: ", ")
-        return Report(format: "XCI", summary: "Valid XCI HEAD header; root HFS0 at byte offset \\(rootOffset), header size \\(rootHeaderSize); \\(names). Nested entries are structural only; hashes and encrypted NCA contents are not verified.", entries: entries)
+        return Report(format: "XCI", summary: "Valid XCI HEAD header; root HFS0 at byte offset \(rootOffset), header size \(rootHeaderSize); \\(names). Nested entries are structural only; hashes and encrypted NCA contents are not verified.", entries: entries)
     }
 
     private static func inspectHFS0(handle: FileHandle, partitionOffset: UInt64, partitionSize: UInt64, entryStride: Int) throws -> [Entry] {
