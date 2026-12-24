@@ -5,6 +5,33 @@
 #include <openssl/evp.h>
 #include <string.h>
 
+int nx_nca_decrypt_header(uint8_t header[0xC00],
+                          const uint8_t header_key[32],
+                          unsigned int format_version) {
+    if (header == NULL || header_key == NULL ||
+        (format_version != 2 && format_version != 3)) {
+        return 0;
+    }
+
+    uint8_t decrypted[0xC00];
+    static const uint64_t nca2_sectors[6] = {0, 1, 0, 0, 0, 0};
+
+    for (size_t block = 0; block < 6; ++block) {
+        uint64_t sector = format_version == 3 ? (uint64_t)block : nca2_sectors[block];
+        if (!nx_aes128_xts_crypt_data_unit(header_key, sector,
+                                           header + block * 0x200,
+                                           decrypted + block * 0x200,
+                                           0x200, 0)) {
+            OPENSSL_cleanse(decrypted, sizeof(decrypted));
+            return 0;
+        }
+    }
+
+    memcpy(header, decrypted, sizeof(decrypted));
+    OPENSSL_cleanse(decrypted, sizeof(decrypted));
+    return 1;
+}
+
 int nx_aes128_xts_crypt_data_unit(const uint8_t key[32],
                                   uint64_t sector_number,
                                   const uint8_t *input,
