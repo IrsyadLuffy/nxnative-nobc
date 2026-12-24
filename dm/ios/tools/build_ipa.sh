@@ -152,7 +152,12 @@ if [ -n "${PROGRAMS_TSV:-}" ]; then   # each program's modules under its tag (th
   done < <(prog_rows); prog_back
 else J=(); [ -f "$(dirname "$ROMFS")/jit/jit.img" ] && J=(--jit "$(dirname "$ROMFS")/jit/jit.img")
   F=$("${DM_PYTHON:-python3}" tools/gen_embed.py ${J[@]+"${J[@]}"} "$PATCHED" Gen/embed.S $MODS) || die "gen_embed"; fi
-echo "OTHER_LDFLAGS = \$(inherited) \$(DM_FRAMEWORKS) $F" >> Gen/dm.xcconfig
+# NCA header decryption is part of the app binary. Build OpenSSL locally for iOS;
+# no game files or user keys are passed to this dependency build.
+OPENSSL_IOS_DIR=${DM_OPENSSL_IOS_DIR:-$W/build/ios/openssl-3.5.8-ios}
+OPENSSL_IOS_DIR=$(tools/build_openssl_ios.sh "$OPENSSL_IOS_DIR") || die "build OpenSSL for iOS"
+echo "HEADER_SEARCH_PATHS = \$(inherited) \"$OPENSSL_IOS_DIR/include\"" >> Gen/dm.xcconfig
+echo "OTHER_LDFLAGS = \$(inherited) \$(DM_FRAMEWORKS) $F -Wl,-force_load,$OPENSSL_IOS_DIR/libcrypto.a" >> Gen/dm.xcconfig
 # One program's tables into TD: the rewriter's, the shader tables and the launcher's settings
 program_tables() {
 if grep -qE '^# ARCH[[:space:]]+(0x)?32([[:space:]]|$)' "$PATCHED/main.fixups.tsv" 2> /dev/null; then   # translated 32-bit modules: the translator writes the fixups table only
