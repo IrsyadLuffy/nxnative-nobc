@@ -52,7 +52,8 @@ jobs:
       - name: Build independent Mbed TLS AES-XTS reference
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch v3.6.4 https://github.com/Mbed-TLS/mbedtls.git "$RUNNER_TEMP/mbedtls"
+          git clone --depth 1 --recurse-submodules --shallow-submodules --branch v3.6.4 https://github.com/Mbed-TLS/mbedtls.git "$RUNNER_TEMP/mbedtls"
+          git -C "$RUNNER_TEMP/mbedtls" submodule status --recursive
           cmake -S "$RUNNER_TEMP/mbedtls" -B "$RUNNER_TEMP/mbedtls-build" \
             -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF \
             -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON
