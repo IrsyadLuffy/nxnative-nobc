@@ -156,7 +156,7 @@ else J=(); [ -f "$(dirname "$ROMFS")/jit/jit.img" ] && J=(--jit "$(dirname "$ROM
 # no game files or user keys are passed to this dependency build.
 OPENSSL_IOS_DIR=${DM_OPENSSL_IOS_DIR:-$W/build/ios/openssl-3.5.8-ios}
 OPENSSL_IOS_DIR=$(bash tools/build_openssl_ios.sh "$OPENSSL_IOS_DIR") || die "build OpenSSL for iOS"
-echo "USER_HEADER_SEARCH_PATHS = \$(inherited) \"$OPENSSL_IOS_DIR/include\"" >> Gen/dm.xcconfig
+echo "HEADER_SEARCH_PATHS = \$(inherited) \"$OPENSSL_IOS_DIR/include\"" >> Gen/dm.xcconfig
 echo "OTHER_LDFLAGS = \$(inherited) \$(DM_FRAMEWORKS) $F -Wl,-force_load,$OPENSSL_IOS_DIR/libcrypto.a" >> Gen/dm.xcconfig
 # One program's tables into TD: the rewriter's, the shader tables and the launcher's settings
 program_tables() {
