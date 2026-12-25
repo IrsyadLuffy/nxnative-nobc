@@ -26,6 +26,8 @@ on:
       - "dm/ios/Sources/NXAESXTS.*"
       - "dm/ios/Sources/NXNCAHeaderDecryptor.swift"
       - "dm/ios/Sources/NXNCAFileInspector.swift"
+      - "dm/ios/Sources/NXNCAFileSystemHeaderParser.swift"
+      - "dm/ios/tests/nca_filesystem_header_parser/**"
       - "dm/ios/Sources/NXKeyFileParser.swift"
       - "dm/ios/Sources/DmIOS-Bridging-Header.h"
       - "dm/ios/tests/nca_header_decryptor/**"
@@ -169,6 +171,11 @@ jobs:
             -Xlinker -rpath -Xlinker "$OPENSSL_PREFIX/lib" \
             -o "$RUNNER_TEMP/nx-nca-decryptor-tests"
           "$RUNNER_TEMP/nx-nca-decryptor-tests"
+      - name: Run NCA filesystem-header parser tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/Sources/NXNCAFileSystemHeaderParser.swift dm/ios/tests/nca_filesystem_header_parser/main.swift -o "$RUNNER_TEMP/nx-nca-filesystem-header-tests"
+          "$RUNNER_TEMP/nx-nca-filesystem-header-tests"
       - name: Run file-backed package reader tests
         run: |
           set -euo pipefail
