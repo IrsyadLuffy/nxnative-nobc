@@ -2,6 +2,10 @@ name: LibHac 0.19.0 reference artifact inspection
 
 on:
   workflow_dispatch:
+  push:
+    branches: [on-device-builder]
+    paths:
+      - ".github/workflows/libhac-reference-inspection.yml"
 
 permissions:
   contents: read
