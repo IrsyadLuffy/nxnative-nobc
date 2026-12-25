@@ -85,12 +85,17 @@ struct NXNCASectionCTRReader {
         let keystream = try Self.cryptCounterBlocks(counter: counter, key: key, blockCount: blockCount)
         fputs("CTR reader 4: keystream returned\\n", stderr)
         var plaintext = Data(count: ciphertext.count)
-        fputs("CTR reader 5: before xor\\n", stderr)
-        for index in 0..<ciphertext.count {
-            plaintext[index] = ciphertext[index] ^ keystream[intraBlockOffset + index]
+        guard intraBlockOffset <= ciphertext.count,
+              length <= ciphertext.count - intraBlockOffset,
+              intraBlockOffset <= keystream.count,
+              length <= keystream.count - intraBlockOffset else {
+            throw ReaderError.invalidReadRange
         }
-        fputs("CTR reader 6: before return\\n", stderr)
-        return plaintext.prefix(length)
+        for index in 0..<length {
+            let sourceIndex = intraBlockOffset + index
+            plaintext[index] = ciphertext[sourceIndex] ^ keystream[sourceIndex]
+        }
+        return plaintext
     }
 
     /// AES-ECB encryption of consecutive counter blocks, used as the CTR keystream.
