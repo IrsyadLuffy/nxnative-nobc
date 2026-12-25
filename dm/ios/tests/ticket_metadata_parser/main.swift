@@ -14,12 +14,12 @@ private func hex(_ value: String) -> Data {
     return Data(bytes)
 }
 
-
 private func aes128ECBEncrypt(_ input: Data, key: Data) throws -> Data {
     guard input.count == kCCBlockSizeAES128, key.count == kCCKeySizeAES128 else {
         throw TicketMetadataTestFailure.assertion
     }
     var output = Data(count: kCCBlockSizeAES128)
+    let outputCount = output.count
     var moved = 0
     let status = key.withUnsafeBytes { keyBytes in
         input.withUnsafeBytes { inputBytes in
@@ -28,7 +28,7 @@ private func aes128ECBEncrypt(_ input: Data, key: Data) throws -> Data {
                     CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES),
                     CCOptions(kCCOptionECBMode), keyBytes.baseAddress,
                     kCCKeySizeAES128, nil, inputBytes.baseAddress,
-                    input.count, outputBytes.baseAddress, output.count, &moved
+                    input.count, outputBytes.baseAddress, outputCount, &moved
                 )
             }
         }
