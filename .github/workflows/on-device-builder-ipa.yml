@@ -27,6 +27,7 @@ on:
       - "dm/ios/Sources/NXNCAHeaderDecryptor.swift"
       - "dm/ios/Sources/NXNCAFileInspector.swift"
       - "dm/ios/Sources/NXNCAFileSystemHeaderParser.swift"
+      - "dm/ios/Sources/NXNCAHeaderInspector.swift"
       - "dm/ios/tests/nca_filesystem_header_parser/**"
       - "dm/ios/Sources/NXKeyFileParser.swift"
       - "dm/ios/Sources/DmIOS-Bridging-Header.h"
@@ -174,7 +175,7 @@ jobs:
       - name: Run NCA filesystem-header parser tests
         run: |
           set -euo pipefail
-          swiftc dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/Sources/NXNCAFileSystemHeaderParser.swift dm/ios/tests/nca_filesystem_header_parser/main.swift -o "$RUNNER_TEMP/nx-nca-filesystem-header-tests"
+          swiftc dm/ios/Sources/NXPackageInspector.swift dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/Sources/NXNCAFileSystemHeaderParser.swift dm/ios/tests/nca_filesystem_header_parser/main.swift -o "$RUNNER_TEMP/nx-nca-filesystem-header-tests"
           "$RUNNER_TEMP/nx-nca-filesystem-header-tests"
       - name: Run file-backed package reader tests
         run: |
