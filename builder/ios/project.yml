@@ -1,0 +1,39 @@
+name: NXNativeBuilder
+options:
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+targets:
+  NXNativeBuilder:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: ../../dm/ios/Sources/GameLibrary.swift
+      - path: ../../dm/ios/Sources/NXFileByteSource.swift
+      - path: ../../dm/ios/Sources/NXPackageInspector.swift
+      - path: ../../dm/ios/Sources/NXKeyFileParser.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.nxnative.builder
+        PRODUCT_NAME: NXNativeBuilder
+        INFOPLIST_KEY_CFBundleDisplayName: NXNative Builder
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIFileSharingEnabled: YES
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_BITCODE: NO
+schemes:
+  NXNativeBuilder:
+    build:
+      targets:
+        NXNativeBuilder: all
+    run:
+      config: Debug
+    archive:
+      config: Release
