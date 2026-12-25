@@ -33,8 +33,8 @@ private enum PackageByteSourceTests {
         print("PASS: file-backed package byte source tests")
     }
 
-    private static func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
-        if !condition() { throw Failure.assertion(message) }
+    private static func check(_ condition: Bool, _ message: String) throws {
+        if !condition { throw Failure.assertion(message) }
     }
 
     private static func expectReadError(_ expected: NXFileByteSource.ReadError, _ body: () throws -> Void) throws {
