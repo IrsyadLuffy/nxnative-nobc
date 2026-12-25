@@ -244,3 +244,38 @@ It also contains a large set of LibHac filesystem/NCA source document names. Thi
 The exact artifacts are retained temporarily in GitHub Actions artifact `LibHac-0.19.0-Reference-Artifacts` (artifact ID `17856408282`, seven-day retention). Their SHA-256 archive digest is `5b3e8f57c8f091e3edac4e9c56973d30facc39d19e7ec4a0ddcd574101d1312b`.
 
 Next: decompile the exact `LibHac.dll` from this package using ILSpy, then compare the resulting method bodies against the PDB document list and desktop integration. Decompilation is a reference-inspection aid; it is not source recovery and will be labelled as decompiled output. Do not implement crypto until the relevant methods, constants, offsets and error paths have been inspected and tested.
+
+
+## Exact LibHac 0.19.0 decompilation findings
+
+GitHub Actions reference-inspection run `51807707950` completed successfully after installing the .NET 10 SDK and running ILSpy against the exact pinned `LibHac.dll`. The uploaded artifact contains the decompiled assembly tree and both original NuGet packages. The following findings are from those decompiled 0.19.0 method bodies; they are not inferred from current upstream APIs.
+
+### Key-area and title-key paths
+
+- `Nca.GetDecryptedKey(index)` accepts key slots 0 through 3. For non-NCA0 formats, it computes the master-key revision with `Utilities.GetMasterKeyRevision(Header.KeyGeneration)`, selects `KeySet.KeyAreaKeys[revision][Header.KeyAreaKeyIndex]`, and AES-ECB-decrypts the selected encrypted 16-byte NCA header key slot with that key-area key.
+- The key-area family index is read from the NCA header. LibHac uses three family slots in this order: application (0), ocean (1), system (2). A missing selected key produces a `MissingKeyException` naming `key_area_key_<family>_<revision>`.
+- `Nca.GetDecryptedTitleKey()` selects `KeySet.TitleKeks[revision]), looks up the external key by the complete 16-byte Rights ID, then AES-ECB-decrypts the stored 16-byte access/title key with the selected title KEK. Missing Rights ID mapping and missing title KEK are separate errors.
+- `Nca.GetContentKey(type)` chooses the key-area slot path when the NCA has no Rights ID; otherwise it uses the decrypted title key.
+- `Nca.CanOpenSection(index)` rejects absent sections, accepts unencrypted sections immediately, and for encrypted sections checks either a matching external Rights ID plus a nonzero title KEK, or a nonzero key-area key at the header's family index. This is a readiness check, not proof that the section can be fully opened.
+
+### Per-generation derivation
+
+- `KeyDerivation.DerivePerGenerationKeys` iterates 32 master-key revisions. For each nonzero master key, it derives application/ocean/system key-area keys through `GenerateKek(masterKey, familySource, destination, AesKekGenerationSource, AesKeyGenerationSource)`.
+- In the same loop, title KEKs are derived by AES-ECB-decrypting `TitleKekSource` with the corresponding master key.
+- The exact `GenerateKek` helper body and input byte semantics still need a dedicated review before reproducing it in Swift.
+
+### Header decryption and ticket handling
+
+- `NcaHeader.DecryptHeader` reads 0xC00 bytes. For encrypted headers, it decrypts the first two 0x200-byte blocks using the two NCA header XTS subkeys, validates NCA magic, then applies version-specific XTS tweaks to remaining blocks (NCA3 uses block indices 2 through 5; NCA2 uses tweak zero for each remaining block).
+- `Ticket.GetTitleKey(KeySet)` returns the 16-byte title-key block directly for common tickets. For personalized tickets it requires the e-ticket RSA key pair and uses RSA-OAEP decryption; if the key is unavailable or decryption throws a cryptographic exception, it returns null.
+- `ExternalKeyReader`'s title-key-file reader parses a 32-hex-character Rights ID and a 32-hex-character 16-byte key, then inserts the pair into `ExternalKeySet`. This is distinct from ticket parsing and ticket RSA unwrap.
+
+### Still requiring focused inspection before implementation
+
+- Full `GenerateKek` implementation and exact AES-KEK byte ordering.
+- Desktop ticket-import call path and exact handling of null from personalized-ticket RSA unwrap.
+- NCA header key-area encrypted slot offsets and NCA0-specific behavior.
+- Section AES-CTR / AES-CTR-Ex counter construction, sparse/BKTR interactions, and integrity-layer verification.
+- Independent known-answer vectors for each derivation/decryption path.
+
+The reference-inspection artifact is `LibHac-0.19.0-Reference-Artifacts` (artifact ID `17857206705`, SHA-256 `8b136e5e88915f549606c19c8c1a80e7175fd02966be7e13751879dbd118439f`). Decompilation is an inspection aid, not recovered original source. No real key material, tickets, or game data were used. No production crypto implementation has been added by this checkpoint.
