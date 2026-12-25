@@ -2,6 +2,15 @@ name: on-device builder integrated iOS IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Choose the macOS runner for this build"
+        required: true
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-26-intel
   push:
     branches: [on-device-builder]
     paths:
@@ -62,16 +71,23 @@ jobs:
             echo "Installed XcodeGen presets."
           fi
           "$INSTALL_ROOT/bin/xcodegen" --version
-      - name: Verify Apple Silicon runner
+      - name: Verify selected macOS runner
+        env:
+          SELECTED_RUNNER: ${{ inputs.runner || 'macos-26' }}
         run: |
           set -euo pipefail
+          echo "Selected runner: $SELECTED_RUNNER"
           echo "Runner architecture: $(uname -m)"
           echo "Runner hardware: $(sysctl -n machdep.cpu.brand_string || true)"
           echo "Logical CPUs: $(sysctl -n hw.logicalcpu)"
           echo "Memory bytes: $(sysctl -n hw.memsize)"
           xcodebuild -version
           swift --version
-          test "$(uname -m)" = "arm64"
+          if [ "$SELECTED_RUNNER" = "macos-26" ]; then
+            test "$(uname -m)" = "arm64"
+          else
+            test "$(uname -m)" = "x86_64"
+          fi
       - name: Build production iOS project with synthetic runtime fixture
         env:
           DM_GAME: 010015100B514000
