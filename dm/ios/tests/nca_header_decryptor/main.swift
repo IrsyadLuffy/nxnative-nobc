@@ -93,10 +93,12 @@ private func run() throws {
     for version in [2, 3] {
         let encrypted = try encryptedFixture(plain, key: key, version: version)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".nca")
-        try encrypted.write(to: url)
+        var fileData = Data(repeating: 0, count: 0x1000)
+        fileData.replaceSubrange(0..<encrypted.count, with: encrypted)
+        try fileData.write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         let report = try NXNCAFileInspector.inspect(
-            sourceURL: url, entryOffset: 0, entrySize: UInt64(encrypted.count),
+            sourceURL: url, entryOffset: 0, entrySize: UInt64(fileData.count),
             parsedKeys: keyFile
         )
         guard report.magic == "NCA3", report.programID == 0x0100AABBCCDDEEFF else {
