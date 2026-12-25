@@ -65,6 +65,29 @@ jobs:
         run: |
           set -euo pipefail
           python3 dm/ios/tools/build_smoke.py --output "$RUNNER_TEMP/nxnative-integrated"
+      - name: Run Swift-to-C NCA decryptor runtime tests
+        run: |
+          set -euo pipefail
+          brew install openssl@3
+          OPENSSL_PREFIX="$(brew --prefix openssl@3)"
+          cat > "$RUNNER_TEMP/nxnative-test-bridge.h" <<'HEADER'
+          #include "NXAESXTS.h"
+          HEADER
+          clang -std=c11 -I dm/ios/Sources -I "$OPENSSL_PREFIX/include" \
+            -c dm/ios/Sources/NXAESXTS.c \
+            -o "$RUNNER_TEMP/NXAESXTS.o"
+          swiftc \
+            -import-objc-header "$RUNNER_TEMP/nxnative-test-bridge.h" \
+            -Xcc -I -Xcc dm/ios/Sources \
+            dm/ios/Sources/NXPackageInspector.swift \
+            dm/ios/Sources/NXNCAHeaderInspector.swift \
+            dm/ios/Sources/NXNCAHeaderDecryptor.swift \
+            dm/ios/tests/nca_header_decryptor/main.swift \
+            "$RUNNER_TEMP/NXAESXTS.o" \
+            -L "$OPENSSL_PREFIX/lib" -lcrypto \
+            -Xlinker -rpath -Xlinker "$OPENSSL_PREFIX/lib" \
+            -o "$RUNNER_TEMP/nx-nca-decryptor-tests"
+          "$RUNNER_TEMP/nx-nca-decryptor-tests"
       - name: Switch synthetic fixture to empty-library startup
         env:
           APP: ${{ runner.temp }}/nxnative-integrated/derived/Build/Products/Release-iphoneos/DmIOS.app
