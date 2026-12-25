@@ -200,10 +200,17 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXKeyFileParser.swift dm/ios/Sources/NXNCAKeyDerivation.swift dm/ios/Sources/NXNCASectionKeyResolution.swift dm/ios/Sources/NXNCAKeySet.swift dm/ios/tests/nca_key_set/main.swift -o "$RUNNER_TEMP/nx-nca-key-set-tests"
           "$RUNNER_TEMP/nx-nca-key-set-tests"
-      - name: Run ticket metadata parser tests
+      - name: Run ticket metadata and title-key resolver tests
         run: |
           set -euo pipefail
-          swiftc dm/ios/Sources/NXTicketMetadataParser.swift dm/ios/tests/ticket_metadata_parser/main.swift -o "$RUNNER_TEMP/nx-ticket-metadata-tests"
+          swiftc \
+            dm/ios/Sources/NXKeyFileParser.swift \
+            dm/ios/Sources/NXNCAKeyDerivation.swift \
+            dm/ios/Sources/NXNCASectionKeyResolution.swift \
+            dm/ios/Sources/NXNCAKeySet.swift \
+            dm/ios/Sources/NXTicketMetadataParser.swift \
+            dm/ios/tests/ticket_metadata_parser/main.swift \
+            -o "$RUNNER_TEMP/nx-ticket-metadata-tests"
           "$RUNNER_TEMP/nx-ticket-metadata-tests"
       - name: Run file-backed package reader tests
         run: |
