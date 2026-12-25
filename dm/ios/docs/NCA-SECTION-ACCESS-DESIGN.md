@@ -202,3 +202,25 @@ Still pending direct LibHac 0.19.0 source verification:
 - Exact handling of missing keys and invalid key-area indices in `CanOpenSection`.
 
 No cryptographic implementation is authorized by this cross-reference alone. Before implementing the provider, compare exact LibHac 0.19.0 source or symbol metadata with independent test vectors. Never put real prod.keys, ticket contents, or game package bytes into CI.
+
+
+## S2 source acquisition checkpoint — LibHac 0.19.0
+
+The exact LibHac 0.19.0 package is published on the MyGet `libhac` feed. Its package listing identifies the project URL, MIT license, package download, and a separate 303.5 KB symbol package with a symbol-server endpoint. This gives us a version-pinned artifact route even though the linked upstream GitHub repository currently returns HTTP 404 through the connected GitHub integration.
+
+Public release documentation confirms:
+- LibHac 0.18.0 added personalized-ticket reading for NSPs when `eticket_rsa_keypair` is present in the key file.
+- The same release line added TSEC-secret loading and TSEC KEK derivation.
+- LibHac's public usage documentation shows `KeySet`/external-key loading and NCA section-opening APIs, but these examples do not specify the exact internal byte-level derivation needed for a faithful Swift port.
+
+A separate Rust `libhac` implementation reports support for ticket parsing, title keys, NCA key areas, AES-CTR sections and hash-tree reads, while explicitly listing KeySet key derivation as not ported (derived keys are read from prod.keys). This is a useful independent feature-boundary cross-check, not a substitute for LibHac 0.19.0 source or a proof of identical behavior.
+
+### Decision
+
+Do not implement key derivation, ticket RSA unwrap, key-area slot decryption, or section AES-CTR from API examples alone. The next source-inspection task is to acquire and inspect the exact 0.19.0 symbol package (or a source archive pinned to the matching release commit), then trace:
+- `KeySet` and `ExternalKeyReader`
+- `Ticket` parsing and personalized-ticket RSA unwrap
+- key-area key derivation and encrypted slot layout
+- `Nca.CanOpenSection` and section storage construction
+
+Until that inspection is complete, the iOS implementation remains limited to secret-free metadata and key-source selection. No real keys, tickets, or game content are used in CI.
