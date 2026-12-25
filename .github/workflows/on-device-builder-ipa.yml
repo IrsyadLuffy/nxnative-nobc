@@ -17,7 +17,11 @@ on:
     paths:
       - "dm/ios/Sources/GameLibrary.swift"
       - "dm/ios/Sources/NXPackageInspector.swift"
+      - "dm/ios/Sources/NXFileByteSource.swift"
+      - "dm/ios/Sources/NXPackageEntryByteSource.swift"
       - "dm/ios/tests/package_inspector/**"
+      - "dm/ios/tests/package_byte_source/**"
+      - "dm/ios/tests/package_entry_byte_source/**"
       - "dm/ios/Sources/front_ios.m"
       - "dm/ios/Sources/NXAESXTS.*"
       - "dm/ios/Sources/NXNCAHeaderDecryptor.swift"
@@ -155,6 +159,8 @@ jobs:
           "$RUNNER_TEMP/nx-package-byte-source-tests"
           swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXPackageEntryByteSource.swift dm/ios/tests/package_entry_byte_source/main.swift -o "$RUNNER_TEMP/nx-package-entry-byte-source-tests"
           "$RUNNER_TEMP/nx-package-entry-byte-source-tests"
+          swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXPackageInspector.swift dm/ios/tests/package_inspector/main.swift -o "$RUNNER_TEMP/nx-package-inspector-tests"
+          "$RUNNER_TEMP/nx-package-inspector-tests"
       - name: Switch synthetic fixture to empty-library startup
         env:
           APP: ${{ runner.temp }}/nxnative-integrated/derived/Build/Products/Release-iphoneos/DmIOS.app
