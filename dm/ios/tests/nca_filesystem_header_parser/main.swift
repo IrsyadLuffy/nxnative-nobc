@@ -80,6 +80,15 @@ private func runFileSystemHeaderTests() throws {
         _ = try NXNCAFileSystemHeaderParser.parse(decryptedHeader: Data(repeating: 0, count: 0xBFF), sections: [activeSection])
     }
 
+    let invalidSection = NXNCAHeaderInspector.Section(
+        index: 4, startOffset: 0xC00, size: 0x200,
+        filesystemType: 0, hashType: 0, encryptionType: 0
+    )
+    do {
+        _ = try NXNCAFileSystemHeaderParser.parse(decryptedHeader: valid, sections: [invalidSection])
+        throw FileSystemHeaderTestFailure.expectedError
+    } catch NXNCAFileSystemHeaderParser.ParseError.invalidSectionIndex(4) {}
+
     let noSections = try NXNCAFileSystemHeaderParser.parse(decryptedHeader: valid, sections: [])
     guard noSections.headers.isEmpty, noSections.absentSectionIndices == [0, 1, 2, 3] else {
         throw FileSystemHeaderTestFailure.assertion
