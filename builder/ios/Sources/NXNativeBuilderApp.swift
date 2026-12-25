@@ -27,7 +27,7 @@ struct NXBuilderRootView: View {
 final class NXBuilderKeyStore: ObservableObject {
     @Published private(set) var keyNames: [String] = []
     @Published private(set) var status = "No key file imported"
-    @Published private(set) var errorMessage: String?
+    @Published var errorMessage: String?
     private var parsedKeys: [NXKeyFileParser.ParsedKey] = []
 
     func importKeys(from url: URL) {
