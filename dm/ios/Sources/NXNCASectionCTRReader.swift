@@ -30,7 +30,7 @@ struct NXNCASectionCTRReader {
 
     init(entry: NXPackageEntryByteSource, key: Data, upperCounter: UInt64, sectionStartOffset: UInt64) throws {
         guard key.count == kCCKeySizeAES128 else { throw ReaderError.invalidKeyLength(key.count) }
-        guard sectionStartOffset <= UInt64(Int64.max) else { throw ReaderError.invalidReadRange }
+        guard sectionStartOffset <= UInt64(Int64.max), sectionStartOffset % 16 == 0 else { throw ReaderError.invalidReadRange }
         self.entry = entry
         self.key = key
         self.upperCounter = upperCounter
@@ -57,7 +57,9 @@ struct NXNCASectionCTRReader {
 
         let (coveredLength, lengthOverflow) = intraBlockOffset.addingReportingOverflow(length)
         guard !lengthOverflow else { throw ReaderError.invalidReadRange }
-        let blockCount = (coveredLength + 15) / 16
+        let (roundedLength, roundingOverflow) = coveredLength.addingReportingOverflow(15)
+        guard !roundingOverflow else { throw ReaderError.invalidReadRange }
+        let blockCount = roundedLength / 16
         guard blockCount > 0, blockCount <= Int.max / 16 else { throw ReaderError.invalidReadRange }
         let alignedLength = blockCount * 16
         let alignedStart = offset - UInt64(intraBlockOffset)
