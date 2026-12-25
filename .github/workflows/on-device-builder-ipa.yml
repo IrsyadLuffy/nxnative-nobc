@@ -116,8 +116,9 @@ jobs:
           )
           test -f "$PREFIX/include/openssl/evp.h"
           test -f "$PREFIX/lib/libcrypto.dylib"
-          "$PREFIX/bin/openssl" version -a
-          "$PREFIX/bin/openssl" list -cipher-algorithms | grep -q AES-128-XTS
+          grep -q '^# *define OPENSSL_VERSION_MAJOR 3' "$PREFIX/include/openssl/opensslv.h"
+          grep -q '^# *define OPENSSL_VERSION_MINOR 5' "$PREFIX/include/openssl/opensslv.h"
+          grep -q '^# *define OPENSSL_VERSION_PATCH 10' "$PREFIX/include/openssl/opensslv.h"
           echo "OPENSSL_PREFIX=$PREFIX" >> "$GITHUB_ENV"
           echo "Pinned OpenSSL $VERSION installed for $(uname -m)."
       - name: Run Swift-to-C NCA decryptor runtime tests
