@@ -116,9 +116,10 @@ jobs:
           )
           test -f "$PREFIX/include/openssl/evp.h"
           test -f "$PREFIX/lib/libcrypto.dylib"
-          grep -q '^# *define OPENSSL_VERSION_MAJOR 3' "$PREFIX/include/openssl/opensslv.h"
-          grep -q '^# *define OPENSSL_VERSION_MINOR 5' "$PREFIX/include/openssl/opensslv.h"
-          grep -q '^# *define OPENSSL_VERSION_PATCH 10' "$PREFIX/include/openssl/opensslv.h"
+          OPENSSL_VERSION_HEADER="$PREFIX/include/openssl/opensslv.h"
+          grep -Eq '^# *define[[:space:]]+OPENSSL_VERSION_MAJOR[[:space:]]+3([[:space:]]|$)' "$OPENSSL_VERSION_HEADER" || { echo "OpenSSL major version check failed" >&2; grep 'OPENSSL_VERSION_MAJOR' "$OPENSSL_VERSION_HEADER" >&2 || true; exit 1; }
+          grep -Eq '^# *define[[:space:]]+OPENSSL_VERSION_MINOR[[:space:]]+5([[:space:]]|$)' "$OPENSSL_VERSION_HEADER" || { echo "OpenSSL minor version check failed" >&2; grep 'OPENSSL_VERSION_MINOR' "$OPENSSL_VERSION_HEADER" >&2 || true; exit 1; }
+          grep -Eq '^# *define[[:space:]]+OPENSSL_VERSION_PATCH[[:space:]]+10([[:space:]]|$)' "$OPENSSL_VERSION_HEADER" || { echo "OpenSSL patch version check failed" >&2; grep 'OPENSSL_VERSION_PATCH' "$OPENSSL_VERSION_HEADER" >&2 || true; exit 1; }
           echo "OPENSSL_PREFIX=$PREFIX" >> "$GITHUB_ENV"
           echo "Pinned OpenSSL $VERSION installed for $(uname -m)."
       - name: Run Swift-to-C NCA decryptor runtime tests
