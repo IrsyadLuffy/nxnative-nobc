@@ -48,6 +48,23 @@ jobs:
                 grep -Ei 'github\.com|LibHac|KeySet|ExternalKeyReader|CanOpenSection|Ticket|SourceLink|\.cs$' |
                 head -n 250 || true
             done
+      - name: Decompile exact LibHac 0.19.0 assembly
+        run: |
+          set -euo pipefail
+          dotnet --info
+          TOOL_DIR="$RUNNER_TEMP/ilspy-tools"
+          dotnet tool install ilspycmd --tool-path "$TOOL_DIR"
+          mkdir -p "$RUNNER_TEMP/libhac/decompiled"
+          "$TOOL_DIR/ilspycmd" -p -o "$RUNNER_TEMP/libhac/decompiled" \
+            "$RUNNER_TEMP/libhac/package/lib/net7.0/LibHac.dll"
+          echo "=== Key/ticket/NCA source files ==="
+          find "$RUNNER_TEMP/libhac/decompiled" -type f \
+            \( -iname '*KeySet*.cs' -o -iname '*ExternalKeyReader*.cs' \
+            -o -iname '*KeyDerivation*.cs' -o -iname '*Ticket*.cs' \
+            -o -iname '*Nca*.cs' \) -print
+          echo "=== Relevant declarations and crypto operations ==="
+          grep -RniE 'class KeySet|class ExternalKeyReader|CanOpenSection|eticket_rsa_keypair|TitleKey|KeyArea|DecryptKey|DeriveKey' \
+            "$RUNNER_TEMP/libhac/decompiled" | head -n 500 || true
       - name: Upload pinned reference artifacts for source inspection
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -55,5 +72,6 @@ jobs:
           path: |
             ${{ runner.temp }}/libhac/LibHac.0.19.0.nupkg
             ${{ runner.temp }}/libhac/LibHac.0.19.0.symbols.nupkg
+            ${{ runner.temp }}/libhac/decompiled/**
           if-no-files-found: error
           retention-days: 7
