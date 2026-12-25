@@ -58,6 +58,30 @@ enum NXNCAKeyDerivation {
         }
     }
 
+    /// Decrypts the four 16-byte encrypted key-area slots in an NCA header.
+    /// Slot selection remains explicit at the caller, matching LibHac.
+    static func decryptKeyArea(encryptedKeyArea: Data, keyAreaKey: Data) throws -> [Data] {
+        try requireBlock(keyAreaKey, named: "key-area key")
+        guard encryptedKeyArea.count == 4 * kCCBlockSizeAES128 else {
+            throw DerivationError.invalidInputLength(name: "encrypted key area", actual: encryptedKeyArea.count)
+        }
+        var slots: [Data] = []
+        slots.reserveCapacity(4)
+        for slot in 0..<4 {
+            let start = slot * kCCBlockSizeAES128
+            let block = encryptedKeyArea.subdata(in: start..<(start + kCCBlockSizeAES128))
+            slots.append(try aes128ECBDecrypt(block, key: keyAreaKey))
+        }
+        return slots
+    }
+
+    /// AES-128-ECB block unwrap, also used for title-key decryption with a title KEK.
+    static func decryptBlock(_ input: Data, key: Data) throws -> Data {
+        try requireBlock(input, named: "encrypted block")
+        try requireBlock(key, named: "AES key")
+        return try aes128ECBDecrypt(input, key: key)
+    }
+
     private static func aes128ECBDecrypt(_ input: Data, key: Data) throws -> Data {
         var output = Data(count: kCCBlockSizeAES128)
         let outputCapacity = output.count
