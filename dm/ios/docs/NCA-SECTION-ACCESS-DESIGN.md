@@ -65,6 +65,8 @@ The filesystem layer must identify and validate the selected format before expos
 - Keep secret material behind a local in-memory key provider; tests use synthetic keys only.
 - Do not add key derivation until independent vectors or reference parity tests are available.
 
+S2 investigation is in progress. The application-level reference trace is recorded below; the internal LibHac cryptographic derivation remains unverified and is intentionally not guessed.
+
 ### S3 — One explicitly supported crypto mode
 
 - Select the narrowest real-world mode after S2, based on observed game/package requirements.
@@ -108,3 +110,49 @@ Not implemented:
 - NCA section AES-CTR / AES-CTR-Ex / section AES-XTS decryption.
 - Section integrity verification and PFS0/RomFS mounting from NCA.
 - Sparse/compressed storage and BKTR update merging.
+
+
+## S2 investigation findings — LibHac 0.19.0 integration trace
+
+### Reference version and call path
+
+The desktop extractor pins `LibHac` NuGet package version `0.19.0` in `dm/tools/nx_extract/nx_extract.csproj`. The relevant application path is:
+
+1. `ExternalKeyReader.ReadKeyFile` loads the user's local `prod.keys` into a LibHac `KeySet`.
+2. `OpenNsp` opens NSP/PFS0 or the XCI secure partition and constructs each `Nca` with that `KeySet`.
+3. For NSP entries ending in `.tik`, the current extractor reads a 0x2C0-byte common ticket. It rejects tickets whose byte at offset `0x281` is nonzero, then adds an `AccessKey` from ticket bytes `0x180..<0x190` under the `RightsId` at `0x2A0..<0x2B0` to `ks.ExternalKeySet`.
+4. `MissingKey` probes every present section (indices 0 through 3) with LibHac's `Nca.CanOpenSection`. This is the desktop tool's readiness check; it does not independently reimplement LibHac's key derivation.
+5. The extractor reports the newest missing master-key revision as `max(Header.KeyGeneration - 1, 0)`. It maps key-area indices 0, 1, and 2 to `application`, `ocean`, and `system` respectively. For a rights-ID NCA it reports the generation-specific `titlekek_` name; for a key-area NCA it reports the corresponding `key_area_key_<family>_` name.
+
+### Confirmed inputs and distinctions
+
+- The key-area family comes from `Header.KeyAreaKeyIndex`; it is not inferred from the section's filesystem type.
+- The desktop extractor uses `Header.KeyGeneration` for the master-key revision calculation. It does not use `OldKeyGeneration` or `SignatureKeyGeneration` in this readiness calculation.
+- Rights-ID NCAs use an externally supplied title key indexed by the full 16-byte Rights ID. A common ticket is one supported package-local source for that mapping.
+- Key-area NCAs and rights-ID NCAs follow different key-selection paths. A title key is not interchangeable with a key-area key.
+- The desktop extractor treats a missing rights-ID mapping as a distinct failure and does not silently fall back to key-area decryption.
+- The current package ticket handling explicitly supports common tickets only. A personalized ticket (ticket byte at 0x281 nonzero) is reported as unsupported and requires a separately supported local key source.
+- The three named key-area families and the generation-specific key names are observed from the desktop extractor's diagnostics. Those names alone do not establish the exact cryptographic derivation chain inside LibHac.
+
+### What this trace does not prove
+
+The repository's desktop code calls into LibHac for the actual cryptographic operations. Its `MissingKey` helper only calls `CanOpenSection` and formats a diagnostic key name. It does not show the internal derivation of master keys, title KEKs, key-area keys, ticket title keys, or per-section keys.
+
+The public LibHac 0.19.0 package metadata identifies the upstream project and MIT license, but the upstream source tree could not be retrieved through the connected GitHub repository endpoint during this investigation. Therefore the following remain explicitly unverified and must not be implemented from inference:
+
+- Which exact `prod.keys` entries and derivation constants feed each master-key revision.
+- The exact title-KEK derivation and ticket title-key unwrap operation, including personalized-ticket handling.
+- The exact key-area key derivation, encrypted key-area slot ordering, and section-key selection for each section.
+- The exact treatment of unsupported key-area indices and generation values inside LibHac 0.19.0.
+
+Before writing a Swift derivation implementation, obtain and inspect the exact 0.19.0 source or symbols for `KeySet`, `ExternalKeyReader`, ticket parsing/title-key unwrap, and `Nca.CanOpenSection` / section storage creation. Record the source revision and build synthetic parity tests against LibHac. Do not use real user keys or game dumps in CI.
+
+### S2 implementation boundary
+
+No key derivation or section decryption has been added in this milestone. The next safe code unit is a secret-free, typed resolution model that can represent:
+- rights-ID lookup success or missing mapping;
+- key-area family selection (application/ocean/system or unsupported index);
+- master-key revision selection without conflating NCA generation fields;
+- unsupported personalized tickets and unsupported crypto combinations.
+
+That model must carry key identifiers and status only, never key bytes in descriptions, logs, equality diagnostics, or test output. Actual key material remains in a separate local-only provider.
