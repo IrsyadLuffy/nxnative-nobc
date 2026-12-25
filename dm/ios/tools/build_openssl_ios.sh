@@ -4,8 +4,8 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 DEST=${1:?usage: build_openssl_ios.sh <source-and-build-directory>}
-VERSION=3.5.8
-EXPECTED_COMMIT=f4dc4d58b48d346a8270183f89acf826d459b0ca
+VERSION=3.5.10
+EXPECTED_COMMIT=938b2b47eb2a7c2d12fd0f23aa14b560249883ca
 mkdir -p "$(dirname "$DEST")"
 if [ ! -d "$DEST/.git" ]; then
   git clone --depth 1 --branch "openssl-$VERSION" https://github.com/openssl/openssl.git "$DEST"
