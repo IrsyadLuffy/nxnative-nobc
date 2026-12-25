@@ -11,6 +11,8 @@ on:
       - "dm/ios/Sources/front_ios.m"
       - "dm/ios/Sources/NXAESXTS.*"
       - "dm/ios/Sources/NXNCAHeaderDecryptor.swift"
+      - "dm/ios/Sources/NXNCAFileInspector.swift"
+      - "dm/ios/Sources/NXKeyFileParser.swift"
       - "dm/ios/Sources/DmIOS-Bridging-Header.h"
       - "dm/ios/tests/nca_header_decryptor/**"
       - "dm/ios/project.yml"
@@ -83,6 +85,8 @@ jobs:
             dm/ios/Sources/NXPackageInspector.swift \
             dm/ios/Sources/NXNCAHeaderInspector.swift \
             dm/ios/Sources/NXNCAHeaderDecryptor.swift \
+            dm/ios/Sources/NXNCAFileInspector.swift \
+            dm/ios/Sources/NXKeyFileParser.swift \
             dm/ios/tests/nca_header_decryptor/main.swift \
             "$RUNNER_TEMP/NXAESXTS.o" \
             -L "$OPENSSL_PREFIX/lib" -lcrypto \
