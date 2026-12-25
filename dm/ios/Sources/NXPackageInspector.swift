@@ -48,21 +48,17 @@ enum NXPackageInspector {
         return Report(format: "Extracted folder", summary: summary, entries: entries)
     }
     static func inspect(url: URL, format: String) throws -> Report {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        let fileSize = (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
-        guard fileSize > 0 else { throw InspectionError.emptyFile }
-        let ext = format.lowercased()
-        switch ext {
-        case "nsp": return try inspectPFS0(handle: handle, fileSize: UInt64(fileSize))
-        case "xci": return try inspectXCI(handle: handle, fileSize: UInt64(fileSize))
+        let source = try NXFileByteSource(url: url)
+        guard source.fileSize > 0 else { throw InspectionError.emptyFile }
+        switch format.lowercased() {
+        case "nsp": return try inspectPFS0(source: source)
+        case "xci": return try inspectXCI(source: source)
         default: throw InspectionError.unsupportedFormat
         }
     }
 
-    private static func inspectPFS0(handle: FileHandle, fileSize: UInt64) throws -> Report {
-        try handle.seek(toOffset: 0)
-        let fixed = try readExactly(handle, count: 0x10)
+    private static func inspectPFS0(source: NXFileByteSource) throws -> Report {
+        let fixed = try readExactly(source, offset: 0, count: 0x10)
         guard fixed.prefix(4) == Data("PFS0".utf8) else {
             throw InspectionError.invalidHeader("NSP PFS0 signature was not found at offset zero.")
         }
@@ -73,9 +69,8 @@ enum NXPackageInspector {
         guard !overflow else { throw InspectionError.unreasonableDirectory }
         let namesStart = 0x10 + entryBytes
         let (total, addOverflow) = namesStart.addingReportingOverflow(stringBytes)
-        guard !addOverflow, total <= 32 * 1024 * 1024, UInt64(total) <= fileSize else { throw InspectionError.unreasonableDirectory }
-        try handle.seek(toOffset: 0x10)
-        let table = try readExactly(handle, count: entryBytes + stringBytes)
+        guard !addOverflow, total <= 32 * 1024 * 1024, UInt64(total) <= source.fileSize else { throw InspectionError.unreasonableDirectory }
+        let table = try readExactly(source, offset: 0x10, count: entryBytes + stringBytes)
         var entries: [Entry] = []
         entries.reserveCapacity(count)
         for i in 0..<count {
@@ -90,7 +85,7 @@ enum NXPackageInspector {
             }
             let name = String(decoding: table[nameStart..<terminator], as: UTF8.self)
             let dataStart = UInt64(total)
-            guard offset <= fileSize - min(dataStart, fileSize), size <= fileSize - dataStart - offset else {
+            guard dataStart <= source.fileSize, offset <= source.fileSize - dataStart, size <= source.fileSize - dataStart - offset else {
                 throw InspectionError.invalidHeader("PFS0 entry extends beyond the package file.")
             }
             entries.append(Entry(name: name, offset: dataStart + offset, size: size))
@@ -98,10 +93,9 @@ enum NXPackageInspector {
         return Report(format: "NSP / PFS0", summary: "Valid PFS0 directory. \(count) entries; directory size \(total) bytes. Entry offsets are absolute file offsets.", entries: entries)
     }
 
-    private static func inspectXCI(handle: FileHandle, fileSize: UInt64) throws -> Report {
-        guard fileSize >= 0x200 else { throw InspectionError.truncated }
-        try handle.seek(toOffset: 0x100)
-        let header = try readExactly(handle, count: 0x100)
+    private static func inspectXCI(source: NXFileByteSource) throws -> Report {
+        guard source.fileSize >= 0x200 else { throw InspectionError.truncated }
+        let header = try readExactly(source, offset: 0x100, count: 0x100)
         guard header.prefix(4) == Data("HEAD".utf8) else {
             throw InspectionError.invalidHeader("XCI HEAD signature was not found at offset 0x100.")
         }
@@ -109,8 +103,8 @@ enum NXPackageInspector {
         // Do not scale it by the 0x200-byte media unit used by other card-header fields.
         let rootOffset = UInt64(u64(header, 0x30))
         let rootHeaderSize = UInt64(u64(header, 0x38))
-        guard rootOffset >= 0x200, rootOffset < fileSize,
-              rootHeaderSize >= 0x10, rootHeaderSize <= fileSize - rootOffset,
+        guard rootOffset >= 0x200, rootOffset < source.fileSize,
+              rootHeaderSize >= 0x10, rootHeaderSize <= source.fileSize - rootOffset,
               rootHeaderSize <= 32 * 1024 * 1024 else {
             throw InspectionError.invalidHeader(
                 "XCI root HFS0 range invalid: fileSize=\(fileSize), rootOffset=\(rootOffset), rootHeaderSize=\(rootHeaderSize)."
@@ -118,8 +112,8 @@ enum NXPackageInspector {
         }
         // PartitionFsHeaderSize covers the HFS0 header/table, not all partition data.
         // Bound root entries against the remaining XCI file, not this header-size field.
-        let rootPartitionSize = fileSize - rootOffset
-        let root = try inspectHFS0(handle: handle, partitionOffset: rootOffset, partitionSize: rootPartitionSize, entryStride: 0x40)
+        let rootPartitionSize = source.fileSize - rootOffset
+        let root = try inspectHFS0(source: source, partitionOffset: rootOffset, partitionSize: rootPartitionSize, entryStride: 0x40)
         var partitions: [String] = []
         var entries: [Entry] = []
         for item in root {
@@ -129,12 +123,12 @@ enum NXPackageInspector {
                 entries.append(Entry(name: "partition/" + item.name, offset: item.offset, size: item.size))
                 if lower == "secure" || lower == "normal" || lower == "update" || lower == "logo" {
                     let absolute = item.offset
-                    guard item.offset >= rootOffset, item.offset <= fileSize,
-                          item.size <= fileSize - item.offset else {
+                    guard item.offset >= rootOffset, item.offset <= source.fileSize,
+                          item.size <= source.fileSize - item.offset else {
                         throw InspectionError.invalidHeader("XCI partition entry exceeds the root HFS0 data region.")
                     }
                     if item.size >= 0x10 {
-                        let nested = try inspectHFS0(handle: handle, partitionOffset: absolute, partitionSize: item.size, entryStride: 0x40)
+                        let nested = try inspectHFS0(source: source, partitionOffset: absolute, partitionSize: item.size, entryStride: 0x40)
                         for file in nested {
                             entries.append(Entry(name: item.name + "/" + file.name, offset: file.offset, size: file.size))
                         }
@@ -146,10 +140,9 @@ enum NXPackageInspector {
         return Report(format: "XCI", summary: "Valid XCI HEAD header; root HFS0 at byte offset \(rootOffset), header size \(rootHeaderSize); \(names). Nested entries are structural only; hashes and encrypted NCA contents are not verified.", entries: entries)
     }
 
-    private static func inspectHFS0(handle: FileHandle, partitionOffset: UInt64, partitionSize: UInt64, entryStride: Int) throws -> [Entry] {
+    private static func inspectHFS0(source: NXFileByteSource, partitionOffset: UInt64, partitionSize: UInt64, entryStride: Int) throws -> [Entry] {
         guard partitionSize >= 0x10 else { throw InspectionError.truncated }
-        try handle.seek(toOffset: partitionOffset)
-        let fixed = try readExactly(handle, count: 0x10)
+        let fixed = try readExactly(source, offset: partitionOffset, count: 0x10)
         guard fixed.prefix(4) == Data("HFS0".utf8) else {
             throw InspectionError.invalidHeader("HFS0 signature was not found at the declared partition offset.")
         }
@@ -162,8 +155,9 @@ enum NXPackageInspector {
         let (dataStart, startOverflow) = UInt64(0x10).addingReportingOverflow(UInt64(tableSize))
         guard !tableOverflow, !startOverflow, dataStart <= partitionSize,
               UInt64(tableSize) <= 32 * 1024 * 1024 else { throw InspectionError.unreasonableDirectory }
-        try handle.seek(toOffset: partitionOffset + 0x10)
-        let table = try readExactly(handle, count: tableSize)
+        let (tableOffset, offsetOverflow) = partitionOffset.addingReportingOverflow(0x10)
+        guard !offsetOverflow else { throw InspectionError.unreasonableDirectory }
+        let table = try readExactly(source, offset: tableOffset, count: tableSize)
         var result: [Entry] = []
         result.reserveCapacity(count)
         for index in 0..<count {
@@ -186,11 +180,16 @@ enum NXPackageInspector {
         return result
     }
 
-    private static func readExactly(_ handle: FileHandle, count: Int) throws -> Data {
+    private static func readExactly(_ source: NXFileByteSource, offset: UInt64, count: Int) throws -> Data {
         guard count >= 0 else { throw InspectionError.unreasonableDirectory }
         guard count > 0 else { return Data() }
-        guard let data = try handle.read(upToCount: count), data.count == count else { throw InspectionError.truncated }
-        return data
+        do {
+            return try source.read(offset: offset, length: count)
+        } catch NXFileByteSource.ReadError.readTooLarge {
+            throw InspectionError.unreasonableDirectory
+        } catch {
+            throw InspectionError.truncated
+        }
     }
     private static func u32(_ data: Data, _ offset: Int) -> UInt32 {
         var value: UInt32 = 0
