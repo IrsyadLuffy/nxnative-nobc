@@ -224,3 +224,23 @@ Do not implement key derivation, ticket RSA unwrap, key-area slot decryption, or
 - `Nca.CanOpenSection` and section storage construction
 
 Until that inspection is complete, the iOS implementation remains limited to secret-free metadata and key-source selection. No real keys, tickets, or game content are used in CI.
+
+
+## Exact LibHac 0.19.0 artifact identity recovered
+
+The MyGet 0.19.0 package and its symbol package were successfully downloaded and validated in GitHub Actions run `51807016993`. The symbol package's `LibHac.nuspec` identifies the exact source repository commit:
+
+`cd4004af194a51712812c680f0a028ba9152c0f8`
+
+The PDB contains document names for the relevant implementation files, including:
+- `ExternalKeyReader.cs`
+- `KeyDerivation.cs`
+- `KeySet.cs`
+- `KeyType.cs`
+- `Rsa.cs`
+
+It also contains a large set of LibHac filesystem/NCA source document names. This materially improves the source trace: we now have the precise commit identity and exact source file names, rather than relying only on a package version label.
+
+The exact artifacts are retained temporarily in GitHub Actions artifact `LibHac-0.19.0-Reference-Artifacts` (artifact ID `17856408282`, seven-day retention). Their SHA-256 archive digest is `5b3e8f57c8f091e3edac4e9c56973d30facc39d19e7ec4a0ddcd574101d1312b`.
+
+Next: decompile the exact `LibHac.dll` from this package using ILSpy, then compare the resulting method bodies against the PDB document list and desktop integration. Decompilation is a reference-inspection aid; it is not source recovery and will be labelled as decompiled output. Do not implement crypto until the relevant methods, constants, offsets and error paths have been inspected and tested.
