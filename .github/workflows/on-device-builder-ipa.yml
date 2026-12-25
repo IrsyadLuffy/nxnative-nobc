@@ -73,7 +73,7 @@ jobs:
           "$INSTALL_ROOT/bin/xcodegen" --version
       - name: Verify selected macOS runner
         env:
-          SELECTED_RUNNER: ${{ inputs.runner || 'macos-26' }}
+          SELECTED_RUNNER: ${{ inputs.runner || 'macos-26-intel' }}
         run: |
           set -euo pipefail
           echo "Selected runner: $SELECTED_RUNNER"
