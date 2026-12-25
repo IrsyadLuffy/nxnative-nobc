@@ -72,7 +72,13 @@ enum NXNCAFileSystemHeaderParser {
         guard decryptedHeader.count >= 0xC00 else { throw ParseError.invalidHeaderSize }
         var parsed: [FileSystemHeader] = []
         var absent: [Int] = []
+        for section in sections where !(0..<4).contains(section.index) {
+            throw ParseError.invalidSectionIndex(section.index)
+        }
         let sectionIndices = Set(sections.map(\.index))
+        guard sectionIndices.count == sections.count else {
+            throw ParseError.invalidFieldRange(-1)
+        }
 
         for index in 0..<4 {
             guard sectionIndices.contains(index) else {
