@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reads one NCA header directly from a user-selected local file or package.
+/// Reads one NCA header directly from a user-selected local file or bounded package entry.
 /// The key is supplied by the caller and is never written to disk or logged.
 enum NXNCAFileInspector {
     enum FileInspectionError: LocalizedError {
@@ -23,12 +23,27 @@ enum NXNCAFileInspector {
         }
     }
 
-    /// Locates header_key in already-parsed prod.keys data and inspects an NCA
-    /// entry at an absolute byte offset. No package contents are extracted.
+    /// Inspects an NCA at an absolute file offset. No package contents are extracted.
     static func inspect(
         sourceURL: URL,
         entryOffset: UInt64,
         entrySize: UInt64,
+        parsedKeys: [NXKeyFileParser.ParsedKey]
+    ) throws -> NXNCAHeaderInspector.DecryptedHeaderReport {
+        let parent = try NXFileByteSource(url: sourceURL)
+        let entry: NXPackageEntryByteSource
+        do {
+            entry = try NXPackageEntryByteSource(parent: parent, offset: entryOffset, size: entrySize)
+        } catch {
+            throw FileInspectionError.invalidRange
+        }
+        return try inspect(entry: entry, parsedKeys: parsedKeys)
+    }
+
+    /// Inspects a bounded NCA entry from an NSP/XCI package or standalone file.
+    /// All reads are relative to the entry, preventing reads into neighboring entries.
+    static func inspect(
+        entry: NXPackageEntryByteSource,
         parsedKeys: [NXKeyFileParser.ParsedKey]
     ) throws -> NXNCAHeaderInspector.DecryptedHeaderReport {
         guard let headerKey = parsedKeys.first(where: { $0.name == "header_key" })?.bytes else {
@@ -37,21 +52,14 @@ enum NXNCAFileInspector {
         guard headerKey.count == 32 else {
             throw FileInspectionError.invalidHeaderKey
         }
-
-        let handle = try FileHandle(forReadingFrom: sourceURL)
-        defer { try? handle.close() }
-        let sourceSize = UInt64((try sourceURL.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0)
-        guard entryOffset <= sourceSize,
-              entrySize >= 0xC00,
-              entrySize <= sourceSize - entryOffset else {
+        guard entry.entrySize >= 0xC00 else {
             throw FileInspectionError.invalidRange
         }
 
-        let (headerOffset, overflow) = entryOffset.addingReportingOverflow(0)
-        guard !overflow else { throw FileInspectionError.invalidRange }
-        try handle.seek(toOffset: headerOffset)
-        guard let encryptedHeader = try handle.read(upToCount: 0xC00),
-              encryptedHeader.count == 0xC00 else {
+        let encryptedHeader: Data
+        do {
+            encryptedHeader = try entry.read(offset: 0, length: 0xC00)
+        } catch {
             throw FileInspectionError.invalidRange
         }
 
@@ -62,7 +70,7 @@ enum NXNCAFileInspector {
                 encryptedHeader: encryptedHeader,
                 headerKey: headerKey,
                 formatVersion: version,
-                fileSize: entrySize
+                fileSize: entry.entrySize
             ) {
                 return report
             }
