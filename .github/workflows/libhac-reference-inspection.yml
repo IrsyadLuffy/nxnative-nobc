@@ -1,0 +1,55 @@
+name: LibHac 0.19.0 reference artifact inspection
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-reference:
+    name: Inspect pinned LibHac reference artifacts
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - name: Download exact 0.19.0 package and symbol package
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/libhac"
+          curl --fail --location --retry 5 --retry-delay 5 \
+            "https://www.myget.org/F/libhac/api/v2/package/LibHac/0.19.0" \
+            --output "$RUNNER_TEMP/libhac/LibHac.0.19.0.nupkg"
+          curl --fail --location --retry 5 --retry-delay 5 \
+            "https://www.myget.org/F/libhac/api/v2/symbolpackage/LibHac/0.19.0" \
+            --output "$RUNNER_TEMP/libhac/LibHac.0.19.0.symbols.nupkg"
+          file "$RUNNER_TEMP/libhac/"*
+          unzip -t "$RUNNER_TEMP/libhac/LibHac.0.19.0.nupkg"
+          unzip -t "$RUNNER_TEMP/libhac/LibHac.0.19.0.symbols.nupkg"
+      - name: Inspect package metadata and symbol source references
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/libhac/package" "$RUNNER_TEMP/libhac/symbols"
+          unzip -q "$RUNNER_TEMP/libhac/LibHac.0.19.0.nupkg" -d "$RUNNER_TEMP/libhac/package"
+          unzip -q "$RUNNER_TEMP/libhac/LibHac.0.19.0.symbols.nupkg" -d "$RUNNER_TEMP/libhac/symbols"
+          echo "=== Package contents ==="
+          find "$RUNNER_TEMP/libhac/package" -maxdepth 4 -type f -print
+          echo "=== Symbol contents ==="
+          find "$RUNNER_TEMP/libhac/symbols" -maxdepth 5 -type f -print
+          echo "=== Repository/source references ==="
+          find "$RUNNER_TEMP/libhac/package" "$RUNNER_TEMP/libhac/symbols" -type f \
+            \( -name '*.nuspec' -o -name '*.pdb' -o -name '*.xml' \) -print0 |
+            while IFS= read -r -d '' file; do
+              echo "--- $file"
+              strings -a "$file" 2>/dev/null |
+                grep -Ei 'github\.com|LibHac|KeySet|ExternalKeyReader|CanOpenSection|Ticket|SourceLink|\.cs$' |
+                head -n 250 || true
+            done
+      - name: Upload pinned reference artifacts for source inspection
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: LibHac-0.19.0-Reference-Artifacts
+          path: |
+            ${{ runner.temp }}/libhac/LibHac.0.19.0.nupkg
+            ${{ runner.temp }}/libhac/LibHac.0.19.0.symbols.nupkg
+          if-no-files-found: error
+          retention-days: 7
