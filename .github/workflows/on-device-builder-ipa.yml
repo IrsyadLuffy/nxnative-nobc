@@ -106,7 +106,22 @@ jobs:
           EXPECTED_COMMIT=938b2b47eb2a7c2d12fd0f23aa14b560249883ca
           SOURCE="$RUNNER_TEMP/openssl-$VERSION-source"
           PREFIX="$RUNNER_TEMP/openssl-$VERSION-host"
-          git clone --depth 1 --branch "openssl-$VERSION" https://github.com/openssl/openssl.git "$SOURCE"
+          # GitHub-hosted runners can briefly lose DNS/network access. Retry the
+          # pinned source checkout instead of failing the entire validation run.
+          for attempt in 1 2 3 4 5; do
+            if git clone --depth 1 --branch "openssl-$VERSION" https://github.com/openssl/openssl.git "$SOURCE"; then
+              break
+            fi
+            rm -rf "$SOURCE"
+            if [ "$attempt" -eq 5 ]; then
+              echo "Unable to download pinned OpenSSL after $attempt attempts." >&2
+              exit 1
+            fi
+            delay=$((attempt * 10))
+            echo "OpenSSL checkout failed; retrying in ${delay}s (attempt $((attempt + 1))/5)."
+            sleep "$delay"
+          done
+          test -d "$SOURCE/.git"
           test "$(git -C "$SOURCE" rev-parse HEAD)" = "$EXPECTED_COMMIT"
           case "$(uname -m)" in
             arm64) TARGET=darwin64-arm64-cc ;;
