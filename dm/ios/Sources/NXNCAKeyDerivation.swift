@@ -60,6 +60,8 @@ enum NXNCAKeyDerivation {
 
     private static func aes128ECBDecrypt(_ input: Data, key: Data) throws -> Data {
         var output = Data(count: kCCBlockSizeAES128)
+        let outputCapacity = output.count
+        let inputLength = input.count
         var moved = 0
 
         let status: CCCryptorStatus = key.withUnsafeBytes { keyBytes in
@@ -73,9 +75,9 @@ enum NXNCAKeyDerivation {
                         kCCKeySizeAES128,
                         nil,
                         inputBytes.baseAddress,
-                        input.count,
+                        inputLength,
                         outputBytes.baseAddress,
-                        output.count,
+                        outputCapacity,
                         &moved
                     )
                 }
