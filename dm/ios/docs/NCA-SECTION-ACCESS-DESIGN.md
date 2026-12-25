@@ -279,3 +279,16 @@ GitHub Actions reference-inspection run `51807707950` completed successfully aft
 - Independent known-answer vectors for each derivation/decryption path.
 
 The reference-inspection artifact is `LibHac-0.19.0-Reference-Artifacts` (artifact ID `17857206705`, SHA-256 `8b136e5e88915f549606c19c8c1a80e7175fd02966be7e13751879dbd118439f`). Decompilation is an inspection aid, not recovered original source. No real key material, tickets, or game data were used. No production crypto implementation has been added by this checkpoint.
+
+
+## Follow-up: exact GenerateKek body inspected
+
+The downloaded decompiled file `LibHac.Common.Keys/KeyDerivation.cs` exposes the complete helper body. For the LibHac 0.19.0 implementation, `GenerateKek(key, src, dest, kekSeed, keySeed)` performs these operations in order:
+
+1. AES-128-ECB decrypt `kekSeed` using `key`, producing an intermediate 128-bit value.
+2. AES-128-ECB decrypt `src` using that intermediate value, producing a second intermediate value.
+3. If `keySeed` is nonzero, AES-128-ECB decrypt `keySeed` using the second intermediate value into `dest`; otherwise copy the second intermediate value directly to `dest`.
+
+This is the exact operation order visible in the decompiled 0.19.0 helper. The caller supplies the master key, source, destination and generation seeds; do not transpose the AES key/input roles when porting. A Swift implementation still needs synthetic known-answer tests and comparison against LibHac-generated outputs before it is trusted.
+
+The same source file shows the per-generation derivation loop applying this helper to application, ocean and system key-area sources, and separately deriving each title KEK by AES-ECB decrypting `TitleKekSource` with the revision's master key. This closes the previously listed uncertainty about the helper's byte-level AES operation order. Ticket import and section AES-CTR/CTR-Ex remain separate pending traces.
