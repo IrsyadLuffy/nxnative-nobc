@@ -41,6 +41,22 @@ final class NXNCAKeySet {
         try validateOptional(aesKEKGenerationSource, name: "aes_kek_generation_source")
         try validateOptional(aesKeyGenerationSource, name: "aes_key_generation_source")
         try validateOptional(titleKEKSource, name: "titlekek_source")
+
+        // Reject malformed recognised key material at import time rather than
+        // allowing an invalid master key to remain latent until first use.
+        for (name, bytes) in values {
+            let isMasterKey = name.range(
+                of: "^master_key_[0-9a-f]{2}$", options: .regularExpression
+            ) != nil
+            let isKeyAreaSource = [
+                "key_area_key_application_source",
+                "key_area_key_ocean_source",
+                "key_area_key_system_source"
+            ].contains(name)
+            if isMasterKey || isKeyAreaSource {
+                try requireBlock(bytes, name: name)
+            }
+        }
     }
 
     /// Returns the derived application/ocean/system key-area key for a
