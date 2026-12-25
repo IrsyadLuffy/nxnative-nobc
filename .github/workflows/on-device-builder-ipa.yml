@@ -29,6 +29,8 @@ on:
       - "dm/ios/Sources/NXNCAFileSystemHeaderParser.swift"
       - "dm/ios/Sources/NXNCAHeaderInspector.swift"
       - "dm/ios/Sources/NXNCASectionKeyResolution.swift"
+      - "dm/ios/Sources/NXNCAKeyDerivation.swift"
+      - "dm/ios/tests/nca_key_derivation/**"
       - "dm/ios/Sources/NXTicketMetadataParser.swift"
       - "dm/ios/tests/ticket_metadata_parser/**"
       - "dm/ios/tests/nca_section_key_resolution/**"
@@ -181,6 +183,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXPackageInspector.swift dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/Sources/NXNCAFileSystemHeaderParser.swift dm/ios/tests/nca_filesystem_header_parser/main.swift -o "$RUNNER_TEMP/nx-nca-filesystem-header-tests"
           "$RUNNER_TEMP/nx-nca-filesystem-header-tests"
+      - name: Run NCA per-generation AES-KEK derivation tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNCAKeyDerivation.swift dm/ios/tests/nca_key_derivation/main.swift -o "$RUNNER_TEMP/nx-nca-key-derivation-tests"
+          "$RUNNER_TEMP/nx-nca-key-derivation-tests"
       - name: Run NCA section key-source selection tests
         run: |
           set -euo pipefail
