@@ -39,6 +39,17 @@ struct NXPackageEntryByteSource {
         return try parent.read(offset: absoluteOffset, length: length)
     }
 
+    /// Copies a range from this entry to an open destination in bounded chunks.
+    /// The range is validated against the entry before delegating to the parent source.
+    func copy(offset: UInt64, length: UInt64, to destination: FileHandle) throws {
+        guard offset <= entrySize, length <= entrySize - offset else {
+            throw EntryError.invalidReadRange
+        }
+        let (absoluteOffset, overflow) = entryOffset.addingReportingOverflow(offset)
+        guard !overflow else { throw EntryError.invalidReadRange }
+        try parent.copy(offset: absoluteOffset, length: length, to: destination)
+    }
+
     func subentry(offset: UInt64, size: UInt64) throws -> NXPackageEntryByteSource {
         guard offset <= entrySize, size <= entrySize - offset else {
             throw EntryError.invalidEntryRange
