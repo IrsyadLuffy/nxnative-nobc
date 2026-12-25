@@ -31,6 +31,37 @@ private func runNCAKeyDerivationTests() throws {
     let source = hex("202122232425262728292a2b2c2d2e2f")
     let keySeed = hex("303132333435363738393a3b3c3d3e3f")
 
+    // NIST AES-128 ECB known-answer vector for four independent NCA key-area slots.
+    let slotCiphertext = hex(
+        "3ad77bb40d7a3660a89ecaf32466ef97" +
+        "f5d3d58503b9699de785895a96fdbaaf" +
+        "43b1cd7f598ece23881b00e3ed030688" +
+        "7b0c785e27e8ad3f8223207104725dd4"
+    )
+    let slotKey = hex("2b7e151628aed2a6abf7158809cf4f3c")
+    let expectedSlots = [
+        "6bc1bee22e409f96e93d7e117393172a",
+        "ae2d8a571e03ac9c9eb76fac45af8e51",
+        "30c81c46a35ce411e5fbc1191a0a52ef",
+        "f69f2445df4f9b17ad2b417be66c3710"
+    ].map(hex)
+    let slots = try NXNCAKeyDerivation.decryptKeyArea(
+        encryptedKeyArea: slotCiphertext, keyAreaKey: slotKey
+    )
+    guard slots == expectedSlots else {
+        throw KeyDerivationTestFailure.assertion("NCA key-area slot decryption mismatch")
+    }
+    guard try NXNCAKeyDerivation.decryptBlock(
+        hex("3ad77bb40d7a3660a89ecaf32466ef97"), key: slotKey
+    ) == expectedSlots[0] else {
+        throw KeyDerivationTestFailure.assertion("AES block decryption mismatch")
+    }
+    try expectDerivationError {
+        _ = try NXNCAKeyDerivation.decryptKeyArea(
+            encryptedKeyArea: Data(repeating: 0, count: 63), keyAreaKey: slotKey
+        )
+    }
+
     // Fixed known-answer values generated independently with OpenSSL AES-128-ECB.
     let derived = try NXNCAKeyDerivation.derivePerGenerationKey(
         key: key, source: source,
