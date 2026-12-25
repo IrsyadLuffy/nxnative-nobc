@@ -112,7 +112,7 @@ jobs:
             cd "$SOURCE"
             ./Configure "$TARGET" --prefix="$PREFIX" --openssldir="$PREFIX/ssl" shared no-apps no-docs no-tests
             make -j"$(sysctl -n hw.ncpu)"
-            make install_sw
+            make install_dev
           )
           test -f "$PREFIX/include/openssl/evp.h"
           test -f "$PREFIX/lib/libcrypto.dylib"
