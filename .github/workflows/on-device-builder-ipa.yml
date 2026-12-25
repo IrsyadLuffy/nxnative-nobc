@@ -34,6 +34,8 @@ on:
       - "dm/ios/tests/nca_key_set/**"
       - "dm/ios/tests/nca_key_derivation/**"
       - "dm/ios/Sources/NXTicketMetadataParser.swift"
+      - "dm/ios/Sources/NXNCASectionCTRReader.swift"
+      - "dm/ios/tests/nca_section_ctr_reader/**"
       - "dm/ios/tests/ticket_metadata_parser/**"
       - "dm/ios/tests/nca_section_key_resolution/**"
       - "dm/ios/tests/nca_filesystem_header_parser/**"
@@ -212,6 +214,16 @@ jobs:
             dm/ios/tests/ticket_metadata_parser/main.swift \
             -o "$RUNNER_TEMP/nx-ticket-metadata-tests"
           "$RUNNER_TEMP/nx-ticket-metadata-tests"
+      - name: Run NCA AES-CTR section reader tests
+        run: |
+          set -euo pipefail
+          swiftc \\
+            dm/ios/Sources/NXFileByteSource.swift \\
+            dm/ios/Sources/NXPackageEntryByteSource.swift \\
+            dm/ios/Sources/NXNCASectionCTRReader.swift \\
+            dm/ios/tests/nca_section_ctr_reader/main.swift \\
+            -o "$RUNNER_TEMP/nx-nca-section-ctr-tests"
+          "$RUNNER_TEMP/nx-nca-section-ctr-tests"
       - name: Run file-backed package reader tests
         run: |
           set -euo pipefail
