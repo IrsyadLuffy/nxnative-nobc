@@ -89,6 +89,29 @@ private func run() throws {
         throw TestFailure.assertion("unsupported format was accepted")
     } catch NXNCAHeaderDecryptor.DecryptError.unsupportedFormat {}
 
+    let keyFile = NXKeyFileParser.parse(Data("header_key=0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20\\n".utf8))
+    for version in [2, 3] {
+        let encrypted = try encryptedFixture(plain, key: key, version: version)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".nca")
+        try encrypted.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let report = try NXNCAFileInspector.inspect(
+            sourceURL: url, entryOffset: 0, entrySize: UInt64(encrypted.count),
+            parsedKeys: keyFile
+        )
+        guard report.magic == "NCA3", report.programID == 0x0100AABBCCDDEEFF else {
+            throw TestFailure.assertion("file inspector returned incorrect NCA fields")
+        }
+    }
+
+    do {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".nca")
+        try Data(repeating: 0, count: 0xC00).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        _ = try NXNCAFileInspector.inspect(sourceURL: url, entryOffset: 0, entrySize: 0xC00, parsedKeys: [])
+        throw TestFailure.assertion("missing header_key was accepted")
+    } catch NXNCAFileInspector.FileInspectionError.missingHeaderKey {}
+
     print("PASS: Swift NCA header decryptor runtime tests (NCA2/NCA3, validation)")
 }
 
