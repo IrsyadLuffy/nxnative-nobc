@@ -28,6 +28,8 @@ on:
       - "dm/ios/Sources/NXNCAFileInspector.swift"
       - "dm/ios/Sources/NXNCAFileSystemHeaderParser.swift"
       - "dm/ios/Sources/NXNCAHeaderInspector.swift"
+      - "dm/ios/Sources/NXNCASectionKeyResolution.swift"
+      - "dm/ios/tests/nca_section_key_resolution/**"
       - "dm/ios/tests/nca_filesystem_header_parser/**"
       - "dm/ios/Sources/NXKeyFileParser.swift"
       - "dm/ios/Sources/DmIOS-Bridging-Header.h"
@@ -177,6 +179,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXPackageInspector.swift dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/Sources/NXNCAFileSystemHeaderParser.swift dm/ios/tests/nca_filesystem_header_parser/main.swift -o "$RUNNER_TEMP/nx-nca-filesystem-header-tests"
           "$RUNNER_TEMP/nx-nca-filesystem-header-tests"
+      - name: Run NCA section key-source selection tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNCASectionKeyResolution.swift dm/ios/tests/nca_section_key_resolution/main.swift -o "$RUNNER_TEMP/nx-nca-section-key-resolution-tests"
+          "$RUNNER_TEMP/nx-nca-section-key-resolution-tests"
       - name: Run file-backed package reader tests
         run: |
           set -euo pipefail
