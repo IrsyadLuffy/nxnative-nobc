@@ -33,23 +33,30 @@ private func runSectionCTRTests() throws {
     let reader = try NXNCASectionCTRReader(
         entry: entry, key: key, upperCounter: 0x0001020304050607, sectionStartOffset: 0
     )
+    print("CTR diagnostic: full-block read")
     guard try reader.read(offset: 0, length: plaintext.count) == plaintext else {
         throw SectionCTRTestFailure.assertion
     }
+    print("CTR diagnostic: unaligned read")
     guard try reader.read(offset: 5, length: 19) == plaintext.subdata(in: 5..<24) else {
         throw SectionCTRTestFailure.assertion
     }
+    print("CTR diagnostic: second block read")
     guard try reader.read(offset: 16, length: 16) == plaintext.subdata(in: 16..<32) else {
         throw SectionCTRTestFailure.assertion
     }
+    print("CTR diagnostic: zero-length EOF")
     guard try reader.read(offset: UInt64(plaintext.count), length: 0).isEmpty else {
         throw SectionCTRTestFailure.assertion
     }
+    print("CTR diagnostic: out-of-range rejection")
     try expectError { _ = try reader.read(offset: UInt64(plaintext.count - 1), length: 2) }
+    print("CTR diagnostic: invalid key rejection")
     try expectError {
         _ = try NXNCASectionCTRReader(entry: entry, key: Data(repeating: 0, count: 15),
                                       upperCounter: 0, sectionStartOffset: 0)
     }
+    print("CTR diagnostic: invalid section offset rejection")
     try expectError {
         _ = try NXNCASectionCTRReader(entry: entry, key: key,
                                       upperCounter: 0, sectionStartOffset: 1)
