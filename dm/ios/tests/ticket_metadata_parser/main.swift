@@ -1,3 +1,4 @@
+import CommonCrypto
 import Foundation
 
 private enum TicketMetadataTestFailure: Error { case assertion, expectedError }
@@ -11,6 +12,31 @@ private func hex(_ value: String) -> Data {
         index = next
     }
     return Data(bytes)
+}
+
+
+private func aes128ECBEncrypt(_ input: Data, key: Data) throws -> Data {
+    guard input.count == kCCBlockSizeAES128, key.count == kCCKeySizeAES128 else {
+        throw TicketMetadataTestFailure.assertion
+    }
+    var output = Data(count: kCCBlockSizeAES128)
+    var moved = 0
+    let status = key.withUnsafeBytes { keyBytes in
+        input.withUnsafeBytes { inputBytes in
+            output.withUnsafeMutableBytes { outputBytes in
+                CCCrypt(
+                    CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES),
+                    CCOptions(kCCOptionECBMode), keyBytes.baseAddress,
+                    kCCKeySizeAES128, nil, inputBytes.baseAddress,
+                    input.count, outputBytes.baseAddress, output.count, &moved
+                )
+            }
+        }
+    }
+    guard status == kCCSuccess, moved == kCCBlockSizeAES128 else {
+        throw TicketMetadataTestFailure.assertion
+    }
+    return output
 }
 
 private func expectError(_ body: () throws -> Void) throws {
@@ -37,7 +63,7 @@ private func runTicketMetadataTests() throws {
     let rightsID = hex("00112233445566778899aabbccddeeff")
     let expectedTitleKey = hex("000102030405060708090a0b0c0d0e0f")
     let titleKEK = try keySet.titleKEK(revision: 0)
-    let encryptedTitleKey = try NXNCAKeyDerivation.decryptBlock(expectedTitleKey, key: titleKEK)
+    let encryptedTitleKey = try aes128ECBEncrypt(expectedTitleKey, key: titleKEK)
     let common = makeTicket(rightsID: rightsID, encryptedTitleKey: encryptedTitleKey)
 
     let metadata = try NXTicketMetadataParser.parse(common)
