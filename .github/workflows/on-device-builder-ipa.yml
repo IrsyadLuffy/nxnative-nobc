@@ -94,15 +94,37 @@ jobs:
         run: |
           set -euo pipefail
           python3 dm/ios/tools/build_smoke.py --output "$RUNNER_TEMP/nxnative-integrated"
+      - name: Install pinned OpenSSL 3.5.10 for host runtime tests
+        run: |
+          set -euo pipefail
+          VERSION=3.5.10
+          EXPECTED_COMMIT=938b2b47eb2a7c2d12fd0f23aa14b560249883ca
+          SOURCE="$RUNNER_TEMP/openssl-$VERSION-source"
+          PREFIX="$RUNNER_TEMP/openssl-$VERSION-host"
+          git clone --depth 1 --branch "openssl-$VERSION" https://github.com/openssl/openssl.git "$SOURCE"
+          test "$(git -C "$SOURCE" rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          case "$(uname -m)" in
+            arm64) TARGET=darwin64-arm64-cc ;;
+            x86_64) TARGET=darwin64-x86_64-cc ;;
+            *) echo "Unsupported host architecture: $(uname -m)" >&2; exit 1 ;;
+          esac
+          (
+            cd "$SOURCE"
+            ./Configure "$TARGET" --prefix="$PREFIX" --openssldir="$PREFIX/ssl" shared no-apps no-docs no-tests
+            make -j"$(sysctl -n hw.ncpu)"
+            make install_sw
+          )
+          test -f "$PREFIX/include/openssl/evp.h"
+          test -f "$PREFIX/lib/libcrypto.dylib"
+          "$PREFIX/bin/openssl" version -a
+          "$PREFIX/bin/openssl" list -cipher-algorithms | grep -q AES-128-XTS
+          echo "OPENSSL_PREFIX=$PREFIX" >> "$GITHUB_ENV"
+          echo "Pinned OpenSSL $VERSION installed for $(uname -m)."
       - name: Run Swift-to-C NCA decryptor runtime tests
         run: |
           set -euo pipefail
-          # Reuse the runner's preinstalled OpenSSL 3. Do not invoke
-          # Homebrew installation here: on Intel this can trigger a slow
-          # unsupported-source build and an unnecessary formula upgrade.
-          OPENSSL_PREFIX="$(brew --prefix openssl@3)"
           test -f "$OPENSSL_PREFIX/include/openssl/evp.h"
-          test -f "$OPENSSL_PREFIX/lib/libcrypto.dylib" -o -f "$OPENSSL_PREFIX/lib/libcrypto.a"
+          test -f "$OPENSSL_PREFIX/lib/libcrypto.dylib"
           cat > "$RUNNER_TEMP/nxnative-test-bridge.h" <<'HEADER'
           #include "NXAESXTS.h"
           HEADER
