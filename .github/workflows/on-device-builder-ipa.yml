@@ -29,6 +29,8 @@ on:
       - "dm/ios/Sources/NXNCAFileSystemHeaderParser.swift"
       - "dm/ios/Sources/NXNCAHeaderInspector.swift"
       - "dm/ios/Sources/NXNCASectionKeyResolution.swift"
+      - "dm/ios/Sources/NXTicketMetadataParser.swift"
+      - "dm/ios/tests/ticket_metadata_parser/**"
       - "dm/ios/tests/nca_section_key_resolution/**"
       - "dm/ios/tests/nca_filesystem_header_parser/**"
       - "dm/ios/Sources/NXKeyFileParser.swift"
@@ -184,6 +186,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXNCASectionKeyResolution.swift dm/ios/tests/nca_section_key_resolution/main.swift -o "$RUNNER_TEMP/nx-nca-section-key-resolution-tests"
           "$RUNNER_TEMP/nx-nca-section-key-resolution-tests"
+      - name: Run ticket metadata parser tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXTicketMetadataParser.swift dm/ios/tests/ticket_metadata_parser/main.swift -o "$RUNNER_TEMP/nx-ticket-metadata-tests"
+          "$RUNNER_TEMP/nx-ticket-metadata-tests"
       - name: Run file-backed package reader tests
         run: |
           set -euo pipefail
