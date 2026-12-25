@@ -147,6 +147,11 @@ jobs:
             -Xlinker -rpath -Xlinker "$OPENSSL_PREFIX/lib" \
             -o "$RUNNER_TEMP/nx-nca-decryptor-tests"
           "$RUNNER_TEMP/nx-nca-decryptor-tests"
+      - name: Run file-backed package reader tests
+        run: |
+          set -euo pipefail
+          swiftc \\\n            dm/ios/Sources/NXFileByteSource.swift \\\n            dm/ios/tests/package_byte_source/main.swift \\\n            -o "$RUNNER_TEMP/nx-package-byte-source-tests"
+          "$RUNNER_TEMP/nx-package-byte-source-tests"
       - name: Switch synthetic fixture to empty-library startup
         env:
           APP: ${{ runner.temp }}/nxnative-integrated/derived/Build/Products/Release-iphoneos/DmIOS.app
