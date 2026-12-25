@@ -57,3 +57,43 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/nxnative-builder-derived" \
             CODE_SIGNING_ALLOWED=NO build
+      - name: Ad-hoc sign and package standalone Builder IPA
+        env:
+          APP: ${{ runner.temp }}/nxnative-builder-derived/Build/Products/Release-iphoneos/NXNativeBuilder.app
+          IPA: ${{ runner.temp }}/NXNativeBuilder-Demo.ipa
+        run: |
+          set -euo pipefail
+          test -d "$APP"
+          EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          test "$BUNDLE_ID" = "org.nxnative.builder"
+          test -f "$APP/$EXE"
+          codesign --force --sign - "$APP/$EXE"
+          codesign --force --sign - "$APP"
+          python3 - "$APP" "$IPA" <<'PY'
+          import os, plistlib, sys, zipfile
+          app, ipa = sys.argv[1:]
+          with open(os.path.join(app, "Info.plist"), "rb") as f:
+              info = plistlib.load(f)
+          assert info["CFBundleIdentifier"] == "org.nxnative.builder"
+          assert info["CFBundleExecutable"] == "NXNativeBuilder"
+          assert float(info["MinimumOSVersion"]) >= 26.0
+          with zipfile.ZipFile(ipa, "w", compression=zipfile.ZIP_DEFLATED) as z:
+              for root, _, files in os.walk(app):
+                  for name in files:
+                      path = os.path.join(root, name)
+                      rel = os.path.relpath(path, os.path.dirname(app))
+                      z.write(path, os.path.join("Payload", rel))
+          with zipfile.ZipFile(ipa) as z:
+              assert z.testzip() is None
+              assert "Payload/NXNativeBuilder.app/Info.plist" in z.namelist()
+              assert "Payload/NXNativeBuilder.app/NXNativeBuilder" in z.namelist()
+          print("Verified standalone NXNative Builder IPA:", os.path.getsize(ipa), "bytes")
+          PY
+      - name: Upload standalone Builder demo IPA
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: NXNativeBuilder-Demo-IPA
+          path: ${{ runner.temp }}/NXNativeBuilder-Demo.ipa
+          if-no-files-found: error
+          retention-days: 7
