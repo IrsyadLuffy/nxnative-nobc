@@ -22,7 +22,7 @@ private func runSectionCTRTests() throws {
     let key = hex("2b7e151628aed2a6abf7158809cf4f3c")
     let stream = hex("720f9ee37b13a7c8b98e955d56b0f313a4311323030ec025f9378c50b39e26dc")
     let plaintext = hex("00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f")
-    let ciphertext = Data(zip(plaintext, stream).map(^))
+    let ciphertext = Data(zip(plaintext, stream).map { $0.0 ^ $0.1 })
     let temporary = FileManager.default.temporaryDirectory
         .appendingPathComponent("nxnca-ctr-\(UUID().uuidString).bin")
     defer { try? FileManager.default.removeItem(at: temporary) }
