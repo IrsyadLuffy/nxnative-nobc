@@ -141,7 +141,7 @@ jobs:
           swiftc \
             -import-objc-header "$RUNNER_TEMP/nxnative-test-bridge.h" \
             -Xcc -I -Xcc dm/ios/Sources \
-            dm/ios/Sources/NXFileByteSource.swift \\
+            dm/ios/Sources/NXFileByteSource.swift \
             dm/ios/Sources/NXPackageInspector.swift \
             dm/ios/Sources/NXNCAHeaderInspector.swift \
             dm/ios/Sources/NXNCAHeaderDecryptor.swift \
