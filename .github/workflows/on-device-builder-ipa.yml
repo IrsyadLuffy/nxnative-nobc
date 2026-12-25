@@ -151,9 +151,9 @@ jobs:
       - name: Run file-backed package reader tests
         run: |
           set -euo pipefail
-          swiftc \\\n            dm/ios/Sources/NXFileByteSource.swift \\\n            dm/ios/tests/package_byte_source/main.swift \\\n            -o "$RUNNER_TEMP/nx-package-byte-source-tests"
+          swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/tests/package_byte_source/main.swift -o "$RUNNER_TEMP/nx-package-byte-source-tests"
           "$RUNNER_TEMP/nx-package-byte-source-tests"
-          swiftc \\\n            dm/ios/Sources/NXFileByteSource.swift \\\n            dm/ios/Sources/NXPackageEntryByteSource.swift \\\n            dm/ios/tests/package_entry_byte_source/main.swift \\\n            -o "$RUNNER_TEMP/nx-package-entry-byte-source-tests"
+          swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXPackageEntryByteSource.swift dm/ios/tests/package_entry_byte_source/main.swift -o "$RUNNER_TEMP/nx-package-entry-byte-source-tests"
           "$RUNNER_TEMP/nx-package-entry-byte-source-tests"
       - name: Switch synthetic fixture to empty-library startup
         env:
