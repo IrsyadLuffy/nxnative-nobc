@@ -156,3 +156,49 @@ No key derivation or section decryption has been added in this milestone. The ne
 - unsupported personalized tickets and unsupported crypto combinations.
 
 That model must carry key identifiers and status only, never key bytes in descriptions, logs, equality diagnostics, or test output. Actual key material remains in a separate local-only provider.
+
+
+## S2 follow-up — key material dependency map (cross-reference)
+
+### Public reference cross-check
+
+The LibHac 0.19.0 package page confirms the exact desktop dependency version, upstream project URL, MIT license, and a downloadable 0.19.0 package plus symbol package. The package page's source-browser link is a symbol-server endpoint; the connected GitHub endpoint did not expose the upstream repository during this investigation. Therefore this section cross-checks the dependency map against the public hactool key documentation and LibHac release notes; it does not claim that hactool source is identical to LibHac internals.
+
+The hactool key documentation identifies these relevant input/derived-key relationships:
+
+- `master_key_##` is a firmware master key input.
+- `titlekek_source` plus the corresponding master key derives `titlekek_##`.
+- `aes_kek_generation_source` and `aes_key_generation_source` are inputs to generation of key-encryption keys.
+- Each key-area family has its own source: `key_area_key_application_source`, `key_area_key_ocean_source`, and `key_area_key_system_source`.
+- The generation-specific `key_area_key_<family>_##` values are derived from the corresponding master key, AES generation sources, and family source.
+- The documented key-area key is then the input needed to decrypt the NCA header's encrypted key-area slots; it is not itself the final per-section key.
+
+The LibHac 0.18.0 release notes, which precede 0.19.0, explicitly describe support for loading `eticket_rsa_keypair` and using it to decrypt personalized tickets. They also describe loading TSEC secrets and deriving TSEC KEKs. This confirms personalized-ticket handling exists in the LibHac lineage, but the exact ticket unwrap code path and key names must still be confirmed against the 0.19.0 source/package before porting.
+
+### Consequence for the iOS design
+
+Do not treat `NXKeyFileParser.ParsedKey` as a ready-to-use master key or section key. It is only a syntax parser. The next architecture boundary should separate:
+
+1. **Raw key-file entries:** names and bytes parsed from the user-selected file, held in memory.
+2. **Derived-key provider:** resolves named generation-specific master keys, title KEKs, and key-area keys from either already-present derived entries or source material, according to verified reference behavior.
+3. **Ticket resolver:** maps a Rights ID to a title key. Common-ticket parsing and personalized-ticket RSA decryption are distinct capabilities.
+4. **NCA key-area resolver:** decrypts the encrypted key-area slots with the selected key-area key, then selects the section crypto key according to the NCA section's encryption metadata.
+5. **Section crypto reader:** consumes only the resolved section key and verified section crypto parameters; it must not know how prod.keys is parsed.
+
+### Verified versus pending
+
+Verified from the desktop integration and public references:
+- NCA key generation is converted to master-key revision as `max(keyGeneration - 1, 0)` by this repository's LibHac-backed readiness check.
+- Rights-ID NCAs use an external title-key mapping; key-area NCAs use the header's key-area family.
+- Application, ocean, and system are the three key-area families handled by the desktop extractor.
+- Public key documentation names the master-key, title-KEK, AES-generation and key-area source relationships.
+- LibHac's release history documents personalized-ticket RSA support.
+
+Still pending direct LibHac 0.19.0 source verification:
+- Exact `KeySet` initialization and behavior when a derived key is present versus when only source keys are present.
+- Exact AES-ECB / AES-KEK derivation helper behavior and source byte ordering.
+- Exact key-area slot order, slot lengths, and mapping from decrypted slot to section index.
+- Exact common-ticket title-key handling and personalized-ticket RSA unwrap semantics.
+- Exact handling of missing keys and invalid key-area indices in `CanOpenSection`.
+
+No cryptographic implementation is authorized by this cross-reference alone. Before implementing the provider, compare exact LibHac 0.19.0 source or symbol metadata with independent test vectors. Never put real prod.keys, ticket contents, or game package bytes into CI.
