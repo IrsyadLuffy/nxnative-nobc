@@ -1,4 +1,5 @@
 name: on-device builder integrated iOS IPA
+# Package-reader validation is part of this integration workflow.
 
 on:
   workflow_dispatch:
