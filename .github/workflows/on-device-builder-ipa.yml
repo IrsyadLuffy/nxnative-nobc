@@ -12,6 +12,7 @@ on:
       - "dm/ios/Sources/NXAESXTS.*"
       - "dm/ios/Sources/NXNCAHeaderDecryptor.swift"
       - "dm/ios/Sources/DmIOS-Bridging-Header.h"
+      - "dm/ios/tests/nca_header_decryptor/**"
       - "dm/ios/project.yml"
       - "dm/ios/tools/build_smoke.py"
       - "dm/ios/tools/build_ipa.sh"
