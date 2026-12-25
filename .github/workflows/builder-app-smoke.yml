@@ -1,0 +1,59 @@
+name: NXNative Builder app smoke build
+
+on:
+  push:
+    branches: [on-device-builder]
+    paths:
+      - "builder/ios/**"
+      - "dm/ios/Sources/GameLibrary.swift"
+      - "dm/ios/Sources/NXFileByteSource.swift"
+      - "dm/ios/Sources/NXPackageInspector.swift"
+      - "dm/ios/Sources/NXKeyFileParser.swift"
+      - ".github/workflows/builder-app-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nxnative-builder-app-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build standalone iOS Builder app
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip \
+            --output "$RUNNER_TEMP/xcodegen.zip"
+          mkdir -p "$RUNNER_TEMP/xcodegen"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          XCODEGEN="$(find "$RUNNER_TEMP/xcodegen" -type f -path '*/bin/xcodegen' -print -quit)"
+          test -n "$XCODEGEN"
+          chmod +x "$XCODEGEN"
+          echo "$(dirname "$XCODEGEN")" >> "$GITHUB_PATH"
+          "$XCODEGEN" --version
+      - name: Generate standalone Builder Xcode project
+        working-directory: builder/ios
+        run: xcodegen generate --spec project.yml
+      - name: Compile standalone Builder app
+        working-directory: builder/ios
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project NXNativeBuilder.xcodeproj \
+            -scheme NXNativeBuilder \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/nxnative-builder-derived" \
+            CODE_SIGNING_ALLOWED=NO build
