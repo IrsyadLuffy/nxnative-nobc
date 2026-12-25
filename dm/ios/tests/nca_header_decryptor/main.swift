@@ -89,7 +89,7 @@ private func run() throws {
         throw TestFailure.assertion("unsupported format was accepted")
     } catch NXNCAHeaderDecryptor.DecryptError.unsupportedFormat {}
 
-    let keyFile = NXKeyFileParser.parse(Data("header_key=0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20\n".utf8))
+    let keyFile = try NXKeyFileParser.parse(Data("header_key=0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20\n".utf8))
     for version in [2, 3] {
         let encrypted = try encryptedFixture(plain, key: key, version: version)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".nca")
