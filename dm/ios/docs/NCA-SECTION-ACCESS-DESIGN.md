@@ -292,3 +292,43 @@ The downloaded decompiled file `LibHac.Common.Keys/KeyDerivation.cs` exposes the
 This is the exact operation order visible in the decompiled 0.19.0 helper. The caller supplies the master key, source, destination and generation seeds; do not transpose the AES key/input roles when porting. A Swift implementation still needs synthetic known-answer tests and comparison against LibHac-generated outputs before it is trusted.
 
 The same source file shows the per-generation derivation loop applying this helper to application, ocean and system key-area sources, and separately deriving each title KEK by AES-ECB decrypting `TitleKekSource` with the revision's master key. This closes the previously listed uncertainty about the helper's byte-level AES operation order. Ticket import and section AES-CTR/CTR-Ex remain separate pending traces.
+
+
+## Exact LibHac 0.19.0 section key-slot and AES-CTR trace
+
+The retained LibHac 0.19.0 decompilation was inspected for `NcaKeyType`, `Nca.GetContentKey`, `Nca.GetDecryptedKey`, `Nca.OpenDecryptedStorage`, `Nca.OpenAesCtrStorage`, and `Aes128CtrStorage`. These observations are from the pinned 0.19.0 assembly decompilation, not from a guessed API contract.
+
+### Key-slot mapping
+
+LibHac's internal `NcaKeyType` enum maps:
+- `AesXts0` -> encrypted NCA key-area slot 0.
+- `AesXts1` -> encrypted NCA key-area slot 1.
+- `AesCtr` -> encrypted NCA key-area slot 2.
+- `AesCtrEx` -> enum value 3, but the section-opening path for `AesCtrEx` requests `NcaKeyType.AesCtr` (slot 2), not slot 3.
+- `AesCtrHw` is another enum value, but it is not used by the inspected ordinary section-opening path.
+
+For non-rights-ID NCAs, `GetDecryptedKey(index)` decrypts the chosen 16-byte header key-area slot using the generation/family-selected key-area key. For rights-ID NCAs, `GetContentKey(type)` instead returns the decrypted external title key regardless of the enum value. The four encrypted header slots are therefore not interchangeable: ordinary AES-XTS consumes slots 0 and 1; AES-CTR and AES-CTR-Ex consume slot 2 in the inspected path.
+
+### Common ticket handling correction
+
+LibHac's `Ticket.GetTitleKey` returns the first 16 bytes of the 256-byte ticket title-key block unchanged for a common ticket. It does not apply the title KEK there. The resulting encrypted access key is stored in the external-key map under the complete 16-byte Rights ID. Later, `Nca.GetDecryptedTitleKey` decrypts that access key with the generation-specific title KEK.
+
+The iOS resolver now follows that separation: ticket parsing extracts the common ticket's encrypted 16-byte title-key block and Rights ID; the resolver then calls the in-memory key provider to unwrap it with the correct revision's title KEK. Personalized tickets remain explicitly unsupported and fail closed pending the e-ticket RSA implementation. Duplicate Rights IDs and missing Rights ID lookups also fail closed.
+
+### AES-CTR counter construction
+
+For ordinary `NcaEncryptionType.AesCtr`, LibHac:
+1. Resolves the section content key as `NcaKeyType.AesCtr` (key-area slot 2, or the Rights-ID title key).
+2. Calls `Aes128CtrStorage.CreateCounter(fsHeader.Counter, sectionStartOffset)`.
+3. `CreateCounter` writes the 64-bit upper value big-endian into counter bytes 0...7 and writes `sectionStartOffset / 16` big-endian into bytes 8...15.
+4. The storage's reads add the logical storage offset to the initial counter offset before transforming the requested bytes. Its update routine increments the low 60-bit counter field while preserving the high nibble of counter byte 8.
+
+This confirms that the initial lower counter component is based on the NCA-relative section start offset, not zero-based section-local offset. The full upper 64-bit value comes from the filesystem header counter. Arbitrary and unaligned reads still need a Swift implementation and parity tests against the reference behavior; do not substitute a generic CTR implementation without reproducing the 60-bit increment rule and partial-block behavior.
+
+### Remaining work
+
+- Implement a bounded section-relative random-access AES-CTR reader with the exact counter layout and overflow checks.
+- Verify its behavior for unaligned offsets, short tail reads, and reads crossing 16-byte block boundaries against LibHac 0.19.0 synthetic outputs.
+- Add key-slot selection tests for AES-XTS, AES-CTR, and AES-CTR-Ex.
+- Keep AES-CTR-Ex relocation/encryption-tree processing separate; it is not equivalent to ordinary AES-CTR.
+- Keep integrity/hash verification as a separate layer. Decrypted bytes must not be exposed as verified filesystem content until the corresponding hash scheme is checked.
