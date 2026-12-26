@@ -10,6 +10,7 @@ final class NXNCAHierarchicalSHA256Verifier {
     enum VerificationError: LocalizedError {
         case invalidRange
         case invalidReadLength(expected: Int, actual: Int)
+        case requestTooLarge
         case arithmeticOverflow
         case masterHashMismatch
         case dataBlockHashMismatch(index: UInt64)
@@ -42,18 +43,20 @@ final class NXNCAHierarchicalSHA256Verifier {
     /// Returns verified plaintext from the PFS data region only.
     /// Region offsets are relative to the decrypted NCA section.
     func readVerified(offset: UInt64, length: Int) throws -> Data {
-        guard length >= 0,
-              offset <= descriptor.dataRegion.size,
+        guard length >= 0, length <= 8 * 1024 * 1024 else {
+            throw VerificationError.requestTooLarge
+        }
+        guard offset <= descriptor.dataRegion.size,
               UInt64(length) <= descriptor.dataRegion.size - offset else {
             throw VerificationError.invalidRange
         }
         if length == 0 { return Data() }
 
-        try verifyHashTableAgainstMaster()
         let requestEnd = offset + UInt64(length)
         let blockSize = UInt64(descriptor.blockSize)
         let firstBlock = offset / blockSize
         let lastBlock = (requestEnd - 1) / blockSize
+        let expectedDigests = try verifyHashTableAndCaptureDigests(firstBlock: firstBlock, lastBlock: lastBlock)
         var result = Data()
         result.reserveCapacity(length)
 
@@ -92,7 +95,8 @@ final class NXNCAHierarchicalSHA256Verifier {
                 descriptor.hashTableRegion.offset,
                 try checkedMultiply(blockIndex, 32)
             )
-            let expected = try exactRead(digestOffset, 32)
+            let digestIndex = Int(blockIndex - firstBlock) * 32
+            let expected = expectedDigests.subdata(in: digestIndex..<(digestIndex + 32))
             guard digest == expected else {
                 throw VerificationError.dataBlockHashMismatch(index: blockIndex)
             }
@@ -107,19 +111,42 @@ final class NXNCAHierarchicalSHA256Verifier {
     }
 
     /// The hash-table region is one integrity block anchored by the NCA
-    /// filesystem header's 32-byte master hash.
-    private func verifyHashTableAgainstMaster() throws {
+    /// filesystem header's master hash. Capture only requested digests while
+    /// hashing it, so the digest bytes used below are covered by that same
+    /// master hash (no second-read time-of-check/time-of-use gap).
+    private func verifyHashTableAndCaptureDigests(firstBlock: UInt64, lastBlock: UInt64) throws -> Data {
+        let (firstDigestOffset, firstOverflow) = firstBlock.multipliedReportingOverflow(by: 32)
+        let (lastDigestOffset, lastOverflow) = lastBlock.multipliedReportingOverflow(by: 32)
+        guard !firstOverflow, !lastOverflow, lastDigestOffset <= UInt64.max - 32 else {
+            throw VerificationError.arithmeticOverflow
+        }
+        let digestRangeStart = firstDigestOffset
+        let digestRangeEnd = lastDigestOffset + 32
+        guard digestRangeEnd <= descriptor.hashTableRegion.size,
+              digestRangeEnd - digestRangeStart <= UInt64(Int.max) else {
+            throw VerificationError.invalidRange
+        }
+
+        var capturedDigests = Data()
+        capturedDigests.reserveCapacity(Int(digestRangeEnd - digestRangeStart))
         var hasher = SHA256()
         var cursor: UInt64 = 0
         while cursor < descriptor.hashTableRegion.size {
             let amount = Int(min(UInt64(chunkSize), descriptor.hashTableRegion.size - cursor))
-            let offset = try checkedAdd(descriptor.hashTableRegion.offset, cursor)
-            hasher.update(data: try exactRead(offset, amount))
-            cursor += UInt64(amount)
+            let bytes = try exactRead(try checkedAdd(descriptor.hashTableRegion.offset, cursor), amount)
+            hasher.update(data: bytes)
+            let chunkEnd = cursor + UInt64(amount)
+            let copyStart = max(cursor, digestRangeStart)
+            let copyEnd = min(chunkEnd, digestRangeEnd)
+            if copyStart < copyEnd {
+                capturedDigests.append(bytes.subdata(in: Int(copyStart - cursor)..<Int(copyEnd - cursor)))
+            }
+            cursor = chunkEnd
         }
         guard Data(hasher.finalize()) == descriptor.masterHash else {
             throw VerificationError.masterHashMismatch
         }
+        return capturedDigests
     }
 
     private func exactRead(_ offset: UInt64, _ length: Int) throws -> Data {
