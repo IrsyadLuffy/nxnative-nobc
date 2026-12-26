@@ -45,6 +45,7 @@ let encryptedArea = expectedSlots.reduce(into: Data()) { result, slot in
 }
 
 let header = NXNCAHeaderInspector.DecryptedHeaderReport(
+    decryptedHeader: Data(repeating: 0, count: 0xC00),
     magic: "NCA3",
     contentType: 0,
     contentSize: 0x2000,
@@ -83,6 +84,7 @@ require(ctrExKey == expectedSlots[2], "CTR-Ex key selection remains separate fro
 print("PASS: CTR-Ex key selection does not imply CTR-Ex storage support")
 
 let badHeader = NXNCAHeaderInspector.DecryptedHeaderReport(
+    decryptedHeader: Data(repeating: 0, count: 0xC00),
     magic: header.magic, contentType: header.contentType,
     contentSize: header.contentSize, programID: header.programID,
     contentIndex: header.contentIndex, oldKeyGeneration: header.oldKeyGeneration,
