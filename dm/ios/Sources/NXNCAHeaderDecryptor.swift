@@ -57,9 +57,24 @@ enum NXNCAHeaderDecryptor {
             throw DecryptError.cryptographicFailure
         }
 
-        return try NXNCAHeaderInspector.inspectDecryptedHeader(
+        var report = try NXNCAHeaderInspector.inspectDecryptedHeader(
             data: plaintext,
             fileSize: fileSize
+        )
+        return NXNCAHeaderInspector.DecryptedHeaderReport(
+            decryptedHeader: plaintext,
+            magic: report.magic,
+            contentType: report.contentType,
+            contentSize: report.contentSize,
+            programID: report.programID,
+            contentIndex: report.contentIndex,
+            oldKeyGeneration: report.oldKeyGeneration,
+            keyAreaEncryptionKeyIndex: report.keyAreaEncryptionKeyIndex,
+            keyGeneration: report.keyGeneration,
+            signatureKeyGeneration: report.signatureKeyGeneration,
+            rightsIDHex: report.rightsIDHex,
+            encryptedKeyArea: report.encryptedKeyArea,
+            sections: report.sections
         )
     }
 }
