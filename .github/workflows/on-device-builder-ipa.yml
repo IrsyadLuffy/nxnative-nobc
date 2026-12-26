@@ -214,6 +214,8 @@ jobs:
             dm/ios/Sources/NXNCASectionKeyResolution.swift \
             dm/ios/Sources/NXNCAKeySet.swift \
             dm/ios/Sources/NXTicketMetadataParser.swift \
+            dm/ios/Sources/NXFileByteSource.swift \
+            dm/ios/Sources/NXPackageInspector.swift \
             dm/ios/Sources/NXNCAHeaderInspector.swift \
             dm/ios/Sources/NXNCAFileSystemHeaderParser.swift \
             dm/ios/Sources/NXNCAContentKeyResolver.swift \
