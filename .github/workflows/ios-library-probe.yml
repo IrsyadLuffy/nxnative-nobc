@@ -16,6 +16,7 @@ on:
       - "dm/ios/tests/key_file_parser/**"
       - "dm/ios/tests/package_inspector/**"
       - "dm/ios/tests/library_probe/**"
+      - "dm/ios/tests/library_probe/project.yml"
       - ".github/workflows/ios-library-probe.yml"
 
 permissions:
