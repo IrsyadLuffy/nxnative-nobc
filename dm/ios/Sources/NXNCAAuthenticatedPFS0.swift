@@ -23,7 +23,6 @@ final class NXNCAAuthenticatedPFS0 {
 
     init(
         descriptor: NXNCAHierarchicalSHA256DescriptorParser.Descriptor,
-        sectionSize: UInt64,
         readSection: @escaping NXNCAHierarchicalSHA256Verifier.SectionRead
     ) throws {
         let verifier = NXNCAHierarchicalSHA256Verifier(
@@ -41,7 +40,6 @@ final class NXNCAAuthenticatedPFS0 {
               directory.payloadSize <= descriptor.dataRegion.size - directory.headerSize else {
             throw ReadError.invalidFileRange
         }
-        _ = sectionSize // The descriptor parser already bounds both regions to this section size.
     }
 
     var entryCount: Int { directory.entries.count }
