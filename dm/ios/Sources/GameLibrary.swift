@@ -114,7 +114,13 @@ final class NXGameLibrary: ObservableObject {
             let ncaRows = game.importKind == .gamePackage
                 ? keyStore.inspectNCAEntries(sourceURL: source, entries: report.entries)
                 : []
-            let text = (rows + (ncaRows.isEmpty ? [] : ["NCA header inspection"] + ncaRows)).joined(separator: "\n")
+            let authenticatedRows = game.importKind == .gamePackage
+                ? keyStore.inspectAuthenticatedPFS0Entries(sourceURL: source, entries: report.entries)
+                : []
+            let text = (rows
+                + (ncaRows.isEmpty ? [] : ["NCA header inspection"] + ncaRows)
+                + (authenticatedRows.isEmpty ? [] : ["Authenticated PFS0 directory inspection"] + authenticatedRows)
+            ).joined(separator: "\n")
             try Data(text.utf8).write(to: workspace.appendingPathComponent("survey/package-inspection.txt"), options: .atomic)
             inspectionReports[game.id] = text
             if let index = games.firstIndex(where: { $0.id == game.id }) { games[index].buildState = .surveyed; try save() }
