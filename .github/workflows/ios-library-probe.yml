@@ -58,9 +58,21 @@ jobs:
           XCODEGEN_VERSION="2.49.1"
           INSTALL_ROOT="$RUNNER_TEMP/xcodegen"
           mkdir -p "$INSTALL_ROOT"
-          curl --fail --location --retry 3 --retry-delay 2 \
-            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip" \
-            --output "$RUNNER_TEMP/xcodegen.zip"
+          for attempt in 1 2 3 4 5; do
+            if curl --fail --location --retry 2 --retry-delay 2 \
+              "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip" \
+              --output "$RUNNER_TEMP/xcodegen.zip"; then
+              break
+            fi
+            rm -f "$RUNNER_TEMP/xcodegen.zip"
+            if [ "$attempt" -eq 5 ]; then
+              echo "Unable to download XcodeGen after $attempt attempts." >&2
+              exit 1
+            fi
+            delay=$((attempt * 10))
+            echo "XcodeGen download failed; retrying in ${delay}s (attempt $((attempt + 1))/5)."
+            sleep "$delay"
+          done
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$INSTALL_ROOT/unpacked"
           XCODEGEN_BIN="$(find "$INSTALL_ROOT/unpacked" -type f -path '*/bin/xcodegen' -print -quit)"
           test -n "$XCODEGEN_BIN"
