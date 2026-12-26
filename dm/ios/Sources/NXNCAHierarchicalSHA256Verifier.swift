@@ -19,6 +19,7 @@ final class NXNCAHierarchicalSHA256Verifier {
             switch self {
             case .invalidRange: return "The requested verified PFS range is outside the data region."
             case .invalidReadLength(let expected, let actual): return "The section source returned \(actual) bytes; \(expected) were requested."
+            case .requestTooLarge: return "The verified read or its digest window exceeds the 8 MiB safety limit."
             case .arithmeticOverflow: return "The hierarchical SHA-256 range calculation overflowed."
             case .masterHashMismatch: return "The NCA PFS hash-table region does not match its authenticated master hash."
             case .dataBlockHashMismatch(let index): return "PFS data block \(index) failed SHA-256 integrity verification."
@@ -36,7 +37,7 @@ final class NXNCAHierarchicalSHA256Verifier {
         readSection: @escaping SectionRead
     ) {
         self.descriptor = descriptor
-        self.chunkSize = max(1, chunkSize)
+        self.chunkSize = min(max(1, chunkSize), 1024 * 1024)
         self.readSection = readSection
     }
 
@@ -91,10 +92,6 @@ final class NXNCAHierarchicalSHA256Verifier {
             }
 
             let digest = Data(hasher.finalize())
-            let digestOffset = try checkedAdd(
-                descriptor.hashTableRegion.offset,
-                try checkedMultiply(blockIndex, 32)
-            )
             let digestIndex = Int(blockIndex - firstBlock) * 32
             let expected = expectedDigests.subdata(in: digestIndex..<(digestIndex + 32))
             guard digest == expected else {
@@ -123,8 +120,8 @@ final class NXNCAHierarchicalSHA256Verifier {
         let digestRangeStart = firstDigestOffset
         let digestRangeEnd = lastDigestOffset + 32
         guard digestRangeEnd <= descriptor.hashTableRegion.size,
-              digestRangeEnd - digestRangeStart <= UInt64(Int.max) else {
-            throw VerificationError.invalidRange
+              digestRangeEnd - digestRangeStart <= 8 * 1024 * 1024 else {
+            throw VerificationError.requestTooLarge
         }
 
         var capturedDigests = Data()
@@ -163,9 +160,4 @@ final class NXNCAHierarchicalSHA256Verifier {
         return value
     }
 
-    private func checkedMultiply(_ lhs: UInt64, _ rhs: UInt64) throws -> UInt64 {
-        let (value, overflow) = lhs.multipliedReportingOverflow(by: rhs)
-        guard !overflow else { throw VerificationError.arithmeticOverflow }
-        return value
-    }
 }
