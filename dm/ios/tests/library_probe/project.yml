@@ -14,6 +14,9 @@ targets:
       - path: ../../Sources/NXBuilderKeyStore.swift
       - path: ../../Sources/NXKeyFileParser.swift
       - path: ../../Sources/NXPackageInspector.swift
+      - path: ../../Sources/NXNCAFileInspector.swift
+      - path: ../../Sources/NXNCAHeaderDecryptor.swift
+      - path: ../../Sources/NXNCAHeaderInspector.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.nxnative.libraryprobe
       PRODUCT_NAME: NXNativeLibraryProbe
@@ -21,6 +24,7 @@ targets:
       TARGETED_DEVICE_FAMILY: "1,2"
       GENERATE_INFOPLIST_FILE: YES
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      SWIFT_OBJC_BRIDGING_HEADER: ../../Sources/NXAESXTS.h
       CODE_SIGNING_ALLOWED: NO
 schemes:
   NXNativeLibraryProbe:
