@@ -10,11 +10,13 @@ struct NXNativeBuilderApp: App {
 }
 
 struct NXBuilderRootView: View {
+    @StateObject private var keyStore = NXBuilderKeyStore()
+
     var body: some View {
         TabView {
-            NXGameLibraryView()
+            NXGameLibraryView(keyStore: keyStore)
                 .tabItem { Label("Library", systemImage: "square.grid.2x2") }
-            NXBuilderKeysView()
+            NXBuilderKeysView(store: keyStore)
                 .tabItem { Label("Keys", systemImage: "key.horizontal") }
             NXBuilderStatusView()
                 .tabItem { Label("Pipeline", systemImage: "hammer") }
@@ -29,6 +31,12 @@ final class NXBuilderKeyStore: ObservableObject {
     @Published private(set) var status = "No key file imported"
     @Published var errorMessage: String?
     private var parsedKeys: [NXKeyFileParser.ParsedKey] = []
+
+    var hasHeaderKey: Bool {
+        parsedKeys.contains { $0.name.lowercased() == "header_key" && $0.bytes.count == 32 }
+    }
+
+    var keyCount: Int { parsedKeys.count }
 
     func importKeys(from url: URL) {
         errorMessage = nil
@@ -62,7 +70,7 @@ final class NXBuilderKeyStore: ObservableObject {
 }
 
 struct NXBuilderKeysView: View {
-    @StateObject private var store = NXBuilderKeyStore()
+    @ObservedObject var store: NXBuilderKeyStore
     @State private var showingImporter = false
 
     var body: some View {
