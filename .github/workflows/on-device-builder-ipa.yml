@@ -52,6 +52,7 @@ on:
       - "dm/ios/Sources/NXNCAAuthenticatedPFS0.swift"
       - "dm/ios/tests/nca_authenticated_pfs0/**"
       - "dm/ios/Sources/NXKeyFileParser.swift"
+      - "dm/ios/Sources/NXBuilderKeyStore.swift"
       - "dm/ios/Sources/DmIOS-Bridging-Header.h"
       - "dm/ios/tests/nca_header_decryptor/**"
       - "dm/ios/tests/nca_header_inspector/**"
