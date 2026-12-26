@@ -111,7 +111,10 @@ final class NXGameLibrary: ObservableObject {
         do {
             let report = game.importKind == .extractedDump ? try NXPackageInspector.inspectDirectory(url: source) : try NXPackageInspector.inspect(url: source, format: game.sourceExtension)
             let rows = [report.format, report.summary] + report.entries.map { $0.name + " — offset " + String($0.offset) + ", size " + String($0.size) }
-            let text = rows.joined(separator: "\n")
+            let ncaRows = game.importKind == .gamePackage
+                ? keyStore.inspectNCAEntries(sourceURL: source, entries: report.entries)
+                : []
+            let text = (rows + (ncaRows.isEmpty ? [] : ["NCA header inspection"] + ncaRows)).joined(separator: "\n")
             try Data(text.utf8).write(to: workspace.appendingPathComponent("survey/package-inspection.txt"), options: .atomic)
             inspectionReports[game.id] = text
             if let index = games.firstIndex(where: { $0.id == game.id }) { games[index].buildState = .surveyed; try save() }
