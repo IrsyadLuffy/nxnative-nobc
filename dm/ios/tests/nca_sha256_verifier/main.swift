@@ -83,6 +83,9 @@ private func runTests() throws {
     try expectError {
         _ = try reader.readVerified(offset: 39, length: 2)
     }
+    try expectError {
+        _ = try reader.readVerified(offset: 0, length: 8 * 1024 * 1024 + 1)
+    }
 
     var corruptTable = fixture.section
     corruptTable[0x100] ^= 0x80
