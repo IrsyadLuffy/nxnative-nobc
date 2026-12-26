@@ -1,0 +1,6 @@
+#ifndef NX_BUILDER_BRIDGING_HEADER_H
+#define NX_BUILDER_BRIDGING_HEADER_H
+
+#include "NXAESXTS.h"
+
+#endif
