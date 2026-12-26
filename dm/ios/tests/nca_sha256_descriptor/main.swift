@@ -55,7 +55,7 @@ private func runTests() throws {
     }
     try expectError {
         var bad = valid
-        put64(0x310, into: &bad, at: 56)
+        put64(0x220, into: &bad, at: 56)
         _ = try NXNCAHierarchicalSHA256DescriptorParser.parse(hashData: bad, sectionSize: 0x2000)
     }
     try expectError {
