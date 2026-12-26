@@ -79,7 +79,7 @@ private func runTests() throws {
     }
     try expectError {
         var damaged = valid
-        put32(0xFFFF_FFFF, into: &damaged, at: 36)
+        put32(15, into: &damaged, at: 56) // points at the final NUL, producing an empty name
         _ = try parse(damaged)
     }
     try expectError {
