@@ -169,6 +169,7 @@ enum NXNCAHeaderInspector {
         }
 
         return DecryptedHeaderReport(
+            decryptedHeader: data,
             magic: magic,
             contentType: data[0x205],
             contentSize: contentSize,
