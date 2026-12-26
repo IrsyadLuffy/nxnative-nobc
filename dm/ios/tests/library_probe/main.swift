@@ -1,9 +1,10 @@
 import SwiftUI
 import UIKit
 
+@MainActor
 struct LibraryProbeApp: App {
     var body: some Scene {
-        WindowGroup { NXGameLibraryView() }
+        WindowGroup { NXGameLibraryView(keyStore: NXBuilderKeyStore()) }
     }
 }
 
