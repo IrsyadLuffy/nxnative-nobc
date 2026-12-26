@@ -85,6 +85,8 @@ enum NXNCAHeaderInspector {
     }
 
     struct DecryptedHeaderReport {
+        /// Decrypted 0xC00-byte header retained only for immediate authenticated filesystem-header parsing.
+        let decryptedHeader: Data
         let magic: String
         let contentType: UInt8
         let contentSize: UInt64
