@@ -12,6 +12,7 @@ targets:
       - path: ../../Sources/GameLibrary.swift
       - path: ../../Sources/NXFileByteSource.swift
       - path: ../../Sources/NXBuilderKeyStore.swift
+      - path: ../../Sources/NXKeyFileParser.swift
       - path: ../../Sources/NXPackageInspector.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.nxnative.libraryprobe
