@@ -18,6 +18,13 @@ targets:
       - path: ../../Sources/NXNCAFileInspector.swift
       - path: ../../Sources/NXNCAHeaderDecryptor.swift
       - path: ../../Sources/NXNCAHeaderInspector.swift
+      - path: ../../Sources/NXNCAFileSystemHeaderParser.swift
+      - path: ../../Sources/NXNCAHierarchicalSHA256DescriptorParser.swift
+      - path: ../../Sources/NXNCAHierarchicalSHA256Verifier.swift
+      - path: ../../Sources/NXNCASectionCTRReader.swift
+      - path: ../../Sources/NXNCAAuthenticatedPFS0.swift
+      - path: ../../Sources/NXPFS0DirectoryParser.swift
+      - path: ../../Sources/NXNCASectionAccess.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.nxnative.libraryprobe
       PRODUCT_NAME: NXNativeLibraryProbe
