@@ -39,6 +39,9 @@ targets:
       GENERATE_INFOPLIST_FILE: YES
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
       SWIFT_OBJC_BRIDGING_HEADER: ../../Sources/NXAESXTS.h
+      HEADER_SEARCH_PATHS: $(inherited) $(OPENSSL_IOS_ROOT)/include
+      LIBRARY_SEARCH_PATHS: $(inherited) $(OPENSSL_IOS_ROOT)
+      OTHER_LDFLAGS: $(inherited) -lcrypto
       CODE_SIGNING_ALLOWED: NO
 schemes:
   NXNativeLibraryProbe:
