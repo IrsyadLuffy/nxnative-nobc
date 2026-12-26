@@ -60,7 +60,7 @@ private func runSectionCTRTests() throws {
     let offsetPlaintext = plaintext.subdata(in: 0..<16)
     let offsetCiphertext = Data(zip(offsetPlaintext, secondBlockStream).map { $0.0 ^ $0.1 })
     let offsetURL = FileManager.default.temporaryDirectory
-        .appendingPathComponent("nxnca-ctr-offset-\\(UUID().uuidString).bin")
+        .appendingPathComponent("nxnca-ctr-offset-\(UUID().uuidString).bin")
     defer { try? FileManager.default.removeItem(at: offsetURL) }
     try offsetCiphertext.write(to: offsetURL)
     let offsetParent = try NXFileByteSource(url: offsetURL)
