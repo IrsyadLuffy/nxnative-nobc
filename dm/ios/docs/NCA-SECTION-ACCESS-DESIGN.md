@@ -441,3 +441,20 @@ Build #129 completed successfully on 2026-12-26. The integrated workflow passed 
 This composition still expects the caller to provide the correct decrypted section reader and the descriptor extracted from an authenticated filesystem header. It does not yet open a real NCA section end-to-end, select the section crypto mode, resolve a real user's section key, or implement AES-CTR-Ex, sparse/compressed storage, RomFS, or BKTR. Real game-dump fixtures and on-device validation remain necessary before claiming extraction support.
 
 The current verifier re-hashes the complete hash-table region for each non-empty read. This is a conservative integrity choice that avoids trusting mutable backing bytes, but it may be expensive for repeated small file reads. Any future digest-table cache must establish immutable backing storage or preserve an equivalent integrity guarantee before removing that revalidation.
+
+
+## S6 — fail-closed NCA section-access coordinator
+
+Added `NXNCASectionAccess` to join the already-tested ordinary AES-CTR reader with the authenticated PartitionFS reader for one deliberately narrow combination:
+
+- filesystem type: PartitionFS;
+- hash type: hierarchical SHA-256;
+- encryption type: ordinary AES-CTR;
+- metadata hash type: none;
+- filesystem-header version: 2.
+
+Before constructing a reader, the coordinator checks that the authenticated filesystem-header identity and mode bytes match the selected section metadata, then parses the SHA-256 descriptor against the section size. It creates a bounded section subentry inside the NCA entry, passes the NCA-relative section start offset to the CTR reader, and exposes only the authenticated PFS0 view.
+
+The section key and AES-CTR upper counter are explicit inputs. The coordinator does not derive or guess either value. That is intentional: the FS-header counter extraction and a complete NCA content-key resolver still need a separately verified integration path. AES-CTR-Ex, XTS, skip-layer-hash, RomFS, sparse/compressed sections and BKTR are rejected rather than routed through ordinary CTR.
+
+Synthetic tests cover the supported metadata combination and fail-closed behavior for mismatched headers, RomFS, non-SHA256 hash type, non-ordinary-CTR encryption, and metadata-hash mode. These tests establish the dispatch boundary only; they do not prove that a real NCA can yet be opened end-to-end. CI validation is running for this stage.
