@@ -7,6 +7,7 @@ on:
     paths:
       - "dm/ios/Sources/GameLibrary.swift"
       - "dm/ios/Sources/NXPackageInspector.swift"
+      - "dm/ios/Sources/NXFileByteSource.swift"
       - "dm/ios/Sources/NXKeyFileParser.swift"
       - "dm/ios/Sources/NXNCAHeaderInspector.swift"
       - "dm/ios/Sources/NXCNMTInspector.swift"
@@ -41,11 +42,11 @@ jobs:
       - name: Run synthetic package parser tests
         run: |
           set -euo pipefail
-          swiftc dm/ios/Sources/NXPackageInspector.swift dm/ios/tests/package_inspector/main.swift -o "$RUNNER_TEMP/package-inspector-tests"
+          swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXPackageInspector.swift dm/ios/tests/package_inspector/main.swift -o "$RUNNER_TEMP/package-inspector-tests"
           "$RUNNER_TEMP/package-inspector-tests"
           swiftc dm/ios/Sources/NXKeyFileParser.swift dm/ios/tests/key_file_parser/main.swift -o "$RUNNER_TEMP/key-file-parser-tests"
           "$RUNNER_TEMP/key-file-parser-tests"
-          swiftc dm/ios/Sources/NXPackageInspector.swift dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/tests/nca_header_inspector/main.swift -o "$RUNNER_TEMP/nca-header-inspector-tests"
+          swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXPackageInspector.swift dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/tests/nca_header_inspector/main.swift -o "$RUNNER_TEMP/nca-header-inspector-tests"
           "$RUNNER_TEMP/nca-header-inspector-tests"
           swiftc dm/ios/Sources/NXCNMTInspector.swift dm/ios/tests/cnmt_inspector/main.swift -o "$RUNNER_TEMP/cnmt-inspector-tests"
           "$RUNNER_TEMP/cnmt-inspector-tests"
