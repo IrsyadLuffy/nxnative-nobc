@@ -105,7 +105,7 @@ final class NXGameLibrary: ObservableObject {
         }
     }
 
-    func inspectPackage(_ game: NXGameRecord) {
+    func inspectPackage(_ game: NXGameRecord, keyStore: NXBuilderKeyStore) {
         let source = importsURL.appendingPathComponent(game.sourceFilename)
         let workspace = workspacesURL.appendingPathComponent(game.id, isDirectory: true)
         do {
@@ -123,7 +123,7 @@ final class NXGameLibrary: ObservableObject {
     func updateOptions(for game: NXGameRecord, _ options: NXBuildOptions) {
         guard let index = games.firstIndex(where: { $0.id == game.id }) else { return }
         games[index].buildOptions = options
-        do { try save() } catch { errorMessage = "Could not save build options: \(error.localizedDescription)" }
+        do { try save() } catch { errorMessage = "Could not save build options: " + error.localizedDescription }
     }
 
     func reportImportError(_ message: String) { errorMessage = message }
@@ -286,7 +286,7 @@ struct NXGameLibraryView: View {
                     List {
                         ForEach(library.games) { game in
                             NavigationLink {
-                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game) }) { library.updateOptions(for: game, $0) }
+                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game, keyStore: keyStore) }) { library.updateOptions(for: game, $0) }
                             } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(game.title).font(.headline)
