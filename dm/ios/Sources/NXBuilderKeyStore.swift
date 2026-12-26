@@ -53,7 +53,8 @@ final class NXBuilderKeyStore: ObservableObject {
                 let sectionSummary = report.sections.map {
                     "section \($0.index): \($0.filesystemType)/\($0.hashType)/\($0.encryptionType)"
                 }.joined(separator: ", ")
-                return "NCA header OK — \(entry.name)\nmagic: \(report.magic), program ID: \(String(format: "%016llX", report.programID)), size: \(report.contentSize) bytes, key generation: \(report.keyGeneration)\n\(sectionSummary)"
+                let programID = String(format: "%016llX", report.programID)
+                return "NCA header OK — \(entry.name)\nmagic: \(report.magic), program ID: \(programID), size: \(report.contentSize) bytes, key generation: \(report.keyGeneration)\n\(sectionSummary)"
             } catch {
                 return "NCA header unavailable — \(entry.name): \(error.localizedDescription)"
             }
