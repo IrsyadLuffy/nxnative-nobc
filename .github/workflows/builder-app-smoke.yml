@@ -42,6 +42,13 @@ jobs:
           chmod +x "$XCODEGEN"
           echo "$(dirname "$XCODEGEN")" >> "$GITHUB_PATH"
           "$XCODEGEN" --version
+      - name: Build pinned OpenSSL 3.5.10 for iOS
+        run: |
+          set -euo pipefail
+          OPENSSL_ROOT="$RUNNER_TEMP/openssl-ios"
+          dm/ios/tools/build_openssl_ios.sh "$OPENSSL_ROOT"
+          echo "OPENSSL_IOS_ROOT=$OPENSSL_ROOT" >> "$GITHUB_ENV"
+          test -s "$OPENSSL_ROOT/libcrypto.a"
       - name: Generate standalone Builder Xcode project
         working-directory: builder/ios
         run: xcodegen generate --spec project.yml
