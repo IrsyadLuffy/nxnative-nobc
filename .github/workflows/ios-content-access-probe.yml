@@ -6,6 +6,7 @@ on:
     branches: [on-device-builder]
     paths:
       - "dm/ios/Sources/NXFileByteSource.swift"
+      - "dm/ios/Sources/NXPackageInspector.swift"
       - "dm/ios/Sources/NXPackageEntryByteSource.swift"
       - "dm/ios/Sources/NXNCAHeaderInspector.swift"
       - "dm/ios/Sources/NXNCAFileSystemHeaderParser.swift"
@@ -73,5 +74,5 @@ jobs:
       - name: Test supported NCA section gate
         run: |
           set -euo pipefail
-          swiftc dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/Sources/NXNCAFileSystemHeaderParser.swift dm/ios/Sources/NXNCAHierarchicalSHA256DescriptorParser.swift dm/ios/Sources/NXNCASectionAccess.swift dm/ios/tests/nca_section_access/main.swift -o "$RUNNER_TEMP/nca-section-access-tests"
+          swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXPackageInspector.swift dm/ios/Sources/NXPackageEntryByteSource.swift dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/Sources/NXNCAFileSystemHeaderParser.swift dm/ios/Sources/NXNCAHierarchicalSHA256DescriptorParser.swift dm/ios/Sources/NXNCAHierarchicalSHA256Verifier.swift dm/ios/Sources/NXNCASectionCTRReader.swift dm/ios/Sources/NXPFS0DirectoryParser.swift dm/ios/Sources/NXNCAAuthenticatedPFS0.swift dm/ios/Sources/NXNCASectionAccess.swift dm/ios/tests/nca_section_access/main.swift -o "$RUNNER_TEMP/nca-section-access-tests"
           "$RUNNER_TEMP/nca-section-access-tests"
