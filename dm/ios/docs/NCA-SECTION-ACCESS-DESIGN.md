@@ -358,3 +358,39 @@ The NCA filesystem-header parser currently preserves hashData as raw bytes. It d
 5. Only then compose the verified section storage with the PFS0 directory parser and file reader. Rename or wrap the unverified reader so callers cannot mistake its output for authenticated data.
 
 Until these steps pass, the current PFS0 reader remains explicitly unverified and must not feed a trusted extraction or conversion pipeline.
+
+
+## S4 follow-up — exact LibHac 0.19.0 SHA-256 descriptor layout
+
+The retained `LibHac-0.19.0-Reference-Artifacts` archive was reopened and the decompiled `NcaFsIntegrityInfoSha256`, `NcaFsHeader.HashData`, `Nca.InitIvfcForPartitionFs`, and `IntegrityVerificationStorage` implementations were inspected directly.
+
+### Descriptor layout confirmed from LibHac 0.19.0
+
+The `hashData` field is 0xF8 bytes (248 bytes), at filesystem-header offset 0x08:
+
+- `0x00..0x1F`: 32-byte master SHA-256 digest.
+- `0x20..0x23`: signed 32-bit block size.
+- `0x24..0x27`: signed 32-bit layer count.
+- `0x28` onward: 16-byte layer records, each containing signed 64-bit offset and signed 64-bit size.
+- `NcaFsHeader.HashData.HierarchicalSha256Data` declares five region slots in its fixed structure. The helper wrapper can address indices 0 through 5, but the NCA 0.19.0 PartitionFS initializer actually consumes only regions 0 and 1.
+
+For the implemented PartitionFS path, LibHac constructs exactly three verification levels:
+
+1. The 32-byte master hash is the root digest.
+2. Region 0 is the hash storage for the PFS data region. LibHac wraps this entire region as one verification block whose expected digest is the master hash.
+3. Region 1 is the PFS data storage. Its blocks use the descriptor's block size and are checked against consecutive 32-byte digests stored in the verified region 0.
+
+The final partial data block is hashed using only its actual remaining byte count for `IntegrityStorageType.PartitionFs`; it is not padded to the full block size before hashing. The verifier reads the expected digest at `blockIndex * 32`, hashes the data block, and compares all 32 digest bytes. In error-on-invalid mode, a mismatch fails the read.
+
+### Implementation now added
+
+`NXNCAHierarchicalSHA256DescriptorParser` decodes the 0xF8-byte field and currently supports only the two-region PartitionFS layout consumed by LibHac 0.19.0. It validates the block size as a positive power of two, validates the two signed ranges against the section, rejects overlapping regions, and ensures region 0 can hold at least one digest per region-1 data block. This is metadata validation only; it does not yet verify the master hash or data blocks.
+
+Synthetic tests cover the descriptor field layout, unsupported layer count, invalid block size, out-of-section range, overlapping regions, and insufficient digest capacity. CI is being extended to compile and run these tests.
+
+### Deliberate limitations
+
+- This parser does not claim support for the other fixed region slots or for SHA3/IVFC integrity formats.
+- It does not authenticate region 0 against the master hash or validate data blocks against region 0.
+- It does not yet parse the PFS0 header from region 1; offsets must be interpreted relative to the verified data region when the verifier is composed.
+- No file data is trusted until the full verification chain is implemented and corruption tests pass.
