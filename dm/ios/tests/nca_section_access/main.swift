@@ -1,0 +1,91 @@
+import Foundation
+
+private enum SectionAccessTestError: Error { case assertion, expectedError }
+private func put32(_ value: UInt32, _ data: inout Data, _ offset: Int) {
+    for index in 0..<4 { data[offset + index] = UInt8((value >> (index * 8)) & 0xFF) }
+}
+private func put64(_ value: UInt64, _ data: inout Data, _ offset: Int) {
+    for index in 0..<8 { data[offset + index] = UInt8((value >> (index * 8)) & 0xFF) }
+}
+private func expectError(_ body: () throws -> Void) throws {
+    do { try body() } catch { return }
+    throw SectionAccessTestError.expectedError
+}
+private func makeHeader(
+    index: Int = 0,
+    filesystemType: UInt8 = 1,
+    hashType: UInt8 = 2,
+    encryptionType: UInt8 = 3,
+    metadataHashType: UInt8 = 0
+) -> NXNCAFileSystemHeaderParser.FileSystemHeader {
+    var hashData = Data(repeating: 0, count: 0xF8)
+    put32(32, &hashData, 32)
+    put32(2, &hashData, 36)
+    put64(0, &hashData, 40)
+    put64(32, &hashData, 48)
+    put64(32, &hashData, 56)
+    put64(32, &hashData, 64)
+    return NXNCAFileSystemHeaderParser.FileSystemHeader(
+        sectionIndex: index, version: 2,
+        fileSystemType: filesystemType, hashType: hashType,
+        encryptionType: encryptionType, metadataHashType: metadataHashType,
+        hashData: hashData, patchInfo: Data(repeating: 0, count: 0x40),
+        generation: 0, secureValue: 0,
+        sparseInfo: Data(repeating: 0, count: 0x30),
+        compressionInfo: Data(repeating: 0, count: 0x28),
+        metadataHashDataInfo: Data(repeating: 0, count: 0x30),
+        reserved: Data(repeating: 0, count: 0x30),
+        raw: Data(repeating: 0, count: 0x200)
+    )
+}
+private func runTests() throws {
+    let section = NXNCAHeaderInspector.Section(
+        index: 0, startOffset: 0xC00, size: 64,
+        filesystemType: 1, hashType: 2, encryptionType: 3
+    )
+    let header = makeHeader()
+    let descriptor = try NXNCASectionAccess.validate(section: section, filesystemHeader: header)
+    guard descriptor.blockSize == 32,
+          descriptor.hashTableRegion.size == 32,
+          descriptor.dataRegion.offset == 32 else {
+        throw SectionAccessTestError.assertion
+    }
+
+    try expectError {
+        _ = try NXNCASectionAccess.validate(
+            section: section,
+            filesystemHeader: makeHeader(encryptionType: 4)
+        )
+    }
+    try expectError {
+        _ = try NXNCASectionAccess.validate(
+            section: section,
+            filesystemHeader: makeHeader(hashType: 3)
+        )
+    }
+    try expectError {
+        _ = try NXNCASectionAccess.validate(
+            section: section,
+            filesystemHeader: makeHeader(filesystemType: 0)
+        )
+    }
+    try expectError {
+        _ = try NXNCASectionAccess.validate(
+            section: section,
+            filesystemHeader: makeHeader(metadataHashType: 1)
+        )
+    }
+    try expectError {
+        _ = try NXNCASectionAccess.validate(
+            section: section,
+            filesystemHeader: makeHeader(index: 1)
+        )
+    }
+    print("PASS: NCA section access tests (supported PFS0/SHA-256/AES-CTR gate and fail-closed unsupported modes)")
+}
+do {
+    try runTests()
+} catch {
+    fputs("FAIL: NCA section access tests: \(error)\n", stderr)
+    exit(1)
+}
