@@ -96,10 +96,11 @@ enum NXPFS0DirectoryParser {
             let namesStart = Int(entryBytes)
             let nameStart = namesStart + Int(nameOffset)
             let stringEnd = namesStart + Int(stringBytes)
-            guard nameStart < stringEnd,
-                  let terminator = table[nameStart..<stringEnd].firstIndex(of: 0) else {
-                throw ParseError.unterminatedName(index)
-            }
+            guard nameStart < stringEnd else { throw ParseError.unterminatedName(index) }
+            // Match the desktop extractor's compatibility behavior for older NSZ
+            // writers: a final filename may run to the end of the string table
+            // without a trailing NUL. No source bytes are modified.
+            let terminator = table[nameStart..<stringEnd].firstIndex(of: 0) ?? stringEnd
             let nameBytes = table[nameStart..<terminator]
             guard !nameBytes.isEmpty, let name = String(data: nameBytes, encoding: .utf8),
                   !name.contains("/"), !name.contains("\\"),
