@@ -11,6 +11,7 @@ targets:
       - path: Sources
       - path: ../../dm/ios/Sources/GameLibrary.swift
       - path: ../../dm/ios/Sources/NXFileByteSource.swift
+      - path: ../../dm/ios/Sources/NXPackageEntryByteSource.swift
       - path: ../../dm/ios/Sources/NXPackageInspector.swift
       - path: ../../dm/ios/Sources/NXBuilderKeyStore.swift
       - path: ../../dm/ios/Sources/NXKeyFileParser.swift
