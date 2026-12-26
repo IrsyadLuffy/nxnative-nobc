@@ -1,0 +1,77 @@
+name: iOS NCA section and authenticated PFS0 tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [on-device-builder]
+    paths:
+      - "dm/ios/Sources/NXFileByteSource.swift"
+      - "dm/ios/Sources/NXPackageEntryByteSource.swift"
+      - "dm/ios/Sources/NXNCAHeaderInspector.swift"
+      - "dm/ios/Sources/NXNCAFileSystemHeaderParser.swift"
+      - "dm/ios/Sources/NXNCAHierarchicalSHA256DescriptorParser.swift"
+      - "dm/ios/Sources/NXNCAHierarchicalSHA256Verifier.swift"
+      - "dm/ios/Sources/NXNCASectionCTRReader.swift"
+      - "dm/ios/Sources/NXNCASectionAccess.swift"
+      - "dm/ios/Sources/NXNCAAuthenticatedPFS0.swift"
+      - "dm/ios/Sources/NXPFS0DirectoryParser.swift"
+      - "dm/ios/Sources/NXPFS0UnverifiedFileReader.swift"
+      - "dm/ios/tests/nca_section_access/**"
+      - "dm/ios/tests/nca_section_ctr_reader/**"
+      - "dm/ios/tests/nca_authenticated_pfs0/**"
+      - "dm/ios/tests/nca_sha256_descriptor/**"
+      - "dm/ios/tests/nca_sha256_verifier/**"
+      - "dm/ios/tests/pfs0_directory_parser/**"
+      - "dm/ios/tests/pfs0_file_reader/**"
+      - ".github/workflows/ios-content-access-probe.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nxnative-ios-content-access-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  content-access:
+    name: Synthetic NCA section and PFS0 validation
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Test bounded PFS0 directory parser
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXPFS0DirectoryParser.swift dm/ios/tests/pfs0_directory_parser/main.swift -o "$RUNNER_TEMP/pfs0-directory-tests"
+          "$RUNNER_TEMP/pfs0-directory-tests"
+      - name: Test bounded PFS0 file reader
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXPFS0DirectoryParser.swift dm/ios/Sources/NXPFS0UnverifiedFileReader.swift dm/ios/tests/pfs0_file_reader/main.swift -o "$RUNNER_TEMP/pfs0-file-reader-tests"
+          "$RUNNER_TEMP/pfs0-file-reader-tests"
+      - name: Test NCA AES-CTR random-access reader
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXPackageEntryByteSource.swift dm/ios/Sources/NXNCASectionCTRReader.swift dm/ios/tests/nca_section_ctr_reader/main.swift -o "$RUNNER_TEMP/nca-ctr-tests"
+          "$RUNNER_TEMP/nca-ctr-tests"
+      - name: Test hierarchical SHA-256 descriptor and verifier
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNCAHierarchicalSHA256DescriptorParser.swift dm/ios/tests/nca_sha256_descriptor/main.swift -o "$RUNNER_TEMP/nca-sha-descriptor-tests"
+          "$RUNNER_TEMP/nca-sha-descriptor-tests"
+          swiftc dm/ios/Sources/NXNCAHierarchicalSHA256DescriptorParser.swift dm/ios/Sources/NXNCAHierarchicalSHA256Verifier.swift dm/ios/tests/nca_sha256_verifier/main.swift -o "$RUNNER_TEMP/nca-sha-verifier-tests"
+          "$RUNNER_TEMP/nca-sha-verifier-tests"
+      - name: Test authenticated PFS0 reads and tamper rejection
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNCAHierarchicalSHA256DescriptorParser.swift dm/ios/Sources/NXNCAHierarchicalSHA256Verifier.swift dm/ios/Sources/NXPFS0DirectoryParser.swift dm/ios/Sources/NXNCAAuthenticatedPFS0.swift dm/ios/tests/nca_authenticated_pfs0/main.swift -o "$RUNNER_TEMP/nca-auth-pfs0-tests"
+          "$RUNNER_TEMP/nca-auth-pfs0-tests"
+      - name: Test supported NCA section gate
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/Sources/NXNCAFileSystemHeaderParser.swift dm/ios/Sources/NXNCAHierarchicalSHA256DescriptorParser.swift dm/ios/Sources/NXNCASectionAccess.swift dm/ios/tests/nca_section_access/main.swift -o "$RUNNER_TEMP/nca-section-access-tests"
+          "$RUNNER_TEMP/nca-section-access-tests"
