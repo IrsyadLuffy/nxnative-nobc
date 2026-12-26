@@ -95,6 +95,7 @@ enum NXNCAHeaderInspector {
         let keyGeneration: UInt8
         let signatureKeyGeneration: UInt8
         let rightsIDHex: String
+        let encryptedKeyArea: Data
         let sections: [Section]
     }
 
@@ -176,6 +177,7 @@ enum NXNCAHeaderInspector {
             keyGeneration: data[0x220],
             signatureKeyGeneration: data[0x221],
             rightsIDHex: data.subdata(in: 0x230..<0x240).map { String(format: "%02x", $0) }.joined(),
+            encryptedKeyArea: data.subdata(in: 0x300..<0x340),
             sections: sections
         )
     }
