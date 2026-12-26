@@ -409,8 +409,35 @@ For each non-empty read, it:
 
 The verifier limits an individual returned read to 8 MiB, caps internal hashing chunks at 1 MiB, checks exact source read lengths, validates ranges and arithmetic, and rejects a request whose digest window would exceed 8 MiB. Empty reads return empty data without reading section bytes.
 
-Synthetic tests cover cross-block reads, the final partial block, EOF, out-of-range reads, oversized requests, master-hash tampering, data-block tampering, and digest-table tampering. The verifier test is now included in the integrated iOS workflow; its latest run is pending. The app project automatically compiles Swift files under `dm/ios/Sources`, so this new verifier is included in the production target build.
+Synthetic tests cover cross-block reads, the final partial block, EOF, out-of-range reads, oversized requests, master-hash tampering, data-block tampering, and digest-table tampering. The verifier test is included in the integrated iOS workflow and passed in build #129 (commit `9a679200afb9924323333bb141acc8d17c3d4196`). The app project automatically compiles Swift files under `dm/ios/Sources`, so this new verifier is included in the production target build.
 
 ### Current trust boundary
 
 This is a tested-in-isolation implementation candidate, not yet a complete game extraction pipeline. The caller must supply correctly decrypted section bytes and the authenticated filesystem-header descriptor. PFS0 directory parsing and file reads must be composed on top of `readVerified`, not the earlier explicitly unverified reader. Real NCA fixtures and on-device validation remain outstanding before claiming end-to-end authenticated extraction support.
+
+
+## S4 follow-up — authenticated PFS0 composition
+
+Added `NXNCAAuthenticatedPFS0` as the first composition of the verified PartitionFS data reader and the bounded PFS0 directory parser.
+
+The initializer accepts:
+- a parsed two-region hierarchical SHA-256 descriptor;
+- the PartitionFS data-region size;
+- a section-relative read closure that supplies already-decrypted bytes.
+
+It constructs the hierarchical verifier, reads the PFS0 header and directory through `readVerified`, and checks that the declared directory plus payload region fits inside the descriptor's data region. File reads are mapped to the PFS0 payload offset and also pass through `readVerified`. The authenticated wrapper does not expose the earlier unverified file reader.
+
+Synthetic CI coverage verifies:
+- valid PFS0 directory parsing through the authenticated reader;
+- a file payload read;
+- zero-length EOF behavior;
+- rejection of out-of-range reads;
+- rejection of a payload byte changed after the hash table was generated.
+
+Build #129 completed successfully on 2026-12-26. The integrated workflow passed the production iOS target build, AES-CTR tests, descriptor/verifier tests, bounded PFS0 tests, and the new authenticated PFS0 composition tests.
+
+### Remaining boundary
+
+This composition still expects the caller to provide the correct decrypted section reader and the descriptor extracted from an authenticated filesystem header. It does not yet open a real NCA section end-to-end, select the section crypto mode, resolve a real user's section key, or implement AES-CTR-Ex, sparse/compressed storage, RomFS, or BKTR. Real game-dump fixtures and on-device validation remain necessary before claiming extraction support.
+
+The current verifier re-hashes the complete hash-table region for each non-empty read. This is a conservative integrity choice that avoids trusting mutable backing bytes, but it may be expensive for repeated small file reads. Any future digest-table cache must establish immutable backing storage or preserve an equivalent integrity guarantee before removing that revalidation.
