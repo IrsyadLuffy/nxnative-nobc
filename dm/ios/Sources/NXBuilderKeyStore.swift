@@ -50,11 +50,27 @@ final class NXBuilderKeyStore: ObservableObject {
                     entrySize: entry.size,
                     parsedKeys: parsedKeys
                 )
-                let sectionSummary = report.sections.map {
-                    "section \($0.index): \($0.filesystemType)/\($0.hashType)/\($0.encryptionType)"
-                }.joined(separator: ", ")
+                let filesystemReport = try NXNCAFileSystemHeaderParser.parse(
+                    decryptedHeader: report.decryptedHeader,
+                    sections: report.sections
+                )
+                let headersByIndex = Dictionary(
+                    uniqueKeysWithValues: filesystemReport.headers.map { ($0.sectionIndex, $0) }
+                )
+                let sectionSummary = report.sections.map { section -> String in
+                    let label = "section \\(section.index): \\(section.filesystemType)/\\(section.hashType)/\\(section.encryptionType)"
+                    guard let filesystemHeader = headersByIndex[section.index] else {
+                        return label + " — filesystem header missing"
+                    }
+                    do {
+                        _ = try NXNCASectionAccess.validate(section: section, filesystemHeader: filesystemHeader)
+                        return label + " — authenticated FS header; PFS0/SHA-256/AES-CTR supported"
+                    } catch {
+                        return label + " — authenticated FS header; section reader unavailable: \\(error.localizedDescription)"
+                    }
+                }.joined(separator: "\\n")
                 let programID = String(format: "%016llX", report.programID)
-                return "NCA header OK — \(entry.name)\nmagic: \(report.magic), program ID: \(programID), size: \(report.contentSize) bytes, key generation: \(report.keyGeneration)\n\(sectionSummary)"
+                return "NCA header OK — \\(entry.name)\\nmagic: \\(report.magic), program ID: \\(programID), size: \\(report.contentSize) bytes, key generation: \\(report.keyGeneration)\\nFilesystem-header authentication: passed (\\(filesystemReport.headers.count) active section(s))\\n\\(sectionSummary)"
             } catch {
                 return "NCA header unavailable — \(entry.name): \(error.localizedDescription)"
             }
