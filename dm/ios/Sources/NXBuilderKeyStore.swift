@@ -77,6 +77,67 @@ final class NXBuilderKeyStore: ObservableObject {
         }
     }
 
+    /// Authenticates and enumerates PFS0 files inside supported NCA sections.
+    /// Package bytes are streamed from bounded entry views; key material stays in memory.
+    func inspectAuthenticatedPFS0Entries(sourceURL: URL, entries: [NXPackageInspector.Entry]) -> [String] {
+        let ncaEntries = entries.filter { $0.name.lowercased().hasSuffix(".nca") }
+        guard !ncaEntries.isEmpty else { return [] }
+
+        do {
+            let parent = try NXFileByteSource(url: sourceURL)
+            let keySet = try NXNCAKeySet(parsedKeys: parsedKeys)
+            let tickets = try entries
+                .filter { $0.name.lowercased().hasSuffix(".tik") && $0.size >= UInt64(NXTicketMetadataParser.minimumTicketSize) }
+                .map { item -> Data in
+                    let ticketEntry = try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
+                    return try ticketEntry.read(offset: 0, length: NXTicketMetadataParser.minimumTicketSize)
+                }
+
+            return ncaEntries.flatMap { item -> [String] in
+                do {
+                    let ncaEntry = try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
+                    let header = try NXNCAFileInspector.inspect(entry: ncaEntry, parsedKeys: parsedKeys)
+                    let fsReport = try NXNCAFileSystemHeaderParser.parse(
+                        decryptedHeader: header.decryptedHeader,
+                        sections: header.sections
+                    )
+                    let headersByIndex = Dictionary(uniqueKeysWithValues: fsReport.headers.map { ($0.sectionIndex, $0) })
+                    let revision = max(Int(header.keyGeneration) - 1, 0)
+                    let titleResolver = try tickets.isEmpty ? nil : NXTicketTitleKeyResolver(
+                        tickets: tickets, keySet: keySet, revision: revision
+                    )
+                    var rows = ["Authenticated PFS0 inspection — \\(item.name)"]
+                    for section in header.sections {
+                        guard let fsHeader = headersByIndex[section.index] else { continue }
+                        do {
+                            let sectionKey = try NXNCAContentKeyResolver.resolve(
+                                header: header, section: section, keySet: keySet,
+                                titleKeyResolver: titleResolver
+                            )
+                            // NCA CTR's upper 64 bits are the FS-header generation and secure value.
+                            let upperCounter = (UInt64(fsHeader.generation) << 32) | UInt64(fsHeader.secureValue)
+                            let filesystem = try NXNCASectionAccess.openAuthenticatedPFS0(
+                                ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader,
+                                sectionKey: sectionKey, ctrUpperCounter: upperCounter
+                            )
+                            rows.append("section \\(section.index): authenticated PFS0 — \\(filesystem.entryCount) files")
+                            for file in filesystem.directory.entries {
+                                rows.append("  \\(file.name) — \\(file.size) bytes")
+                            }
+                        } catch {
+                            rows.append("section \\(section.index): not enumerated — \\(error.localizedDescription)")
+                        }
+                    }
+                    return rows
+                } catch {
+                    return ["Authenticated PFS0 inspection unavailable — \\(item.name): \\(error.localizedDescription)"]
+                }
+            }
+        } catch {
+            return ["Authenticated PFS0 inspection unavailable: \\(error.localizedDescription)"]
+        }
+    }
+
     func clear() {
         parsedKeys.removeAll(keepingCapacity: false)
         keyNames = []
