@@ -208,16 +208,16 @@ jobs:
       - name: Run NCA content-key resolver tests
         run: |
           set -euo pipefail
-          swiftc \\
-            dm/ios/Sources/NXKeyFileParser.swift \\
-            dm/ios/Sources/NXNCAKeyDerivation.swift \\
-            dm/ios/Sources/NXNCASectionKeyResolution.swift \\
-            dm/ios/Sources/NXNCAKeySet.swift \\
-            dm/ios/Sources/NXTicketMetadataParser.swift \\
-            dm/ios/Sources/NXNCAHeaderInspector.swift \\
-            dm/ios/Sources/NXNCAFileSystemHeaderParser.swift \\
-            dm/ios/Sources/NXNCAContentKeyResolver.swift \\
-            dm/ios/tests/nca_content_key_resolver/main.swift \\
+          swiftc \
+            dm/ios/Sources/NXKeyFileParser.swift \
+            dm/ios/Sources/NXNCAKeyDerivation.swift \
+            dm/ios/Sources/NXNCASectionKeyResolution.swift \
+            dm/ios/Sources/NXNCAKeySet.swift \
+            dm/ios/Sources/NXTicketMetadataParser.swift \
+            dm/ios/Sources/NXNCAHeaderInspector.swift \
+            dm/ios/Sources/NXNCAFileSystemHeaderParser.swift \
+            dm/ios/Sources/NXNCAContentKeyResolver.swift \
+            dm/ios/tests/nca_content_key_resolver/main.swift \
             -o "$RUNNER_TEMP/nx-nca-content-key-resolver-tests"
           "$RUNNER_TEMP/nx-nca-content-key-resolver-tests"
       - name: Run NCA section key-source selection tests
