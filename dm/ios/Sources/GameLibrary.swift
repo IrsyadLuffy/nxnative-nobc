@@ -250,6 +250,7 @@ struct NXGameOptionsView: View {
     }
 }
 
+@MainActor
 struct NXGameLibraryView: View {
     @StateObject private var library = NXGameLibrary()
     @ObservedObject var keyStore: NXBuilderKeyStore
