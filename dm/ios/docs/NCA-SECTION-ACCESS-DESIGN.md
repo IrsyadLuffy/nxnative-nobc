@@ -332,3 +332,29 @@ This confirms that the initial lower counter component is based on the NCA-relat
 - Add key-slot selection tests for AES-XTS, AES-CTR, and AES-CTR-Ex.
 - Keep AES-CTR-Ex relocation/encryption-tree processing separate; it is not equivalent to ordinary AES-CTR.
 - Keep integrity/hash verification as a separate layer. Decrypted bytes must not be exposed as verified filesystem content until the corresponding hash scheme is checked.
+
+
+## S4 integrity investigation — hierarchical SHA-256 storage boundary
+
+A second implementation reference was reviewed in Atmosphère's NcaFileSystemDriver (public source: https://github.com/Atmosphere-NX/Atmosphere-libs/blob/master/libstratosphere/source/fssystem/fssystem_nca_file_system_driver.cpp). This is an independent implementation reference, **not** a substitute for the pinned LibHac 0.19.0 behavior and is not being treated as proof of byte-for-byte parity.
+
+The reviewed SHA-256 storage path establishes these structural requirements:
+
+- The hierarchical SHA-256 descriptor supplies a hash block size, a hash-layer count, a fixed array of hash-layer regions, and an FS-data master hash.
+- The reference validates that the block size is a power of two and that the layer count matches the storage implementation's supported layer count before creating verification storage.
+- The first hash region and data region are selected as the verification storage's hash and data inputs.
+- The hash region must fit within the backing storage and its size must be aligned to SHA-256 digest size; the implementation also bounds the hash region against the block-size assumptions used by its verifier.
+- The master hash is the trust anchor for the top hash layer. A parser must not treat a syntactically valid hash table as authenticated unless its root digest matches the authenticated FS-header data.
+- The storage stack verifies reads through a hierarchical SHA-256 verification storage; parsing PFS0 metadata before that layer does not establish authenticity.
+
+The NCA filesystem-header parser currently preserves hashData as raw bytes. It does not yet decode the hierarchical SHA-256 descriptor, validate its layer regions, construct the hash tree, or verify PFS0 payload blocks. That remains deliberate.
+
+### Implementation sequence
+
+1. Decode the exact version-2 hierarchical SHA-256 descriptor layout from the pinned LibHac 0.19.0 decompilation and cross-check it against the independent Atmosphère structure.
+2. Add a metadata-only descriptor parser with strict count, power-of-two, digest-alignment, overflow, and section-range checks. Preserve unsupported hash types as unsupported; do not reinterpret them as SHA-256.
+3. Add a bounded verifier that hashes each data block, compares it to the corresponding digest in the next layer, and ultimately anchors the top layer to the FS-header master hash. Define final partial-block behavior from the reference implementation, not assumption.
+4. Test valid trees, corruption at every layer, truncated hash regions, oversized descriptors, non-power-of-two block sizes, unaligned regions, overflow, and short reads using synthetic bytes only.
+5. Only then compose the verified section storage with the PFS0 directory parser and file reader. Rename or wrap the unverified reader so callers cannot mistake its output for authenticated data.
+
+Until these steps pass, the current PFS0 reader remains explicitly unverified and must not feed a trusted extraction or conversion pipeline.
