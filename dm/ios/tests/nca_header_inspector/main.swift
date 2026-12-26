@@ -98,6 +98,7 @@ enum NCAHeaderInspectorTests {
         data[0x207] = 0x01
         data[0x220] = 0x0F
         data[0x221] = 0x03
+        for index in 0..<64 { data[0x300 + index] = UInt8(index) }
         put(6, into: &data, at: 0x240, count: 4)
         put(8, into: &data, at: 0x244, count: 4)
         data[0x402] = 1
@@ -113,6 +114,9 @@ enum NCAHeaderInspectorTests {
               report.keyAreaEncryptionKeyIndex == 0x01,
               report.keyGeneration == 0x0F,
               report.signatureKeyGeneration == 0x03,
+              report.encryptedKeyArea.count == 64,
+              report.encryptedKeyArea.first == 0,
+              report.encryptedKeyArea.last == 63,
               report.sections.count == 1,
               report.sections[0].index == 0,
               report.sections[0].startOffset == 0xC00,
