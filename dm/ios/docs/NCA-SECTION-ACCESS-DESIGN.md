@@ -2,9 +2,9 @@
 
 ## Status
 
-Design checkpoint. This document defines the investigation and implementation boundary for reading encrypted NCA sections on iOS. It does not claim that section decryption, title-key resolution, filesystem mounting, hash verification, sparse storage, or BKTR patching is implemented.
+Implementation checkpoint (updated 2026-12-26). The iOS code now has authenticated NCA filesystem-header parsing, key-derivation/key-resolution groundwork, common-ticket title-key resolution, and a bounded ordinary AES-CTR section reader. The AES-CTR reader is deliberately not a filesystem mount: it does not implement AES-CTR-Ex, XTS section modes, integrity/hash-tree verification, sparse/compressed storage, or BKTR composition.
 
-The current iOS code decrypts and validates only the 0xC00-byte NCA header. `NXNCAHeaderInspector` reports section media extents and the three filesystem-header type bytes; it does not yet parse the full filesystem header or open section content.
+The full 0x200-byte filesystem headers are parsed only for version 2 and authenticated against the NCA header's SHA-256 digest table. Section reads are bounded to a package-entry view and use the NCA-relative section start offset. Filesystem contents are not yet exposed as trusted files; integrity structures must be implemented before extraction.
 
 ## Confirmed section layout
 
@@ -50,7 +50,7 @@ The filesystem layer must identify and validate the selected format before expos
 
 ## Proposed milestones
 
-### S1 — Metadata-only filesystem-header parser
+### S1 — Metadata-only filesystem-header parser (implemented; version 2 only)
 
 - Parse the full 0x200-byte filesystem header into typed, versioned structures.
 - Verify each section-header SHA-256 against the NCA header's hash table before accepting it.
@@ -58,7 +58,7 @@ The filesystem layer must identify and validate the selected format before expos
 - Preserve unknown/reserved bytes and report unsupported combinations without guessing.
 - Add synthetic tests for valid headers, mismatched hashes, invalid enum values, malformed extents, and newer header versions.
 
-### S2 — Key derivation and section-key resolution design
+### S2 — Key derivation and section-key resolution (core groundwork implemented; end-to-end section opening pending)
 
 - Trace LibHac 0.19.0's key derivation and NCA section-opening path used by `dm/tools/nx_extract/Program.cs`.
 - Record the exact input key names, key-generation selection, rights-ID handling, key-area slot selection, and failure behavior.
@@ -67,7 +67,7 @@ The filesystem layer must identify and validate the selected format before expos
 
 S2 investigation is in progress. The application-level reference trace is recorded below; the internal LibHac cryptographic derivation remains unverified and is intentionally not guessed.
 
-### S3 — One explicitly supported crypto mode
+### S3 — One explicitly supported crypto mode (ordinary AES-CTR reader implemented; filesystem integration pending)
 
 - Select the narrowest real-world mode after S2, based on observed game/package requirements.
 - Implement bounded random-access decryption, including arbitrary read offsets and partial blocks.
@@ -96,20 +96,20 @@ S2 investigation is in progress. The application-level reference trace is record
 
 ## Current implementation inventory
 
-Implemented and previously CI-tested:
-- Bounded file-backed random-access reads.
-- Bounded package-entry views and streaming copy.
-- NSP/PFS0 and XCI/HFS0 structural inspection.
-- In-memory text key-file parsing.
+Implemented and CI-tested:
+- Bounded file-backed random-access reads, bounded package-entry views, and streaming copy.
+- NSP/PFS0 and XCI/HFS0 structural inspection, including NCA header reads through package-entry views.
+- In-memory text key-file parsing with recognised-key length validation.
 - NCA2/NCA3 header AES-XTS decryption and structural validation.
-- Reading an NCA header through a bounded NSP/XCI package entry.
+- Version-2 NCA filesystem-header parsing with SHA-256 authentication against the NCA header digest table; unknown enum values are preserved and unsupported header versions fail closed.
+- Per-generation AES-KEK derivation, key-area slot AES-ECB decryption, in-memory NCA key-set derivation, and common-ticket Rights ID title-key resolution, covered by synthetic known-answer/runtime tests.
+- Bounded ordinary AES-CTR section reads using the NCA-relative section start offset, including unaligned reads and nonzero section offsets.
 
 Not implemented:
-- Full filesystem-header parsing and section-header hash verification.
-- Master-key, title-KEK, key-area, or title-key derivation/resolution.
-- NCA section AES-CTR / AES-CTR-Ex / section AES-XTS decryption.
-- Section integrity verification and PFS0/RomFS mounting from NCA.
+- AES-CTR-Ex, section AES-XTS, and skip-layer-hash crypto modes.
+- PFS0/RomFS section parsing/mounting and hierarchical integrity/hash-tree verification.
 - Sparse/compressed storage and BKTR update merging.
+- Full end-to-end section opening that joins real NCA metadata, resolved section keys, authenticated filesystem metadata, and verified file extraction.
 
 
 ## S2 investigation findings — LibHac 0.19.0 integration trace
