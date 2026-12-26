@@ -37,6 +37,29 @@ final class NXBuilderKeyStore: ObservableObject {
         }
     }
 
+    /// Decrypts and validates NCA headers from package entries without extracting content.
+    /// Header key material remains private to this in-memory store.
+    func inspectNCAEntries(sourceURL: URL, entries: [NXPackageInspector.Entry]) -> [String] {
+        let ncaEntries = entries.filter { $0.name.lowercased().hasSuffix(".nca") }
+        guard !ncaEntries.isEmpty else { return [] }
+        return ncaEntries.map { entry in
+            do {
+                let report = try NXNCAFileInspector.inspect(
+                    sourceURL: sourceURL,
+                    entryOffset: entry.offset,
+                    entrySize: entry.size,
+                    parsedKeys: parsedKeys
+                )
+                let sectionSummary = report.sections.map {
+                    "section \\($0.index): \\($0.filesystemType)/\\($0.hashType)/\\($0.encryptionType)"
+                }.joined(separator: ", ")
+                return "NCA header OK — \\(entry.name)\nmagic: \\(report.magic), program ID: \\(String(format: "%016llX", report.programID)), size: \\(report.contentSize) bytes, key generation: \\(report.keyGeneration)\n\\(sectionSummary)"
+            } catch {
+                return "NCA header unavailable — \\(entry.name): \\(error.localizedDescription)"
+            }
+        }
+    }
+
     func clear() {
         parsedKeys.removeAll(keepingCapacity: false)
         keyNames = []
