@@ -188,11 +188,15 @@ struct NXGameOptionsView: View {
     let onSave: (NXBuildOptions) -> Void
     let onInspect: () -> Void
     let inspectionReport: String?
+    let keyStatus: String
+    let hasHeaderKey: Bool
     @State private var options: NXBuildOptions
 
-    init(game: NXGameRecord, inspectionReport: String?, onInspect: @escaping () -> Void, onSave: @escaping (NXBuildOptions) -> Void) {
+    init(game: NXGameRecord, inspectionReport: String?, keyStatus: String, hasHeaderKey: Bool, onInspect: @escaping () -> Void, onSave: @escaping (NXBuildOptions) -> Void) {
         self.game = game
         self.inspectionReport = inspectionReport
+        self.keyStatus = keyStatus
+        self.hasHeaderKey = hasHeaderKey
         self.onInspect = onInspect
         self.onSave = onSave
         _options = State(initialValue: game.buildOptions)
@@ -215,6 +219,19 @@ struct NXGameOptionsView: View {
                         else { Text("No inspection report yet.").font(.footnote).foregroundStyle(.secondary) }
                     }
                 }
+                GroupBox("Local key session") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(keyStatus).font(.subheadline)
+                        Label(
+                            hasHeaderKey ? "header_key is loaded in memory" : "header_key is not available",
+                            systemImage: hasHeaderKey ? "checkmark.circle.fill" : "exclamationmark.circle"
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(hasHeaderKey ? .green : .secondary)
+                        Text("Keys are shared between Library and Keys tabs for this app session only. This status does not decrypt or authenticate NCA contents.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
                 GroupBox("Build options") {
                     VStack(alignment: .leading, spacing: 14) {
                         Toggle("Rebuild executable modules", isOn: $options.rebuildModules).disabled(!game.canBuildAsGame)
@@ -235,7 +252,12 @@ struct NXGameOptionsView: View {
 
 struct NXGameLibraryView: View {
     @StateObject private var library = NXGameLibrary()
+    @ObservedObject var keyStore: NXBuilderKeyStore
     @State private var showingImporter = false
+
+    init(keyStore: NXBuilderKeyStore = NXBuilderKeyStore()) {
+        _keyStore = ObservedObject(wrappedValue: keyStore)
+    }
 
     private var supportedTypes: [UTType] {
         ["xci", "nsp", "nsz", "xcz", "nup", "nca", "nso", "nro"].compactMap {
@@ -260,7 +282,7 @@ struct NXGameLibraryView: View {
                     List {
                         ForEach(library.games) { game in
                             NavigationLink {
-                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], onInspect: { library.inspectPackage(game) }) { library.updateOptions(for: game, $0) }
+                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game) }) { library.updateOptions(for: game, $0) }
                             } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(game.title).font(.headline)
