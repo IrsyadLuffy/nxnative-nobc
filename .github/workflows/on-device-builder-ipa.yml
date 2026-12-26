@@ -47,6 +47,8 @@ on:
       - "dm/ios/tests/nca_sha256_descriptor/**"
       - "dm/ios/Sources/NXNCAHierarchicalSHA256Verifier.swift"
       - "dm/ios/tests/nca_sha256_verifier/**"
+      - "dm/ios/Sources/NXNCAAuthenticatedPFS0.swift"
+      - "dm/ios/tests/nca_authenticated_pfs0/**"
       - "dm/ios/Sources/NXKeyFileParser.swift"
       - "dm/ios/Sources/DmIOS-Bridging-Header.h"
       - "dm/ios/tests/nca_header_decryptor/**"
@@ -232,6 +234,11 @@ jobs:
             dm/ios/tests/nca_section_ctr_reader/main.swift \
             -o "$RUNNER_TEMP/nx-nca-section-ctr-tests"
           "$RUNNER_TEMP/nx-nca-section-ctr-tests"
+      - name: Run authenticated PFS0 tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNCAHierarchicalSHA256DescriptorParser.swift dm/ios/Sources/NXNCAHierarchicalSHA256Verifier.swift dm/ios/Sources/NXPFS0DirectoryParser.swift dm/ios/Sources/NXNCAAuthenticatedPFS0.swift dm/ios/tests/nca_authenticated_pfs0/main.swift -o "$RUNNER_TEMP/nx-auth-pfs0-tests"
+          "$RUNNER_TEMP/nx-auth-pfs0-tests"
       - name: Run NCA hierarchical SHA-256 verifier tests
         run: |
           set -euo pipefail
