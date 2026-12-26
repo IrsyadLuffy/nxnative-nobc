@@ -64,9 +64,7 @@ struct NXNCASectionCTRReader {
         let alignedLength = blockCount * 16
         let alignedStart = offset - UInt64(intraBlockOffset)
         let available = min(UInt64(alignedLength), entry.entrySize - alignedStart)
-        fputs("CTR reader 1: before ciphertext read\\n", stderr)
         let ciphertext = try entry.read(offset: alignedStart, length: Int(available))
-        fputs("CTR reader 2: ciphertext read\\n", stderr)
 
         var counter = Data(repeating: 0, count: 16)
         var upperBE = upperCounter.bigEndian
@@ -80,10 +78,7 @@ struct NXNCASectionCTRReader {
             counter.replaceSubrange(8..<16, with: bytes)
         }
         counter[8] = (counter[8] & 0x0F) | (highNibble << 4)
-
-        fputs("CTR reader 3: counter built\\n", stderr)
         let keystream = try Self.cryptCounterBlocks(counter: counter, key: key, blockCount: blockCount)
-        fputs("CTR reader 4: keystream returned\\n", stderr)
         var plaintext = Data(count: length)
         guard intraBlockOffset <= ciphertext.count,
               length <= ciphertext.count - intraBlockOffset,
@@ -100,7 +95,6 @@ struct NXNCASectionCTRReader {
 
     /// AES-ECB encryption of consecutive counter blocks, used as the CTR keystream.
     private static func cryptCounterBlocks(counter: Data, key: Data, blockCount: Int) throws -> Data {
-        fputs("CTR crypto 1: entered\\n", stderr)
         var counters = Data(count: blockCount * 16)
         for block in 0..<blockCount {
             var value = counter
@@ -115,13 +109,10 @@ struct NXNCASectionCTRReader {
             value[8] = preserved | (value[8] & 0x0F)
             counters.replaceSubrange((block * 16)..<(block * 16 + 16), with: value)
         }
-
-        fputs("CTR crypto 2: counters generated\\n", stderr)
         var output = Data(count: counters.count)
         let outputCapacity = output.count
         let inputLength = counters.count
         var moved = 0
-        fputs("CTR crypto 3: before CCCrypt\\n", stderr)
         let status = key.withUnsafeBytes { keyBytes in
             counters.withUnsafeBytes { inputBytes in
                 output.withUnsafeMutableBytes { outputBytes in
@@ -134,7 +125,6 @@ struct NXNCASectionCTRReader {
                 }
             }
         }
-        fputs("CTR crypto 4: CCCrypt returned status=\\(status) moved=\\(moved)\\n", stderr)
         guard status == kCCSuccess, moved == inputLength else {
             output.resetBytes(in: 0..<output.count)
             throw ReaderError.invalidReadRange
