@@ -41,6 +41,8 @@ on:
       - "dm/ios/tests/nca_filesystem_header_parser/**"
       - "dm/ios/Sources/NXPFS0DirectoryParser.swift"
       - "dm/ios/tests/pfs0_directory_parser/**"
+      - "dm/ios/Sources/NXPFS0UnverifiedFileReader.swift"
+      - "dm/ios/tests/pfs0_file_reader/**"
       - "dm/ios/Sources/NXKeyFileParser.swift"
       - "dm/ios/Sources/DmIOS-Bridging-Header.h"
       - "dm/ios/tests/nca_header_decryptor/**"
@@ -226,6 +228,15 @@ jobs:
             dm/ios/tests/nca_section_ctr_reader/main.swift \
             -o "$RUNNER_TEMP/nx-nca-section-ctr-tests"
           "$RUNNER_TEMP/nx-nca-section-ctr-tests"
+      - name: Run bounded unverified PFS0 file reader tests
+        run: |
+          set -euo pipefail
+          swiftc \
+            dm/ios/Sources/NXPFS0DirectoryParser.swift \
+            dm/ios/Sources/NXPFS0UnverifiedFileReader.swift \
+            dm/ios/tests/pfs0_file_reader/main.swift \
+            -o "$RUNNER_TEMP/nx-pfs0-file-reader-tests"
+          "$RUNNER_TEMP/nx-pfs0-file-reader-tests"
       - name: Run bounded PFS0 directory parser tests
         run: |
           set -euo pipefail
