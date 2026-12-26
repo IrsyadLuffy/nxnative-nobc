@@ -39,6 +39,7 @@ on:
       - "dm/ios/tests/nca_section_ctr_reader/**"
       - "dm/ios/tests/ticket_metadata_parser/**"
       - "dm/ios/tests/nca_section_key_resolution/**"
+      - "dm/ios/tests/nca_content_key_resolver/**"
       - "dm/ios/tests/nca_filesystem_header_parser/**"
       - "dm/ios/Sources/NXPFS0DirectoryParser.swift"
       - "dm/ios/tests/pfs0_directory_parser/**"
@@ -204,6 +205,21 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXNCAKeyDerivation.swift dm/ios/tests/nca_key_derivation/main.swift -o "$RUNNER_TEMP/nx-nca-key-derivation-tests"
           "$RUNNER_TEMP/nx-nca-key-derivation-tests"
+      - name: Run NCA content-key resolver tests
+        run: |
+          set -euo pipefail
+          swiftc \\
+            dm/ios/Sources/NXKeyFileParser.swift \\
+            dm/ios/Sources/NXNCAKeyDerivation.swift \\
+            dm/ios/Sources/NXNCASectionKeyResolution.swift \\
+            dm/ios/Sources/NXNCAKeySet.swift \\
+            dm/ios/Sources/NXTicketMetadataParser.swift \\
+            dm/ios/Sources/NXNCAHeaderInspector.swift \\
+            dm/ios/Sources/NXNCAFileSystemHeaderParser.swift \\
+            dm/ios/Sources/NXNCAContentKeyResolver.swift \\
+            dm/ios/tests/nca_content_key_resolver/main.swift \\
+            -o "$RUNNER_TEMP/nx-nca-content-key-resolver-tests"
+          "$RUNNER_TEMP/nx-nca-content-key-resolver-tests"
       - name: Run NCA section key-source selection tests
         run: |
           set -euo pipefail
