@@ -39,6 +39,8 @@ on:
       - "dm/ios/tests/ticket_metadata_parser/**"
       - "dm/ios/tests/nca_section_key_resolution/**"
       - "dm/ios/tests/nca_filesystem_header_parser/**"
+      - "dm/ios/Sources/NXPFS0DirectoryParser.swift"
+      - "dm/ios/tests/pfs0_directory_parser/**"
       - "dm/ios/Sources/NXKeyFileParser.swift"
       - "dm/ios/Sources/DmIOS-Bridging-Header.h"
       - "dm/ios/tests/nca_header_decryptor/**"
