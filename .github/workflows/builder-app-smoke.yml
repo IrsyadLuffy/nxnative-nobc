@@ -46,7 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           OPENSSL_ROOT="$RUNNER_TEMP/openssl-ios"
-          dm/ios/tools/build_openssl_ios.sh "$OPENSSL_ROOT"
+          bash dm/ios/tools/build_openssl_ios.sh "$OPENSSL_ROOT"
           echo "OPENSSL_IOS_ROOT=$OPENSSL_ROOT" >> "$GITHUB_ENV"
           test -s "$OPENSSL_ROOT/libcrypto.a"
       - name: Generate standalone Builder Xcode project
