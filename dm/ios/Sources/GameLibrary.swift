@@ -256,7 +256,7 @@ struct NXGameLibraryView: View {
     @ObservedObject var keyStore: NXBuilderKeyStore
     @State private var showingImporter = false
 
-    init(keyStore: NXBuilderKeyStore = NXBuilderKeyStore()) {
+    init(keyStore: NXBuilderKeyStore) {
         _keyStore = ObservedObject(wrappedValue: keyStore)
     }
 
@@ -327,8 +327,9 @@ struct NXGameLibraryView: View {
 }
 
 @objc(NXGameLibraryControllerFactory)
+@MainActor
 final class NXGameLibraryControllerFactory: NSObject {
     @objc static func make() -> UIViewController {
-        UIHostingController(rootView: NXGameLibraryView())
+        UIHostingController(rootView: NXGameLibraryView(keyStore: NXBuilderKeyStore()))
     }
 }
