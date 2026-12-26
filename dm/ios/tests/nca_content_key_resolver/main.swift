@@ -3,7 +3,7 @@ import Foundation
 
 func require(_ condition: @autoclosure () -> Bool, _ message: String) {
     if !condition() {
-        fputs("FAIL: \(message)\n", stderr)
+        fputs("FAIL: \\(message)\\n", stderr)
         exit(1)
     }
 }
@@ -11,7 +11,9 @@ func require(_ condition: @autoclosure () -> Bool, _ message: String) {
 func hex(_ value: UInt8) -> Data { Data(repeating: value, count: 16) }
 
 func encryptBlock(_ input: Data, key: Data) -> Data {
-    var output = Data(count: 16)
+    let outputCount = 16
+    let inputCount = input.count
+    var output = Data(count: outputCount)
     var moved = 0
     let status = key.withUnsafeBytes { keyBytes in
         input.withUnsafeBytes { inputBytes in
@@ -19,13 +21,13 @@ func encryptBlock(_ input: Data, key: Data) -> Data {
                 CCCrypt(
                     CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES),
                     CCOptions(kCCOptionECBMode), keyBytes.baseAddress,
-                    kCCKeySizeAES128, nil, inputBytes.baseAddress, input.count,
-                    outputBytes.baseAddress, output.count, &moved
+                    kCCKeySizeAES128, nil, inputBytes.baseAddress, inputCount,
+                    outputBytes.baseAddress, outputCount, &moved
                 )
             }
         }
     }
-    require(status == kCCSuccess && moved == 16, "AES-128-ECB fixture encryption")
+    require(status == kCCSuccess && moved == outputCount, "AES-128-ECB fixture encryption")
     return output
 }
 
