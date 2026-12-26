@@ -14,6 +14,10 @@ targets:
       - path: ../../dm/ios/Sources/NXPackageInspector.swift
       - path: ../../dm/ios/Sources/NXBuilderKeyStore.swift
       - path: ../../dm/ios/Sources/NXKeyFileParser.swift
+      - path: ../../dm/ios/Sources/NXNCAHeaderInspector.swift
+      - path: ../../dm/ios/Sources/NXNCAHeaderDecryptor.swift
+      - path: ../../dm/ios/Sources/NXNCAFileInspector.swift
+      - path: ../../dm/ios/Sources/NXAESXTS.c
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.nxnative.builder
@@ -29,6 +33,10 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
         ENABLE_BITCODE: NO
+        SWIFT_OBJC_BRIDGING_HEADER: ../../dm/ios/Sources/NXBuilder-Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(inherited) $(OPENSSL_IOS_ROOT)/include
+        LIBRARY_SEARCH_PATHS: $(inherited) $(OPENSSL_IOS_ROOT)
+        OTHER_LDFLAGS: $(inherited) -lcrypto
 schemes:
   NXNativeBuilder:
     build:
