@@ -84,7 +84,7 @@ struct NXNCASectionCTRReader {
         fputs("CTR reader 3: counter built\\n", stderr)
         let keystream = try Self.cryptCounterBlocks(counter: counter, key: key, blockCount: blockCount)
         fputs("CTR reader 4: keystream returned\\n", stderr)
-        var plaintext = Data(count: ciphertext.count)
+        var plaintext = Data(count: length)
         guard intraBlockOffset <= ciphertext.count,
               length <= ciphertext.count - intraBlockOffset,
               intraBlockOffset <= keystream.count,
