@@ -394,3 +394,23 @@ Synthetic tests cover the descriptor field layout, unsupported layer count, inva
 - It does not authenticate region 0 against the master hash or validate data blocks against region 0.
 - It does not yet parse the PFS0 header from region 1; offsets must be interpreted relative to the verified data region when the verifier is composed.
 - No file data is trusted until the full verification chain is implemented and corruption tests pass.
+
+
+## S5 — streaming PartitionFS SHA-256 verifier implementation
+
+Added `NXNCAHierarchicalSHA256Verifier` as a separate layer above the descriptor parser. It accepts a section-relative read closure and returns bytes only after validating the hash chain required for the requested PFS range.
+
+For each non-empty read, it:
+
+1. Streams the complete region 0 hash table through SHA-256 and compares the result with the filesystem-header master hash.
+2. Captures the requested 32-byte block digests during that same hash-table pass. It uses those captured bytes after the master-hash check, avoiding a second read of the digest table and its time-of-check/time-of-use gap.
+3. Streams each intersecting region 1 data block through SHA-256, compares its digest with the authenticated digest table, and only then appends the requested slice from that block to the returned data.
+4. Hashes a final short PartitionFS block using its actual remaining byte count, matching the inspected LibHac 0.19.0 `IntegrityVerificationStorage` behavior.
+
+The verifier limits an individual returned read to 8 MiB, caps internal hashing chunks at 1 MiB, checks exact source read lengths, validates ranges and arithmetic, and rejects a request whose digest window would exceed 8 MiB. Empty reads return empty data without reading section bytes.
+
+Synthetic tests cover cross-block reads, the final partial block, EOF, out-of-range reads, oversized requests, master-hash tampering, data-block tampering, and digest-table tampering. The verifier test is now included in the integrated iOS workflow; its latest run is pending. The app project automatically compiles Swift files under `dm/ios/Sources`, so this new verifier is included in the production target build.
+
+### Current trust boundary
+
+This is a tested-in-isolation implementation candidate, not yet a complete game extraction pipeline. The caller must supply correctly decrypted section bytes and the authenticated filesystem-header descriptor. PFS0 directory parsing and file reads must be composed on top of `readVerified`, not the earlier explicitly unverified reader. Real NCA fixtures and on-device validation remain outstanding before claiming end-to-end authenticated extraction support.
