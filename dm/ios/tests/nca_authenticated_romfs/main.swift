@@ -98,13 +98,23 @@ private func runTests() throws {
         _ = try fs.read(fileIndex: 1, offset: 0, length: 1)
     }
 
+    let extractionDirectory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("nxnative-romfs-test-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: extractionDirectory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: extractionDirectory) }
+    let extractedURL = extractionDirectory.appendingPathComponent("verified-file.bin")
+    try fs.extract(fileIndex: 0, to: extractedURL, chunkSize: 7)
+    let extracted = try Data(contentsOf: extractedURL)
+    guard extracted == fixture.fileBytes else { throw AuthRomFSTestError.assertion }
+    try expectError { try fs.extract(fileIndex: 0, to: extractedURL) }
+
     // Mutate the backing section after the authenticated view was opened.
     // The subsequent read must re-verify the data block and reject it.
     mutableSection[0x20 + 0x100 + 2] ^= 0x40
     try expectError {
         _ = try fs.read(fileIndex: 0, offset: 0, length: fixture.fileBytes.count)
     }
-    print("PASS: authenticated RomFS tests (verified metadata, file bytes, EOF, bounds, invalid index, tamper rejection)")
+    print("PASS: authenticated RomFS tests (verified metadata, file bytes, EOF, bounds, invalid index, chunked extraction, no-overwrite, tamper rejection)")
 }
 do {
     try runTests()
