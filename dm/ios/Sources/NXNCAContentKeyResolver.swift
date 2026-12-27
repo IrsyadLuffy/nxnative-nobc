@@ -20,6 +20,11 @@ enum NXNCAContentKeyResolver {
         }
     }
 
+    /// Plaintext sections do not have a content key and must bypass this resolver.
+    static func requiresContentKey(section: NXNCAHeaderInspector.Section) -> Bool {
+        section.encryptionType != NXNCAFileSystemHeaderParser.EncryptionType.none.rawValue
+    }
+
     /// Resolves the content key for ordinary AES-CTR and AES-CTR-Ex.
     /// LibHac 0.19.0 uses key-area slot 2 for both modes; CTR-Ex still requires
     /// its own storage implementation and is not made readable by this resolver.
