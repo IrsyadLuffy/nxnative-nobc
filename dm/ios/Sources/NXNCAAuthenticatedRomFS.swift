@@ -56,7 +56,7 @@ final class NXNCAAuthenticatedRomFS {
 
     /// Extracts one authenticated file using bounded reads and an atomic final move.
     /// The caller chooses the destination URL; package paths are never used as filesystem paths.
-    func extract(fileIndex: Int, to destinationURL: URL, chunkSize: Int = 1024 * 1024) throws {
+    func extract(fileIndex: Int, to destinationURL: URL, chunkSize: Int = 1024 * 1024, shouldCancel: () -> Bool = { false }, progress: (UInt64, UInt64) -> Void = { _, _ in }) throws {
         guard directory.files.indices.contains(fileIndex),
               destinationURL.isFileURL,
               FileManager.default.fileExists(atPath: destinationURL.deletingLastPathComponent().path) else {
@@ -87,11 +87,14 @@ final class NXNCAAuthenticatedRomFS {
             do {
                 var offset: UInt64 = 0
                 while offset < file.size {
+                    if shouldCancel() { throw CancellationError() }
                     let amount = Int(min(UInt64(requestedChunk), file.size - offset))
                     let bytes = try read(fileIndex: fileIndex, offset: offset, length: amount)
                     try handle.write(contentsOf: bytes)
                     offset += UInt64(amount)
+                    progress(offset, file.size)
                 }
+                if shouldCancel() { throw CancellationError() }
                 try handle.synchronize()
                 try handle.close()
             } catch {
@@ -107,7 +110,7 @@ final class NXNCAAuthenticatedRomFS {
 
     /// Extracts the complete RomFS tree into a new directory. The destination must not exist.
     /// All paths are preflighted before any output is written; a failed extraction removes the new tree.
-    func extractAll(to destinationDirectory: URL, chunkSize: Int = 1024 * 1024) throws {
+    func extractAll(to destinationDirectory: URL, chunkSize: Int = 1024 * 1024, shouldCancel: () -> Bool = { false }, progress: (Int, Int, String, UInt64, UInt64) -> Void = { _, _, _, _, _ in }) throws {
         guard destinationDirectory.isFileURL,
               !FileManager.default.fileExists(atPath: destinationDirectory.path) else {
             throw ExtractionError.invalidDestination
@@ -174,18 +177,27 @@ final class NXNCAAuthenticatedRomFS {
         var completed = false
         defer { if !completed { try? FileManager.default.removeItem(at: destinationDirectory) } }
         for directoryPath in directory.directories {
+            if shouldCancel() { throw CancellationError() }
             let parts = try safeComponents(directoryPath)
             let output = parts.reduce(destinationDirectory) { $0.appendingPathComponent($1, isDirectory: true) }
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         }
+        var completedBytes: UInt64 = 0
         for (index, parts) in fileComponents.enumerated() {
+            if shouldCancel() { throw CancellationError() }
             let parentURL = parts.dropLast().reduce(destinationDirectory) { $0.appendingPathComponent($1, isDirectory: true) }
             if !FileManager.default.fileExists(atPath: parentURL.path) {
                 try FileManager.default.createDirectory(at: parentURL, withIntermediateDirectories: true)
             }
             let output = parts.reduce(destinationDirectory) { $0.appendingPathComponent($1, isDirectory: false) }
-            try extract(fileIndex: index, to: output, chunkSize: chunkSize)
+            let file = directory.files[index]
+            try extract(fileIndex: index, to: output, chunkSize: chunkSize, shouldCancel: shouldCancel) { fileBytes, _ in
+                progress(index + 1, fileComponents.count, file.path, completedBytes + fileBytes, totalBytes)
+            }
+            completedBytes += file.size
+            progress(index + 1, fileComponents.count, file.path, completedBytes, totalBytes)
         }
+        if shouldCancel() { throw CancellationError() }
         completed = true
     }
 
