@@ -88,9 +88,7 @@ final class NXBuilderKeyStore: ObservableObject {
         guard !ncaEntries.isEmpty else { return [] }
 
         do {
-            let access = destinationDirectory.startAccessingSecurityScopedResource()
-        defer { if access { destinationDirectory.stopAccessingSecurityScopedResource() } }
-        let parent = try NXFileByteSource(url: sourceURL)
+            let parent = try NXFileByteSource(url: sourceURL)
             let keySet = try NXNCAKeySet(parsedKeys: parsedKeys)
             let tickets = try entries
                 .filter { $0.name.lowercased().hasSuffix(".tik") && $0.size >= UInt64(NXTicketMetadataParser.minimumTicketSize) }
