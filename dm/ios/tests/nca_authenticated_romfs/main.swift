@@ -30,12 +30,13 @@ private func makeFixture() throws -> Fixture {
     // empty file-hash region, one file metadata entry, then file data.
     put64(0x50, &romfs, 0)
     put64(0x50, &romfs, 8)
-    put64(0x50, &romfs, 16)
+    put64(0, &romfs, 16)
     put64(0x50, &romfs, 24)
     put64(0x18, &romfs, 32)
     put64(0x68, &romfs, 40)
     put64(0, &romfs, 48)
-    put64(0x21, &romfs, 56)
+    put64(0x68, &romfs, 56)
+    put64(0x21, &romfs, 64)
     put64(0x100, &romfs, 72)
 
     // Root directory entry at 0x50. It owns file metadata entry 0.
