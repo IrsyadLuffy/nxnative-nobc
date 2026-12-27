@@ -35,6 +35,16 @@ enum NXPackageInspector {
         }
     }
 
+    /// Resolves a report entry to a bounded byte source. Loose files in an extracted
+    /// directory are opened at offset zero; archive entries retain their absolute offset.
+    static func makeByteSource(for entry: Entry, parent: NXFileByteSource) throws -> NXPackageEntryByteSource {
+        if let url = entry.sourceURL {
+            let file = try NXFileByteSource(url: url)
+            return try NXPackageEntryByteSource(parent: file, offset: 0, size: file.fileSize)
+        }
+        return try NXPackageEntryByteSource(parent: parent, offset: entry.offset, size: entry.size)
+    }
+
     static func inspectDirectory(url: URL) throws -> Report {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else { throw InspectionError.invalidHeader("Selected input is not a directory.") }
