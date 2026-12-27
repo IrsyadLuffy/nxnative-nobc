@@ -41,7 +41,7 @@ final class NXBuilderKeyStore: ObservableObject {
     }
 
     /// Creates a bounded NCA/ticket view from either a package entry or a loose file in an extracted folder.
-    private static func entrySource(_ item: NXPackageInspector.Entry, parent: NXFileByteSource) throws -> NXPackageEntryByteSource {
+    nonisolated private static func entrySource(_ item: NXPackageInspector.Entry, parent: NXFileByteSource) throws -> NXPackageEntryByteSource {
         if let url = item.sourceURL {
             let file = try NXFileByteSource(url: url)
             return try NXPackageEntryByteSource(parent: file, offset: 0, size: file.fileSize)
