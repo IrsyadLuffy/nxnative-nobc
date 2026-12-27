@@ -15,6 +15,7 @@ enum NXNCASectionAccess {
         case unsupportedEncryptionType(UInt8)
         case unsupportedMetadataHashType(UInt8)
         case invalidSectionRange
+        case missingSectionKey
 
         var errorDescription: String? {
             switch self {
@@ -32,6 +33,8 @@ enum NXNCASectionAccess {
                 return "NCA metadata hash type \(value) is not supported by this section-access path."
             case .invalidSectionRange:
                 return "The selected NCA section extent is outside its bounded NCA entry."
+            case .missingSectionKey:
+                return "An AES-CTR NCA section requires a resolved 16-byte content key."
             }
         }
     }
@@ -55,7 +58,8 @@ enum NXNCASectionAccess {
         guard filesystemHeader.hashType == NXNCAFileSystemHeaderParser.HashType.hierarchicalSHA256.rawValue else {
             throw AccessError.unsupportedHashType(filesystemHeader.hashType)
         }
-        guard filesystemHeader.encryptionType == NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue else {
+        guard filesystemHeader.encryptionType == NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue ||
+              filesystemHeader.encryptionType == NXNCAFileSystemHeaderParser.EncryptionType.none.rawValue else {
             throw AccessError.unsupportedEncryptionType(filesystemHeader.encryptionType)
         }
         guard filesystemHeader.metadataHashType == NXNCAFileSystemHeaderParser.MetadataHashType.none.rawValue else {
@@ -111,17 +115,15 @@ enum NXNCASectionAccess {
         }
     }
 
-    /// Creates an authenticated PFS0 view over one bounded NCA section.
-    ///
-    /// `sectionKey` and `ctrUpperCounter` must come from the caller's
-    /// already-validated NCA key/counter resolution. They are never logged or
-    /// persisted by this type. AES-CTR-Ex and all other modes fail closed.
+    /// Opens an authenticated PFS0 view for plaintext or ordinary AES-CTR sections.
+    /// Plaintext sections are read directly; AES-CTR sections require an explicitly
+    /// resolved content key and counter. Unsupported modes remain fail-closed.
     static func openAuthenticatedPFS0(
         ncaEntry: NXPackageEntryByteSource,
         section: NXNCAHeaderInspector.Section,
         filesystemHeader: NXNCAFileSystemHeaderParser.FileSystemHeader,
-        sectionKey: Data,
-        ctrUpperCounter: UInt64
+        sectionKey: Data? = nil,
+        ctrUpperCounter: UInt64 = 0
     ) throws -> NXNCAAuthenticatedPFS0 {
         let descriptor = try validate(section: section, filesystemHeader: filesystemHeader)
         guard section.startOffset <= ncaEntry.entrySize,
@@ -129,14 +131,20 @@ enum NXNCASectionAccess {
             throw AccessError.invalidSectionRange
         }
         let sectionEntry = try ncaEntry.subentry(offset: section.startOffset, size: section.size)
-        let ctrReader = try NXNCASectionCTRReader(
-            entry: sectionEntry,
-            key: sectionKey,
-            upperCounter: ctrUpperCounter,
-            sectionStartOffset: section.startOffset
-        )
-        return try NXNCAAuthenticatedPFS0(descriptor: descriptor) { offset, length in
-            try ctrReader.read(offset: offset, length: length)
+        let readSection: NXNCAHierarchicalSHA256Verifier.SectionRead
+        switch filesystemHeader.encryptionType {
+        case NXNCAFileSystemHeaderParser.EncryptionType.none.rawValue:
+            readSection = { offset, length in try sectionEntry.read(offset: offset, length: length) }
+        case NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue:
+            guard let sectionKey else { throw AccessError.missingSectionKey }
+            let ctrReader = try NXNCASectionCTRReader(
+                entry: sectionEntry, key: sectionKey,
+                upperCounter: ctrUpperCounter, sectionStartOffset: section.startOffset
+            )
+            readSection = { offset, length in try ctrReader.read(offset: offset, length: length) }
+        default:
+            throw AccessError.unsupportedEncryptionType(filesystemHeader.encryptionType)
         }
+        return try NXNCAAuthenticatedPFS0(descriptor: descriptor, readSection: readSection)
     }
 }
