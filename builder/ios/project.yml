@@ -30,6 +30,7 @@ targets:
       - path: ../../dm/ios/Sources/NXNCAKeyDerivation.swift
       - path: ../../dm/ios/Sources/NXNCAKeySet.swift
       - path: ../../dm/ios/Sources/NXTicketMetadataParser.swift
+      - path: ../../dm/ios/Sources/NXRomFSHeaderParser.swift
       - path: ../../dm/ios/Sources/NXAESXTS.c
     settings:
       base:
