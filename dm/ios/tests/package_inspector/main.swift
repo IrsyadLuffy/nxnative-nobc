@@ -14,7 +14,7 @@ enum PackageInspectorTests {
         try testEmptyFile()
         try testUnsupportedFormat()
         try testExtractedDirectoryEntries()
-        print("PASS: 12 package inspector tests (including extracted-directory loose-file sources)")
+        print("PASS: 14 package inspector checks (including extracted-directory loose-file sources and unsupported compressed formats)")
     }
 
     private static func withFile(_ data: Data, _ body: (URL) throws -> Void) throws {
@@ -217,8 +217,12 @@ enum PackageInspectorTests {
 
     private static func testUnsupportedFormat() throws {
         try withFile(Data([1])) { url in
-            try expectError(.unsupportedFormat) { _ = try NXPackageInspector.inspect(url: url, format: "nsz") }
+            for format in ["nsz", "xcz", "nup"] {
+                try expectError(.unsupportedFormat) { _ = try NXPackageInspector.inspect(url: url, format: format) }
+            }
         }
+        try check(NXPackageInspector.supportedArchiveFormats == ["nsp", "xci"], "advertised archive formats must match implemented readers")
+        try check(NXPackageInspector.supportedComponentFormats == ["nca", "nso", "nro"], "advertised component formats mismatch")
     }
 }
 
