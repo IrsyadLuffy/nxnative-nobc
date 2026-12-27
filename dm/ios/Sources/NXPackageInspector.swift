@@ -11,6 +11,9 @@ enum NXPackageInspector {
         let name: String
         let offset: UInt64
         let size: UInt64
+        /// Non-nil for loose files discovered inside an extracted directory.
+        /// Package entries continue to use their absolute parent-file offset.
+        let sourceURL: URL? = nil
     }
     enum InspectionError: LocalizedError {
         case unsupportedFormat, emptyFile, truncated, invalidHeader(String), unreasonableDirectory
@@ -28,18 +31,20 @@ enum NXPackageInspector {
     static func inspectDirectory(url: URL) throws -> Report {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else { throw InspectionError.invalidHeader("Selected input is not a directory.") }
-        let keys: Set<URLResourceKey> = [.isDirectoryKey, .fileSizeKey]
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
         guard let enumerator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]) else { throw InspectionError.invalidHeader("Could not enumerate extracted dump.") }
         var entries: [Entry] = []; var markers: Set<String> = []; var visited = 0
         while let item = enumerator.nextObject() as? URL {
             visited += 1; guard visited <= 20_000 else { throw InspectionError.unreasonableDirectory }
             let values = try item.resourceValues(forKeys: keys)
+            if values.isSymbolicLink == true { enumerator.skipDescendants(); continue }
             let relative = String(item.path.dropFirst(url.path.count + 1))
             if values.isDirectory == true {
                 let name = item.lastPathComponent.lowercased()
                 if ["exefs", "romfs", "secure", "registered", "contents", "meta"].contains(name) { markers.insert(name.uppercased()) }
             } else {
-                entries.append(Entry(name: relative, offset: 0, size: UInt64(max(0, values.fileSize ?? 0))))
+                guard values.isRegularFile == true else { continue }
+                entries.append(Entry(name: relative, offset: 0, size: UInt64(max(0, values.fileSize ?? 0)), sourceURL: item))
                 let ext = item.pathExtension.lowercased()
                 if ["nca", "nso", "nro", "nsp", "xci"].contains(ext) { markers.insert(ext.uppercased()) }
             }
