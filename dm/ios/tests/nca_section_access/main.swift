@@ -56,6 +56,21 @@ private func runTests() throws {
         throw SectionAccessTestError.assertion
     }
 
+    let plaintextSection = NXNCAHeaderInspector.Section(
+        index: 0, startOffset: 0xC00, size: 64,
+        filesystemType: 1, hashType: 2,
+        encryptionType: NXNCAFileSystemHeaderParser.EncryptionType.none.rawValue
+    )
+    let plaintextHeader = makeHeader(encryptionType: NXNCAFileSystemHeaderParser.EncryptionType.none.rawValue)
+    _ = try NXNCASectionAccess.validate(section: plaintextSection, filesystemHeader: plaintextHeader)
+    let plaintextRomSection = NXNCAHeaderInspector.Section(
+        index: 0, startOffset: 0xC00, size: 64,
+        filesystemType: 0, hashType: 2,
+        encryptionType: NXNCAFileSystemHeaderParser.EncryptionType.none.rawValue
+    )
+    _ = try NXNCASectionAccess.validateRomFS(section: plaintextRomSection, filesystemHeader: makeHeader(filesystemType: 0, encryptionType: NXNCAFileSystemHeaderParser.EncryptionType.none.rawValue))
+    print("PASS: plaintext PFS0 and RomFS sections pass format validation without a content key")
+
     try expectError {
         _ = try NXNCASectionAccess.validate(
             section: section,
