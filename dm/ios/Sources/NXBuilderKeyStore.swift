@@ -139,7 +139,7 @@ final class NXBuilderKeyStore: ObservableObject {
 
     /// Extracts each supported authenticated RomFS section into a new child folder
     /// beneath a user-selected directory. Folder names are generated locally, never from package paths.
-    func extractAuthenticatedRomFS(sourceURL: URL, entries: [NXPackageInspector.Entry], into destinationDirectory: URL, shouldCancel: () -> Bool = { false }, progress: (String, Int, Int, String, UInt64, UInt64) -> Void = { _, _, _, _, _, _ in }) throws -> [String] {
+    nonisolated static func extractAuthenticatedRomFS(sourceURL: URL, entries: [NXPackageInspector.Entry], parsedKeys: [NXKeyFileParser.ParsedKey], into destinationDirectory: URL, shouldCancel: () -> Bool = { false }, progress: (String, Int, Int, String, UInt64, UInt64) -> Void = { _, _, _, _, _, _ in }) throws -> [String] {
         guard destinationDirectory.isFileURL,
               (try? destinationDirectory.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
             throw NSError(domain: "NXNativeExtraction", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose an existing destination folder."])
