@@ -50,12 +50,18 @@ enum NXPackageInspector {
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else { throw InspectionError.invalidHeader("Selected input is not a directory.") }
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
         guard let enumerator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]) else { throw InspectionError.invalidHeader("Could not enumerate extracted dump.") }
+        let rootComponents = url.standardizedFileURL.resolvingSymlinksInPath().pathComponents
         var entries: [Entry] = []; var markers: Set<String> = []; var visited = 0
         while let item = enumerator.nextObject() as? URL {
             visited += 1; guard visited <= 20_000 else { throw InspectionError.unreasonableDirectory }
             let values = try item.resourceValues(forKeys: keys)
             if values.isSymbolicLink == true { enumerator.skipDescendants(); continue }
-            let relative = String(item.path.dropFirst(url.path.count + 1))
+            let itemComponents = item.standardizedFileURL.pathComponents
+            guard itemComponents.count > rootComponents.count,
+                  Array(itemComponents.prefix(rootComponents.count)) == rootComponents else {
+                throw InspectionError.invalidHeader("Enumerated item escaped the selected extracted folder.")
+            }
+            let relative = itemComponents.dropFirst(rootComponents.count).joined(separator: "/")
             if values.isDirectory == true {
                 let name = item.lastPathComponent.lowercased()
                 if ["exefs", "romfs", "secure", "registered", "contents", "meta"].contains(name) { markers.insert(name.uppercased()) }
