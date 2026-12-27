@@ -58,7 +58,7 @@ final class NXBuilderKeyStore: ObservableObject {
                     uniqueKeysWithValues: filesystemReport.headers.map { ($0.sectionIndex, $0) }
                 )
                 let sectionSummary = report.sections.map { section -> String in
-                    let label = "section \\(section.index): \\(section.filesystemType)/\\(section.hashType)/\\(section.encryptionType)"
+                    let label = "section \(section.index): \(section.filesystemType)/\(section.hashType)/\(section.encryptionType)"
                     guard let filesystemHeader = headersByIndex[section.index] else {
                         return label + " — filesystem header missing"
                     }
@@ -66,11 +66,11 @@ final class NXBuilderKeyStore: ObservableObject {
                         _ = try NXNCASectionAccess.validate(section: section, filesystemHeader: filesystemHeader)
                         return label + " — authenticated FS header; PFS0/SHA-256/AES-CTR supported"
                     } catch {
-                        return label + " — authenticated FS header; section reader unavailable: \\(error.localizedDescription)"
+                        return label + " — authenticated FS header; section reader unavailable: \(error.localizedDescription)"
                     }
-                }.joined(separator: "\\n")
+                }.joined(separator: "\n")
                 let programID = String(format: "%016llX", report.programID)
-                return "NCA header OK — \\(entry.name)\\nmagic: \\(report.magic), program ID: \\(programID), size: \\(report.contentSize) bytes, key generation: \\(report.keyGeneration)\\nFilesystem-header authentication: passed (\\(filesystemReport.headers.count) active section(s))\\n\\(sectionSummary)"
+                return "NCA header OK — \(entry.name)\nmagic: \(report.magic), program ID: \(programID), size: \(report.contentSize) bytes, key generation: \(report.keyGeneration)\nFilesystem-header authentication: passed (\(filesystemReport.headers.count) active section(s))\n\(sectionSummary)"
             } catch {
                 return "NCA header unavailable — \(entry.name): \(error.localizedDescription)"
             }
@@ -106,7 +106,7 @@ final class NXBuilderKeyStore: ObservableObject {
                     let titleResolver = try tickets.isEmpty ? nil : NXTicketTitleKeyResolver(
                         tickets: tickets, keySet: keySet, revision: revision
                     )
-                    var rows = ["Authenticated PFS0 inspection — \\(item.name)"]
+                    var rows = ["Authenticated PFS0 inspection — \(item.name)"]
                     for section in header.sections {
                         guard let fsHeader = headersByIndex[section.index] else { continue }
                         do {
@@ -120,21 +120,21 @@ final class NXBuilderKeyStore: ObservableObject {
                                 ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader,
                                 sectionKey: sectionKey, ctrUpperCounter: upperCounter
                             )
-                            rows.append("section \\(section.index): authenticated PFS0 — \\(filesystem.entryCount) files")
+                            rows.append("section \(section.index): authenticated PFS0 — \(filesystem.entryCount) files")
                             for file in filesystem.directory.entries {
-                                rows.append("  \\(file.name) — \\(file.size) bytes")
+                                rows.append("  \(file.name) — \(file.size) bytes")
                             }
                         } catch {
-                            rows.append("section \\(section.index): not enumerated — \\(error.localizedDescription)")
+                            rows.append("section \(section.index): not enumerated — \(error.localizedDescription)")
                         }
                     }
                     return rows
                 } catch {
-                    return ["Authenticated PFS0 inspection unavailable — \\(item.name): \\(error.localizedDescription)"]
+                    return ["Authenticated PFS0 inspection unavailable — \(item.name): \(error.localizedDescription)"]
                 }
             }
         } catch {
-            return ["Authenticated PFS0 inspection unavailable: \\(error.localizedDescription)"]
+            return ["Authenticated PFS0 inspection unavailable: \(error.localizedDescription)"]
         }
     }
 
