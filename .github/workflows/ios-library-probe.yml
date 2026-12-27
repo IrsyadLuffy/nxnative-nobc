@@ -10,6 +10,7 @@ on:
       - "dm/ios/Sources/NXFileByteSource.swift"
       - "dm/ios/Sources/NXPackageEntryByteSource.swift"
       - "dm/ios/Sources/NXKeyFileParser.swift"
+      - "dm/ios/Sources/NXBuilderKeyStore.swift"
       - "dm/ios/Sources/NXNCAHeaderInspector.swift"
       - "dm/ios/Sources/NXNCA*.swift"
       - "dm/ios/Sources/NXRomFSHeaderParser.swift"
