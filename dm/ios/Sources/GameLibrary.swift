@@ -39,6 +39,9 @@ final class NXGameLibrary: ObservableObject {
     @Published private(set) var games: [NXGameRecord] = []
     @Published private(set) var errorMessage: String?
     @Published private(set) var inspectionReports: [String: String] = [:]
+    @Published private(set) var extractionProgress: String?
+    @Published private(set) var isExtracting = false
+    private var extractionTask: Task<Void, Never>?
 
     private let fm = FileManager.default
     private let root: URL
@@ -127,15 +130,50 @@ final class NXGameLibrary: ObservableObject {
         } catch { errorMessage = "Package inspection failed: " + error.localizedDescription }
     }
     func extractRomFS(_ game: NXGameRecord, keyStore: NXBuilderKeyStore, into destinationDirectory: URL) {
+        guard !isExtracting else { return }
         let source = importsURL.appendingPathComponent(game.sourceFilename)
-        do {
-            let report = game.importKind == .extractedDump ? try NXPackageInspector.inspectDirectory(url: source) : try NXPackageInspector.inspect(url: source, format: game.sourceExtension)
-            let results = try keyStore.extractAuthenticatedRomFS(sourceURL: source, entries: report.entries, into: destinationDirectory)
-            inspectionReports[game.id] = "Authenticated RomFS extraction complete\n" + results.joined(separator: "\n")
-        } catch {
-            errorMessage = "RomFS extraction failed: " + error.localizedDescription
+        let keys = keyStore.extractionKeySnapshot()
+        isExtracting = true
+        extractionProgress = "Preparing extraction…"
+        errorMessage = nil
+        extractionTask = Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                let report = game.importKind == .extractedDump
+                    ? try NXPackageInspector.inspectDirectory(url: source)
+                    : try NXPackageInspector.inspect(url: source, format: game.sourceExtension)
+                let results = try NXBuilderKeyStore.extractAuthenticatedRomFS(
+                    sourceURL: source, entries: report.entries, parsedKeys: keys,
+                    into: destinationDirectory, shouldCancel: { Task.isCancelled }
+                ) { nca, index, count, path, completed, total in
+                    let detail = total > 0
+                        ? "\(nca) · NCA \(index)/\(count) · \(path) · \(ByteCountFormatter.string(fromByteCount: Int64(completed), countStyle: .file))/\(ByteCountFormatter.string(fromByteCount: Int64(total), countStyle: .file))"
+                        : "\(nca) · NCA \(index)/\(count) · \(path)"
+                    Task { @MainActor [weak self] in self?.extractionProgress = detail }
+                }
+                await MainActor.run {
+                    self?.inspectionReports[game.id] = "Authenticated RomFS extraction complete\n" + results.joined(separator: "\n")
+                    self?.isExtracting = false
+                    self?.extractionProgress = nil
+                    self?.extractionTask = nil
+                }
+            } catch is CancellationError {
+                await MainActor.run {
+                    self?.isExtracting = false
+                    self?.extractionProgress = "Extraction cancelled; partial output removed."
+                    self?.extractionTask = nil
+                }
+            } catch {
+                await MainActor.run {
+                    self?.errorMessage = "RomFS extraction failed: " + error.localizedDescription
+                    self?.isExtracting = false
+                    self?.extractionProgress = nil
+                    self?.extractionTask = nil
+                }
+            }
         }
     }
+
+    func cancelExtraction() { extractionTask?.cancel() }
 
     func updateOptions(for game: NXGameRecord, _ options: NXBuildOptions) {
         guard let index = games.firstIndex(where: { $0.id == game.id }) else { return }
@@ -209,14 +247,20 @@ struct NXGameOptionsView: View {
     let onInspect: () -> Void
     let onExtract: (URL) -> Void
     let inspectionReport: String?
+    let extractionProgress: String?
+    let isExtracting: Bool
+    let onCancelExtraction: () -> Void
     let keyStatus: String
     let hasHeaderKey: Bool
     @State private var options: NXBuildOptions
     @State private var showingExtractionFolderPicker = false
 
-    init(game: NXGameRecord, inspectionReport: String?, keyStatus: String, hasHeaderKey: Bool, onInspect: @escaping () -> Void, onExtract: @escaping (URL) -> Void, onSave: @escaping (NXBuildOptions) -> Void) {
+    init(game: NXGameRecord, inspectionReport: String?, extractionProgress: String?, isExtracting: Bool, onCancelExtraction: @escaping () -> Void, keyStatus: String, hasHeaderKey: Bool, onInspect: @escaping () -> Void, onExtract: @escaping (URL) -> Void, onSave: @escaping (NXBuildOptions) -> Void) {
         self.game = game
         self.inspectionReport = inspectionReport
+        self.extractionProgress = extractionProgress
+        self.isExtracting = isExtracting
+        self.onCancelExtraction = onCancelExtraction
         self.keyStatus = keyStatus
         self.hasHeaderKey = hasHeaderKey
         self.onInspect = onInspect
@@ -244,11 +288,18 @@ struct NXGameOptionsView: View {
                 }
                 GroupBox("Verified RomFS extraction") {
                     VStack(alignment: .leading, spacing: 10) {
-                        Button { showingExtractionFolderPicker = true } label: {
-                            Label("Extract authenticated RomFS to Files…", systemImage: "folder.badge.arrow.down")
+                        if let extractionProgress { Text(extractionProgress).font(.footnote).textSelection(.enabled) }
+                        HStack {
+                            Button { showingExtractionFolderPicker = true } label: {
+                                Label("Extract authenticated RomFS to Files…", systemImage: "folder.badge.arrow.down")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(game.importKind == .component || isExtracting)
+                            if isExtracting {
+                                Button("Cancel", role: .destructive, action: onCancelExtraction).buttonStyle(.bordered)
+                            }
                         }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(game.importKind == .component)
+                        if isExtracting { ProgressView().progressViewStyle(.linear) }
                         Text("Only supported RomFS sections that pass SHA-256 authentication are extracted. Output is written into a newly generated folder inside the destination you choose.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
@@ -323,7 +374,7 @@ struct NXGameLibraryView: View {
                     List {
                         ForEach(library.games) { game in
                             NavigationLink {
-                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game, keyStore: keyStore) }, onExtract: { library.extractRomFS(game, keyStore: keyStore, into: $0) }) { library.updateOptions(for: game, $0) }
+                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], extractionProgress: library.extractionProgress, isExtracting: library.isExtracting, onCancelExtraction: { library.cancelExtraction() }, keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game, keyStore: keyStore) }, onExtract: { library.extractRomFS(game, keyStore: keyStore, into: $0) }) { library.updateOptions(for: game, $0) }
                             } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(game.title).font(.headline)
