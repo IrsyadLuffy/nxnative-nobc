@@ -12,6 +12,7 @@ on:
       - "dm/ios/Sources/NXKeyFileParser.swift"
       - "dm/ios/Sources/NXNCAHeaderInspector.swift"
       - "dm/ios/Sources/NXNCA*.swift"
+      - "dm/ios/Sources/NXRomFSHeaderParser.swift"
       - "dm/ios/Sources/NXPFS0*.swift"
       - "dm/ios/tests/nca_*/*"
       - "dm/ios/tests/pfs0_*/*"
