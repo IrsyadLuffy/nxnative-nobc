@@ -137,6 +137,46 @@ final class NXBuilderKeyStore: ObservableObject {
         }
     }
 
+    /// Extracts each supported authenticated RomFS section into a new child folder
+    /// beneath a user-selected directory. Folder names are generated locally, never from package paths.
+    func extractAuthenticatedRomFS(sourceURL: URL, entries: [NXPackageInspector.Entry], into destinationDirectory: URL) throws -> [String] {
+        guard destinationDirectory.isFileURL,
+              (try? destinationDirectory.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
+            throw NSError(domain: "NXNativeExtraction", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose an existing destination folder."])
+        }
+        let parent = try NXFileByteSource(url: sourceURL)
+        let keySet = try NXNCAKeySet(parsedKeys: parsedKeys)
+        let tickets = try entries
+            .filter { $0.name.lowercased().hasSuffix(".tik") && $0.size >= UInt64(NXTicketMetadataParser.minimumTicketSize) }
+            .map { item -> Data in
+                let ticketEntry = try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
+                return try ticketEntry.read(offset: 0, length: NXTicketMetadataParser.minimumTicketSize)
+            }
+        var extracted: [String] = []
+        for item in entries where item.name.lowercased().hasSuffix(".nca") {
+            let ncaEntry = try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
+            let header = try NXNCAFileInspector.inspect(entry: ncaEntry, parsedKeys: parsedKeys)
+            let fsReport = try NXNCAFileSystemHeaderParser.parse(decryptedHeader: header.decryptedHeader, sections: header.sections)
+            let headersByIndex = Dictionary(uniqueKeysWithValues: fsReport.headers.map { ($0.sectionIndex, $0) })
+            let revision = max(Int(header.keyGeneration) - 1, 0)
+            let titleResolver = try tickets.isEmpty ? nil : NXTicketTitleKeyResolver(tickets: tickets, keySet: keySet, revision: revision)
+            for section in header.sections {
+                guard let fsHeader = headersByIndex[section.index],
+                      fsHeader.fileSystemType == NXNCAFileSystemHeaderParser.FileSystemType.romFS.rawValue else { continue }
+                let sectionKey = try NXNCAContentKeyResolver.resolve(header: header, section: section, keySet: keySet, titleKeyResolver: titleResolver)
+                let upperCounter = (UInt64(fsHeader.generation) << 32) | UInt64(fsHeader.secureValue)
+                let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey, ctrUpperCounter: upperCounter)
+                let folder = destinationDirectory.appendingPathComponent("NXNative-RomFS-\\(UUID().uuidString)", isDirectory: true)
+                try filesystem.extractAll(to: folder)
+                extracted.append("\\(item.name) · section \\(section.index) · \\(filesystem.fileCount) files")
+            }
+        }
+        guard !extracted.isEmpty else {
+            throw NSError(domain: "NXNativeExtraction", code: 2, userInfo: [NSLocalizedDescriptionKey: "No supported authenticated RomFS sections were found. Check the imported keys and NCA section formats."])
+        }
+        return extracted
+    }
+
     func clear() {
         parsedKeys.removeAll(keepingCapacity: false)
         keyNames = []
