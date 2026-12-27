@@ -2,6 +2,10 @@ import Foundation
 
 /// Read-only structural inspection. This does not decrypt, extract, or modify package contents.
 enum NXPackageInspector {
+    /// Archive formats with implemented structural readers. Keep UI import filters aligned with this set.
+    static let supportedArchiveFormats: Set<String> = ["nsp", "xci"]
+    static let supportedComponentFormats: Set<String> = ["nca", "nso", "nro"]
+
     struct Report {
         let format: String
         let summary: String
