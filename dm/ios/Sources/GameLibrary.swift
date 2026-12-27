@@ -131,6 +131,10 @@ final class NXGameLibrary: ObservableObject {
     }
     func extractRomFS(_ game: NXGameRecord, keyStore: NXBuilderKeyStore, into destinationDirectory: URL) {
         guard !isExtracting else { return }
+        guard game.importKind == .gamePackage else {
+            errorMessage = "Authenticated RomFS extraction from extracted folders is not connected yet. Import an NSP or XCI package for this extraction path."
+            return
+        }
         let source = importsURL.appendingPathComponent(game.sourceFilename)
         let keys = keyStore.extractionKeySnapshot()
         isExtracting = true
@@ -294,7 +298,7 @@ struct NXGameOptionsView: View {
                                 Label("Extract authenticated RomFS to Files…", systemImage: "folder.badge.arrow.down")
                             }
                             .buttonStyle(.borderedProminent)
-                            .disabled(game.importKind == .component || isExtracting)
+                            .disabled(game.importKind != .gamePackage || isExtracting)
                             if isExtracting {
                                 Button("Cancel", role: .destructive, action: onCancelExtraction).buttonStyle(.bordered)
                             }
