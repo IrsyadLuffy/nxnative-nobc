@@ -49,7 +49,7 @@ enum NXRomFSDirectoryParser {
         func namedEntry(_ region: NXRomFSHeaderParser.Region, _ relative: UInt32, _ fixed: Int, _ lengthOffset: Int) throws -> (Data, String) {
             let entry = try fixedRead(region, relative, fixed)
             let nameLength = UInt64(u32(entry, lengthOffset))
-            guard nameLength > 0, nameLength <= UInt64(maximumNameBytes) else { throw ParseError.invalidNameLength }
+            guard nameLength <= UInt64(maximumNameBytes) else { throw ParseError.invalidNameLength }
             let nameRelative = UInt64(relative) + UInt64(fixed)
             guard nameRelative <= region.size, nameLength <= region.size - nameRelative else { throw ParseError.invalidMetadataOffset }
             let (absolute, overflow) = region.offset.addingReportingOverflow(nameRelative)
