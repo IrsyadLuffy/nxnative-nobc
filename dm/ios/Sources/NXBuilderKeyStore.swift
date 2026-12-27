@@ -106,27 +106,22 @@ final class NXBuilderKeyStore: ObservableObject {
                     let titleResolver = try tickets.isEmpty ? nil : NXTicketTitleKeyResolver(
                         tickets: tickets, keySet: keySet, revision: revision
                     )
-                    var rows = ["Authenticated PFS0 inspection — \(item.name)"]
+                    var rows = ["Authenticated filesystem inspection — \\(item.name)"]
                     for section in header.sections {
                         guard let fsHeader = headersByIndex[section.index] else { continue }
                         do {
-                            let sectionKey = try NXNCAContentKeyResolver.resolve(
-                                header: header, section: section, keySet: keySet,
-                                titleKeyResolver: titleResolver
-                            )
-                            // NCA CTR's upper 64 bits are the FS-header generation and secure value.
+                            let sectionKey = try NXNCAContentKeyResolver.resolve(header: header, section: section, keySet: keySet, titleKeyResolver: titleResolver)
                             let upperCounter = (UInt64(fsHeader.generation) << 32) | UInt64(fsHeader.secureValue)
-                            let filesystem = try NXNCASectionAccess.openAuthenticatedPFS0(
-                                ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader,
-                                sectionKey: sectionKey, ctrUpperCounter: upperCounter
-                            )
-                            rows.append("section \(section.index): authenticated PFS0 — \(filesystem.entryCount) files")
-                            for file in filesystem.directory.entries {
-                                rows.append("  \(file.name) — \(file.size) bytes")
+                            if fsHeader.fileSystemType == NXNCAFileSystemHeaderParser.FileSystemType.romFS.rawValue {
+                                let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey, ctrUpperCounter: upperCounter)
+                                rows.append("section \\(section.index): authenticated RomFS — \\(filesystem.directory.directories.count) directories, \\(filesystem.fileCount) files")
+                                for file in filesystem.directory.files { rows.append("  \\(file.path) — \\(file.size) bytes") }
+                            } else {
+                                let filesystem = try NXNCASectionAccess.openAuthenticatedPFS0(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey, ctrUpperCounter: upperCounter)
+                                rows.append("section \\(section.index): authenticated PFS0 — \\(filesystem.entryCount) files")
+                                for file in filesystem.directory.entries { rows.append("  \\(file.name) — \\(file.size) bytes") }
                             }
-                        } catch {
-                            rows.append("section \(section.index): not enumerated — \(error.localizedDescription)")
-                        }
+                        } catch { rows.append("section \\(section.index): not enumerated — \\(error.localizedDescription)") }
                     }
                     return rows
                 } catch {
