@@ -89,14 +89,14 @@ struct NXBuilderStatusView: View {
                 }
                 Section("Not connected yet") {
                     Label("RomFS authenticated file and tree extraction core", systemImage: "checkmark.circle.fill")
-                    Label("Builder extraction controls and Files export", systemImage: "checkmark.circle.fill")
+                    Label("Background RomFS extraction, progress, cancellation and Files export", systemImage: "checkmark.circle.fill")
                     Label("Update / BKTR merging", systemImage: "circle")
                     Label("Module rewriting", systemImage: "circle")
                     Label("Shader translation", systemImage: "circle")
                     Label("Runtime assembly and IPA export", systemImage: "circle")
                 }
                 Section {
-                    Text("Authenticated PFS0 and RomFS inspection and Files-based RomFS extraction are connected in Library. Extraction streams verified data in bounded chunks, reports file-level progress through its core API, and removes partial output on cancellation or failure. Live UI progress and cancellation controls are the next integration step; a successful extraction does not mean the game can be rebuilt yet.")
+                    Text("Authenticated PFS0 and RomFS inspection and Files-based RomFS extraction are connected in Library for NSP/XCI packages. Extraction runs in a background task, streams verified data in bounded chunks, reports file and byte progress, and removes partial output on cancellation or failure. Extracted-folder inputs are structurally inspected, but authenticated extraction directly from folders is not connected yet. A successful extraction does not mean the game can be rebuilt yet.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
