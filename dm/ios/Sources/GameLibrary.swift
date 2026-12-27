@@ -126,6 +126,17 @@ final class NXGameLibrary: ObservableObject {
             if let index = games.firstIndex(where: { $0.id == game.id }) { games[index].buildState = .surveyed; try save() }
         } catch { errorMessage = "Package inspection failed: " + error.localizedDescription }
     }
+    func extractRomFS(_ game: NXGameRecord, keyStore: NXBuilderKeyStore, into destinationDirectory: URL) {
+        let source = importsURL.appendingPathComponent(game.sourceFilename)
+        do {
+            let report = game.importKind == .extractedDump ? try NXPackageInspector.inspectDirectory(url: source) : try NXPackageInspector.inspect(url: source, format: game.sourceExtension)
+            let results = try keyStore.extractAuthenticatedRomFS(sourceURL: source, entries: report.entries, into: destinationDirectory)
+            inspectionReports[game.id] = "Authenticated RomFS extraction complete\n" + results.joined(separator: "\n")
+        } catch {
+            errorMessage = "RomFS extraction failed: " + error.localizedDescription
+        }
+    }
+
     func updateOptions(for game: NXGameRecord, _ options: NXBuildOptions) {
         guard let index = games.firstIndex(where: { $0.id == game.id }) else { return }
         games[index].buildOptions = options
@@ -196,17 +207,20 @@ struct NXGameOptionsView: View {
     let game: NXGameRecord
     let onSave: (NXBuildOptions) -> Void
     let onInspect: () -> Void
+    let onExtract: (URL) -> Void
     let inspectionReport: String?
     let keyStatus: String
     let hasHeaderKey: Bool
     @State private var options: NXBuildOptions
+    @State private var showingExtractionFolderPicker = false
 
-    init(game: NXGameRecord, inspectionReport: String?, keyStatus: String, hasHeaderKey: Bool, onInspect: @escaping () -> Void, onSave: @escaping (NXBuildOptions) -> Void) {
+    init(game: NXGameRecord, inspectionReport: String?, keyStatus: String, hasHeaderKey: Bool, onInspect: @escaping () -> Void, onExtract: @escaping (URL) -> Void, onSave: @escaping (NXBuildOptions) -> Void) {
         self.game = game
         self.inspectionReport = inspectionReport
         self.keyStatus = keyStatus
         self.hasHeaderKey = hasHeaderKey
         self.onInspect = onInspect
+        self.onExtract = onExtract
         self.onSave = onSave
         _options = State(initialValue: game.buildOptions)
     }
@@ -226,6 +240,17 @@ struct NXGameOptionsView: View {
                         Button(game.importKind == .extractedDump ? "Inspect folder" : "Inspect package", action: onInspect).buttonStyle(.borderedProminent).disabled(game.importKind == .component)
                         if let inspectionReport { Text(inspectionReport).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
                         else { Text("No inspection report yet.").font(.footnote).foregroundStyle(.secondary) }
+                    }
+                }
+                GroupBox("Verified RomFS extraction") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Button { showingExtractionFolderPicker = true } label: {
+                            Label("Extract authenticated RomFS to Files…", systemImage: "folder.badge.arrow.down")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(game.importKind != .gamePackage)
+                        Text("Only supported RomFS sections that pass SHA-256 authentication are extracted. Output is written into a newly generated folder inside the destination you choose.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 GroupBox("Local key session") {
@@ -256,6 +281,12 @@ struct NXGameOptionsView: View {
             }.padding()
         }
         .navigationTitle(game.title)
+        .fileImporter(isPresented: $showingExtractionFolderPicker, allowedContentTypes: [.folder], allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls): if let url = urls.first { onExtract(url) }
+            case .failure: break
+            }
+        }
     }
 }
 
@@ -292,7 +323,7 @@ struct NXGameLibraryView: View {
                     List {
                         ForEach(library.games) { game in
                             NavigationLink {
-                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game, keyStore: keyStore) }) { library.updateOptions(for: game, $0) }
+                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game, keyStore: keyStore) }, onExtract: { library.extractRomFS(game, keyStore: keyStore, into: $0) }) { library.updateOptions(for: game, $0) }
                             } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(game.title).font(.headline)
