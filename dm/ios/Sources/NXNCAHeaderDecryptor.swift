@@ -57,7 +57,7 @@ enum NXNCAHeaderDecryptor {
             throw DecryptError.cryptographicFailure
         }
 
-        var report = try NXNCAHeaderInspector.inspectDecryptedHeader(
+        let report = try NXNCAHeaderInspector.inspectDecryptedHeader(
             data: plaintext,
             fileSize: fileSize
         )
