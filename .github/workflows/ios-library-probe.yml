@@ -57,6 +57,8 @@ jobs:
           "$RUNNER_TEMP/nca-header-inspector-tests"
           swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXPackageInspector.swift dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/Sources/NXNCAFileSystemHeaderParser.swift dm/ios/tests/nca_filesystem_header_parser/main.swift -o "$RUNNER_TEMP/nca-filesystem-header-tests"
           "$RUNNER_TEMP/nca-filesystem-header-tests"
+          swiftc dm/ios/Sources/NXRomFSHeaderParser.swift dm/ios/tests/romfs_header_parser/main.swift -o "$RUNNER_TEMP/romfs-header-tests"
+          "$RUNNER_TEMP/romfs-header-tests"
           swiftc dm/ios/Sources/NXCNMTInspector.swift dm/ios/tests/cnmt_inspector/main.swift -o "$RUNNER_TEMP/cnmt-inspector-tests"
           "$RUNNER_TEMP/cnmt-inspector-tests"
           swiftc dm/ios/Sources/NXNCAHierarchicalSHA256DescriptorParser.swift dm/ios/tests/nca_sha256_descriptor/main.swift -o "$RUNNER_TEMP/nca-descriptor-tests"
