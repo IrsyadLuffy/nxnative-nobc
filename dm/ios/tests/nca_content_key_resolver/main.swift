@@ -69,6 +69,10 @@ let resolved = try NXNCAContentKeyResolver.resolve(
     titleKeyResolver: nil
 )
 require(resolved == expectedSlots[2], "ordinary AES-CTR resolves key-area slot 2")
+require(NXNCAContentKeyResolver.requiresContentKey(section: section), "AES-CTR requires a content key")
+let plaintextSection = NXNCAHeaderInspector.Section(index: 0, startOffset: 0xC00, size: 0x1400, filesystemType: 1, hashType: 2, encryptionType: NXNCAFileSystemHeaderParser.EncryptionType.none.rawValue)
+require(!NXNCAContentKeyResolver.requiresContentKey(section: plaintextSection), "plaintext section bypasses content-key resolution")
+print("PASS: plaintext NCA sections do not request content keys")
 print("PASS: NCA content-key resolver selects the authenticated ordinary-CTR slot")
 
 let ctrExSection = NXNCAHeaderInspector.Section(
