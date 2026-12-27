@@ -108,6 +108,12 @@ private func runTests() throws {
     guard extracted == fixture.fileBytes else { throw AuthRomFSTestError.assertion }
     try expectError { try fs.extract(fileIndex: 0, to: extractedURL) }
 
+    let treeURL = extractionDirectory.appendingPathComponent("tree", isDirectory: true)
+    try fs.extractAll(to: treeURL, chunkSize: 5)
+    guard try Data(contentsOf: treeURL.appendingPathComponent("a")) == fixture.fileBytes else {
+        throw AuthRomFSTestError.assertion
+    }
+
     // Mutate the backing section after the authenticated view was opened.
     // The subsequent read must re-verify the data block and reject it.
     mutableSection[0x20 + 0x100 + 2] ^= 0x40
