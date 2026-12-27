@@ -33,6 +33,72 @@ final class NXNCAAuthenticatedRomFS {
 
     var fileCount: Int { directory.files.count }
 
+    enum ExtractionError: LocalizedError {
+        case invalidDestination
+        case destinationExists
+        case insufficientSpace(required: UInt64, available: UInt64)
+        case fileTooLarge
+        var errorDescription: String? {
+            switch self {
+            case .invalidDestination: return "The extraction destination must be a file URL inside an existing directory."
+            case .destinationExists: return "The extraction destination already exists."
+            case .insufficientSpace(let required, let available): return "Insufficient free storage for extraction (requires \(required) bytes; available \(available))."
+            case .fileTooLarge: return "The RomFS file is too large for this device's file APIs."
+            }
+        }
+    }
+
+    /// Extracts one authenticated file using bounded reads and an atomic final move.
+    /// The caller chooses the destination URL; package paths are never used as filesystem paths.
+    func extract(fileIndex: Int, to destinationURL: URL, chunkSize: Int = 1024 * 1024) throws {
+        guard directory.files.indices.contains(fileIndex),
+              destinationURL.isFileURL,
+              FileManager.default.fileExists(atPath: destinationURL.deletingLastPathComponent().path) else {
+            throw ExtractionError.invalidDestination
+        }
+        guard !FileManager.default.fileExists(atPath: destinationURL.path) else {
+            throw ExtractionError.destinationExists
+        }
+        let file = directory.files[fileIndex]
+        guard file.size <= UInt64(Int64.max) else { throw ExtractionError.fileTooLarge }
+        let requestedChunk = min(max(chunkSize, 1), 8 * 1024 * 1024)
+        let parentValues = try destinationURL.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        if let available = parentValues.volumeAvailableCapacityForImportantUsage, available >= 0 {
+            let required = file.size.addingReportingOverflow(16 * 1024 * 1024)
+            let safetyRequired = required.overflow ? file.size : required.partialValue
+            guard UInt64(available) >= safetyRequired else {
+                throw ExtractionError.insufficientSpace(required: safetyRequired, available: UInt64(available))
+            }
+        }
+
+        let temporaryURL = destinationURL.deletingLastPathComponent()
+            .appendingPathComponent(".nxnative-\(UUID().uuidString).partial", isDirectory: false)
+        guard FileManager.default.createFile(atPath: temporaryURL.path, contents: nil) else {
+            throw ExtractionError.invalidDestination
+        }
+        do {
+            let handle = try FileHandle(forWritingTo: temporaryURL)
+            do {
+                var offset: UInt64 = 0
+                while offset < file.size {
+                    let amount = Int(min(UInt64(requestedChunk), file.size - offset))
+                    let bytes = try read(fileIndex: fileIndex, offset: offset, length: amount)
+                    try handle.write(contentsOf: bytes)
+                    offset += UInt64(amount)
+                }
+                try handle.synchronize()
+                try handle.close()
+            } catch {
+                try? handle.close()
+                throw error
+            }
+            try FileManager.default.moveItem(at: temporaryURL, to: destinationURL)
+        } catch {
+            try? FileManager.default.removeItem(at: temporaryURL)
+            throw error
+        }
+    }
+
     /// Reads at most 8 MiB per request. Call repeatedly for larger files.
     func read(fileIndex: Int, offset: UInt64, length: Int) throws -> Data {
         guard directory.files.indices.contains(fileIndex) else { throw ReadError.invalidFileIndex(fileIndex) }
