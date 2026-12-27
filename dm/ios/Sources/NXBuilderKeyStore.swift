@@ -14,6 +14,9 @@ final class NXBuilderKeyStore: ObservableObject {
 
     var keyCount: Int { parsedKeys.count }
 
+    /// Snapshot for a detached extraction worker; key bytes are not persisted or logged.
+    func extractionKeySnapshot() -> [NXKeyFileParser.ParsedKey] { parsedKeys }
+
     func importKeys(from url: URL) {
         errorMessage = nil
         let access = url.startAccessingSecurityScopedResource()
