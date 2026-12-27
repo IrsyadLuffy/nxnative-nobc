@@ -87,7 +87,8 @@ enum NXNCASectionAccess {
         guard filesystemHeader.hashType == NXNCAFileSystemHeaderParser.HashType.hierarchicalSHA256.rawValue else {
             throw AccessError.unsupportedHashType(filesystemHeader.hashType)
         }
-        guard filesystemHeader.encryptionType == NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue else {
+        guard filesystemHeader.encryptionType == NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue ||
+              filesystemHeader.encryptionType == NXNCAFileSystemHeaderParser.EncryptionType.none.rawValue else {
             throw AccessError.unsupportedEncryptionType(filesystemHeader.encryptionType)
         }
         guard filesystemHeader.metadataHashType == NXNCAFileSystemHeaderParser.MetadataHashType.none.rawValue else {
@@ -96,23 +97,32 @@ enum NXNCASectionAccess {
         return try NXNCAHierarchicalSHA256DescriptorParser.parse(hashData: filesystemHeader.hashData, sectionSize: section.size)
     }
 
-    /// Opens a verified RomFS view. Unsupported CTR-Ex and hash modes remain fail-closed.
+    /// Opens a verified RomFS view for plaintext or ordinary AES-CTR sections.
+    /// Unsupported CTR-Ex and hash modes remain fail-closed.
     static func openAuthenticatedRomFS(
         ncaEntry: NXPackageEntryByteSource,
         section: NXNCAHeaderInspector.Section,
         filesystemHeader: NXNCAFileSystemHeaderParser.FileSystemHeader,
-        sectionKey: Data,
-        ctrUpperCounter: UInt64
+        sectionKey: Data? = nil,
+        ctrUpperCounter: UInt64 = 0
     ) throws -> NXNCAAuthenticatedRomFS {
         let descriptor = try validateRomFS(section: section, filesystemHeader: filesystemHeader)
         guard section.startOffset <= ncaEntry.entrySize,
               section.size <= ncaEntry.entrySize - section.startOffset else { throw AccessError.invalidSectionRange }
         let sectionEntry = try ncaEntry.subentry(offset: section.startOffset, size: section.size)
-        let ctrReader = try NXNCASectionCTRReader(entry: sectionEntry, key: sectionKey,
-            upperCounter: ctrUpperCounter, sectionStartOffset: section.startOffset)
-        return try NXNCAAuthenticatedRomFS(descriptor: descriptor) { offset, length in
-            try ctrReader.read(offset: offset, length: length)
+        let readSection: NXNCAHierarchicalSHA256Verifier.SectionRead
+        switch filesystemHeader.encryptionType {
+        case NXNCAFileSystemHeaderParser.EncryptionType.none.rawValue:
+            readSection = { offset, length in try sectionEntry.read(offset: offset, length: length) }
+        case NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue:
+            guard let sectionKey else { throw AccessError.missingSectionKey }
+            let ctrReader = try NXNCASectionCTRReader(entry: sectionEntry, key: sectionKey,
+                upperCounter: ctrUpperCounter, sectionStartOffset: section.startOffset)
+            readSection = { offset, length in try ctrReader.read(offset: offset, length: length) }
+        default:
+            throw AccessError.unsupportedEncryptionType(filesystemHeader.encryptionType)
         }
+        return try NXNCAAuthenticatedRomFS(descriptor: descriptor, readSection: readSection)
     }
 
     /// Opens an authenticated PFS0 view for plaintext or ordinary AES-CTR sections.
