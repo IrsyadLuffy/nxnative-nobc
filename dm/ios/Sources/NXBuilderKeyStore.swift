@@ -139,11 +139,13 @@ final class NXBuilderKeyStore: ObservableObject {
 
     /// Extracts each supported authenticated RomFS section into a new child folder
     /// beneath a user-selected directory. Folder names are generated locally, never from package paths.
-    func extractAuthenticatedRomFS(sourceURL: URL, entries: [NXPackageInspector.Entry], into destinationDirectory: URL) throws -> [String] {
+    func extractAuthenticatedRomFS(sourceURL: URL, entries: [NXPackageInspector.Entry], into destinationDirectory: URL, shouldCancel: () -> Bool = { false }, progress: (String, Int, Int, String, UInt64, UInt64) -> Void = { _, _, _, _, _, _ in }) throws -> [String] {
         guard destinationDirectory.isFileURL,
               (try? destinationDirectory.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
             throw NSError(domain: "NXNativeExtraction", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose an existing destination folder."])
         }
+        let access = destinationDirectory.startAccessingSecurityScopedResource()
+        defer { if access { destinationDirectory.stopAccessingSecurityScopedResource() } }
         let parent = try NXFileByteSource(url: sourceURL)
         let keySet = try NXNCAKeySet(parsedKeys: parsedKeys)
         let tickets = try entries
@@ -157,7 +159,10 @@ final class NXBuilderKeyStore: ObservableObject {
         var completed = false
         defer { if !completed { try? FileManager.default.removeItem(at: extractionRoot) } }
         var extracted: [String] = []
-        for item in entries where item.name.lowercased().hasSuffix(".nca") {
+        let ncaItems = entries.filter { $0.name.lowercased().hasSuffix(".nca") }
+        for (ncaIndex, item) in ncaItems.enumerated() {
+            if shouldCancel() { throw CancellationError() }
+            progress(item.name, ncaIndex + 1, ncaItems.count, "Preparing authenticated sections", 0, 0)
             let ncaEntry = try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
             let header = try NXNCAFileInspector.inspect(entry: ncaEntry, parsedKeys: parsedKeys)
             let fsReport = try NXNCAFileSystemHeaderParser.parse(decryptedHeader: header.decryptedHeader, sections: header.sections)
@@ -171,7 +176,10 @@ final class NXBuilderKeyStore: ObservableObject {
                 let upperCounter = (UInt64(fsHeader.generation) << 32) | UInt64(fsHeader.secureValue)
                 let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey, ctrUpperCounter: upperCounter)
                 let folder = extractionRoot.appendingPathComponent("section-" + String(section.index) + "-" + UUID().uuidString, isDirectory: true)
-                try filesystem.extractAll(to: folder)
+                try filesystem.extractAll(to: folder, shouldCancel: shouldCancel) { fileIndex, fileCount, path, completed, total in
+                    progress(item.name, ncaIndex + 1, ncaItems.count, path, completed, total)
+                }
+                if shouldCancel() { throw CancellationError() }
                 extracted.append("\\(item.name) · section \\(section.index) · \\(filesystem.fileCount) files")
             }
         }
