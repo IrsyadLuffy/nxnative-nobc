@@ -45,6 +45,11 @@ private func runTests() throws {
     )
     let header = makeHeader()
     let descriptor = try NXNCASectionAccess.validate(section: section, filesystemHeader: header)
+    let romSection = NXNCAHeaderInspector.Section(index: 0, startOffset: 0xC00, size: 64, filesystemType: 0, hashType: 2, encryptionType: 3)
+    let romHeader = makeHeader(filesystemType: 0)
+    let romDescriptor = try NXNCASectionAccess.validateRomFS(section: romSection, filesystemHeader: romHeader)
+    guard romDescriptor == descriptor else { throw SectionAccessTestError.assertion }
+    try expectError { _ = try NXNCASectionAccess.validateRomFS(section: section, filesystemHeader: header) }
     guard descriptor.blockSize == 32,
           descriptor.hashTableRegion.size == 32,
           descriptor.dataRegion.offset == 32 else {
@@ -81,7 +86,7 @@ private func runTests() throws {
             filesystemHeader: makeHeader(index: 1)
         )
     }
-    print("PASS: NCA section access tests (supported PFS0/SHA-256/AES-CTR gate and fail-closed unsupported modes)")
+    print("PASS: NCA section access tests (PFS0 and RomFS SHA-256/AES-CTR gates and fail-closed unsupported modes)")
 }
 do {
     try runTests()
