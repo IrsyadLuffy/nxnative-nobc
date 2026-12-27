@@ -109,8 +109,30 @@ private func runTests() throws {
     try expectError { try fs.extract(fileIndex: 0, to: extractedURL) }
 
     let treeURL = extractionDirectory.appendingPathComponent("tree", isDirectory: true)
-    try fs.extractAll(to: treeURL, chunkSize: 5)
-    guard try Data(contentsOf: treeURL.appendingPathComponent("a")) == fixture.fileBytes else {
+    var progressEvents = 0
+    try fs.extractAll(to: treeURL, chunkSize: 5) { _, _, _, _, _ in progressEvents += 1 }
+    guard try Data(contentsOf: treeURL.appendingPathComponent("a")) == fixture.fileBytes,
+          progressEvents > 0 else {
+        throw AuthRomFSTestError.assertion
+    }
+
+    // Cancellation must remove the newly-created partial output tree.
+    let cancelledTreeURL = extractionDirectory.appendingPathComponent("cancelled-tree", isDirectory: true)
+    try expectError {
+        try fs.extractAll(to: cancelledTreeURL, chunkSize: 5, shouldCancel: { true })
+    }
+    guard !FileManager.default.fileExists(atPath: cancelledTreeURL.path) else {
+        throw AuthRomFSTestError.assertion
+    }
+
+    // Cancellation during a single-file write must remove its temporary sibling.
+    let cancelledFileURL = extractionDirectory.appendingPathComponent("cancelled-file.bin")
+    try expectError {
+        try fs.extract(fileIndex: 0, to: cancelledFileURL, chunkSize: 5, shouldCancel: { true })
+    }
+    let leftovers = try FileManager.default.contentsOfDirectory(atPath: extractionDirectory.path)
+        .filter { $0.hasSuffix(".partial") }
+    guard !FileManager.default.fileExists(atPath: cancelledFileURL.path), leftovers.isEmpty else {
         throw AuthRomFSTestError.assertion
     }
 
@@ -120,7 +142,7 @@ private func runTests() throws {
     try expectError {
         _ = try fs.read(fileIndex: 0, offset: 0, length: fixture.fileBytes.count)
     }
-    print("PASS: authenticated RomFS tests (verified metadata, file bytes, EOF, bounds, invalid index, chunked extraction, no-overwrite, tamper rejection)")
+    print("PASS: authenticated RomFS tests (verified metadata, file bytes, EOF, bounds, invalid index, chunked extraction, progress callbacks, cancellation cleanup, no-overwrite, tamper rejection)")
 }
 do {
     try runTests()
