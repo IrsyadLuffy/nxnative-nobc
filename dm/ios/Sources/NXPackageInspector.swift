@@ -13,7 +13,14 @@ enum NXPackageInspector {
         let size: UInt64
         /// Non-nil for loose files discovered inside an extracted directory.
         /// Package entries continue to use their absolute parent-file offset.
-        let sourceURL: URL? = nil
+        let sourceURL: URL?
+
+        init(name: String, offset: UInt64, size: UInt64, sourceURL: URL? = nil) {
+            self.name = name
+            self.offset = offset
+            self.size = size
+            self.sourceURL = sourceURL
+        }
     }
     enum InspectionError: LocalizedError {
         case unsupportedFormat, emptyFile, truncated, invalidHeader(String), unreasonableDirectory
