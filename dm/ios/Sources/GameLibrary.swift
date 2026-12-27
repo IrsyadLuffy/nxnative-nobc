@@ -248,7 +248,7 @@ struct NXGameOptionsView: View {
                             Label("Extract authenticated RomFS to Files…", systemImage: "folder.badge.arrow.down")
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(game.importKind != .gamePackage)
+                        .disabled(game.importKind == .component)
                         Text("Only supported RomFS sections that pass SHA-256 authentication are extracted. Output is written into a newly generated folder inside the destination you choose.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
