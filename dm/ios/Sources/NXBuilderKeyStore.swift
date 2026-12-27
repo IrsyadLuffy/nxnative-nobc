@@ -160,7 +160,7 @@ final class NXBuilderKeyStore: ObservableObject {
         let tickets = try entries
             .filter { $0.name.lowercased().hasSuffix(".tik") && $0.size >= UInt64(NXTicketMetadataParser.minimumTicketSize) }
             .map { item -> Data in
-                let ticketEntry = try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
+                let ticketEntry = try Self.entrySource(item, parent: parent)
                 return try ticketEntry.read(offset: 0, length: NXTicketMetadataParser.minimumTicketSize)
             }
         let extractionRoot = destinationDirectory.appendingPathComponent("NXNative-RomFS-" + UUID().uuidString, isDirectory: true)
@@ -172,7 +172,7 @@ final class NXBuilderKeyStore: ObservableObject {
         for (ncaIndex, item) in ncaItems.enumerated() {
             if shouldCancel() { throw CancellationError() }
             progress(item.name, ncaIndex + 1, ncaItems.count, "Preparing authenticated sections", 0, 0)
-            let ncaEntry = try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
+            let ncaEntry = try Self.entrySource(item, parent: parent)
             let header = try NXNCAFileInspector.inspect(entry: ncaEntry, parsedKeys: parsedKeys)
             let fsReport = try NXNCAFileSystemHeaderParser.parse(decryptedHeader: header.decryptedHeader, sections: header.sections)
             let headersByIndex = Dictionary(uniqueKeysWithValues: fsReport.headers.map { ($0.sectionIndex, $0) })
