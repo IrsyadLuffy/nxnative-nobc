@@ -65,10 +65,10 @@ final class NXGameLibrary: ObservableObject {
         errorMessage = nil
         let ext = url.pathExtension.lowercased()
         let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-        let packages: Set<String> = ["xci", "nsp", "nsz", "xcz", "nup"]
-        let components: Set<String> = ["nca", "nso", "nro"]
+        let packages = NXPackageInspector.supportedArchiveFormats
+        let components = NXPackageInspector.supportedComponentFormats
         guard isDirectory || packages.contains(ext) || components.contains(ext) else {
-            errorMessage = "Unsupported input. Choose XCI, NSP, NSZ, XCZ, NUP, NCA, NSO, NRO, or an extracted game folder."
+            errorMessage = "Unsupported input. Choose a supported XCI or NSP package, an NCA/NSO/NRO component, or an extracted game folder. NSZ/XCZ compression support is not implemented yet."
             return
         }
 
@@ -357,7 +357,7 @@ struct NXGameLibraryView: View {
     }
 
     private var supportedTypes: [UTType] {
-        ["xci", "nsp", "nsz", "xcz", "nup", "nca", "nso", "nro"].compactMap {
+        Array(NXPackageInspector.supportedArchiveFormats.union(NXPackageInspector.supportedComponentFormats)).sorted().compactMap {
             UTType(filenameExtension: $0) ?? UTType.data
         } + [.folder]
     }
@@ -369,7 +369,7 @@ struct NXGameLibraryView: View {
                     ContentUnavailableView {
                         Label("Your Game Library", systemImage: "gamecontroller")
                     } description: {
-                        Text("Import XCI, NSP, compressed packages, individual modules, or an extracted game folder.")
+                        Text("Import supported XCI/NSP packages, NCA/NSO/NRO components, or an extracted game folder. Compressed NSZ/XCZ packages are not supported yet.")
                     } actions: {
                         Button { showingImporter = true } label: {
                             Label("Import Game", systemImage: "plus")
