@@ -13,7 +13,8 @@ enum PackageInspectorTests {
         try testTruncatedXCI()
         try testEmptyFile()
         try testUnsupportedFormat()
-        print("PASS: 11 package inspector tests")
+        try testExtractedDirectoryEntries()
+        print("PASS: 12 package inspector tests (including extracted-directory loose-file sources)")
     }
 
     private static func withFile(_ data: Data, _ body: (URL) throws -> Void) throws {
@@ -159,6 +160,57 @@ enum PackageInspectorTests {
             try expectError(.emptyFile) { _ = try NXPackageInspector.inspect(url: url, format: "nsp") }
         }
     }
+    private static func testExtractedDirectoryEntries() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("nxnative-dump-\\(UUID().uuidString)", isDirectory: true)
+        let nested = root.appendingPathComponent("Contents/registered", isDirectory: true)
+        try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let ncaURL = nested.appendingPathComponent("program.nca")
+        let ticketURL = root.appendingPathComponent("title.tik")
+        let ncaBytes = Data((0..<257).map { UInt8($0 & 0xff) })
+        let ticketBytes = Data("synthetic-ticket-bytes".utf8)
+        try ncaBytes.write(to: ncaURL)
+        try ticketBytes.write(to: ticketURL)
+        try Data("ignore".utf8).write(to: root.appendingPathComponent(".hidden.nca"))
+
+        #if !os(Windows)
+        let outsideURL = FileManager.default.temporaryDirectory.appendingPathComponent("nxnative-outside-\\(UUID().uuidString).nca")
+        try Data("outside".utf8).write(to: outsideURL)
+        defer { try? FileManager.default.removeItem(at: outsideURL) }
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("linked.nca"), withDestinationURL: outsideURL)
+        #endif
+
+        let report = try NXPackageInspector.inspectDirectory(url: root)
+        guard let nca = report.entries.first(where: { $0.name == "Contents/registered/program.nca" }),
+              let ticket = report.entries.first(where: { $0.name == "title.tik" }) else {
+            throw TestFailure.assertion("nested NCA or root ticket was not discovered")
+        }
+        try check(nca.offset == 0 && nca.size == UInt64(ncaBytes.count), "loose NCA must have a zero relative offset and exact size")
+        try check(nca.sourceURL?.standardizedFileURL == ncaURL.standardizedFileURL, "loose NCA source URL mismatch")
+        try check(ticket.sourceURL?.standardizedFileURL == ticketURL.standardizedFileURL, "loose ticket source URL mismatch")
+        try check(!report.entries.contains(where: { $0.name.contains("hidden") }), "hidden files must be excluded")
+        #if !os(Windows)
+        try check(!report.entries.contains(where: { $0.name == "linked.nca" }), "symbolic links must be excluded")
+        #endif
+
+        // Exercise the same source resolver used by NCA inspection and extraction.
+        let dummyParentURL = root.appendingPathComponent("unrelated-parent.bin")
+        try Data(repeating: 0xee, count: 16).write(to: dummyParentURL)
+        let parent = try NXFileByteSource(url: dummyParentURL)
+        let ncaSource = try NXPackageInspector.makeByteSource(for: nca, parent: parent)
+        let ticketSource = try NXPackageInspector.makeByteSource(for: ticket, parent: parent)
+        try check(try ncaSource.read(offset: 0, length: ncaBytes.count) == ncaBytes, "loose NCA read must use its source URL, not parent offset")
+        try check(try ticketSource.read(offset: 0, length: ticketBytes.count) == ticketBytes, "loose ticket read must use its source URL")
+        try check(try ncaSource.read(offset: 250, length: 7) == ncaBytes.subdata(in: 250..<257), "loose NCA bounded tail read mismatch")
+        do {
+            _ = try ncaSource.read(offset: UInt64(ncaBytes.count), length: 1)
+            throw TestFailure.assertion("loose NCA source must reject reads beyond EOF")
+        } catch is NXPackageEntryByteSource.EntryError {
+            // Expected bounded-entry rejection.
+        }
+    }
+
     private static func testUnsupportedFormat() throws {
         try withFile(Data([1])) { url in
             try expectError(.unsupportedFormat) { _ = try NXPackageInspector.inspect(url: url, format: "nsz") }
