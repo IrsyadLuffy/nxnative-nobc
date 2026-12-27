@@ -88,14 +88,15 @@ struct NXBuilderStatusView: View {
                     Label("NCA header and key groundwork", systemImage: "checkmark.circle.fill")
                 }
                 Section("Not connected yet") {
-                    Label("NCA filesystem extraction", systemImage: "circle")
+                    Label("RomFS authenticated file and tree extraction core", systemImage: "checkmark.circle.fill")
+                    Label("Builder extraction controls and Files export", systemImage: "circle")
                     Label("Update / BKTR merging", systemImage: "circle")
                     Label("Module rewriting", systemImage: "circle")
                     Label("Shader translation", systemImage: "circle")
                     Label("Runtime assembly and IPA export", systemImage: "circle")
                 }
                 Section {
-                    Text("This is an early Builder shell. Import and structural inspection are available; a successful inspection does not mean the game can be rebuilt yet.")
+                    Text("Authenticated PFS0 and RomFS inspection plus bounded extraction primitives are implemented. Extraction is not yet exposed as a Library action, and a successful inspection does not mean the game can be rebuilt yet.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
