@@ -40,6 +40,15 @@ final class NXBuilderKeyStore: ObservableObject {
         }
     }
 
+    /// Creates a bounded NCA/ticket view from either a package entry or a loose file in an extracted folder.
+    private static func entrySource(_ item: NXPackageInspector.Entry, parent: NXFileByteSource) throws -> NXPackageEntryByteSource {
+        if let url = item.sourceURL {
+            let file = try NXFileByteSource(url: url)
+            return try NXPackageEntryByteSource(parent: file, offset: 0, size: file.fileSize)
+        }
+        return try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
+    }
+
     /// Decrypts and validates NCA headers from package entries without extracting content.
     /// Header key material remains private to this in-memory store.
     func inspectNCAEntries(sourceURL: URL, entries: [NXPackageInspector.Entry]) -> [String] {
@@ -47,12 +56,9 @@ final class NXBuilderKeyStore: ObservableObject {
         guard !ncaEntries.isEmpty else { return [] }
         return ncaEntries.map { entry in
             do {
-                let report = try NXNCAFileInspector.inspect(
-                    sourceURL: sourceURL,
-                    entryOffset: entry.offset,
-                    entrySize: entry.size,
-                    parsedKeys: parsedKeys
-                )
+                let parent = try NXFileByteSource(url: sourceURL)
+                let boundedEntry = try Self.entrySource(entry, parent: parent)
+                let report = try NXNCAFileInspector.inspect(entry: boundedEntry, parsedKeys: parsedKeys)
                 let filesystemReport = try NXNCAFileSystemHeaderParser.parse(
                     decryptedHeader: report.decryptedHeader,
                     sections: report.sections
@@ -96,13 +102,13 @@ final class NXBuilderKeyStore: ObservableObject {
             let tickets = try entries
                 .filter { $0.name.lowercased().hasSuffix(".tik") && $0.size >= UInt64(NXTicketMetadataParser.minimumTicketSize) }
                 .map { item -> Data in
-                    let ticketEntry = try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
+                    let ticketEntry = try Self.entrySource(item, parent: parent)
                     return try ticketEntry.read(offset: 0, length: NXTicketMetadataParser.minimumTicketSize)
                 }
 
             return ncaEntries.flatMap { item -> [String] in
                 do {
-                    let ncaEntry = try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
+                    let ncaEntry = try Self.entrySource(item, parent: parent)
                     let header = try NXNCAFileInspector.inspect(entry: ncaEntry, parsedKeys: parsedKeys)
                     let fsReport = try NXNCAFileSystemHeaderParser.parse(
                         decryptedHeader: header.decryptedHeader,
