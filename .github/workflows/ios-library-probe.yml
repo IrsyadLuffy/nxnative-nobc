@@ -15,6 +15,7 @@ on:
       - "dm/ios/Sources/NXRomFSHeaderParser.swift"
       - "dm/ios/Sources/NXPFS0*.swift"
       - "dm/ios/tests/nca_*/*"
+      - "dm/ios/tests/romfs_header_parser/**"
       - "dm/ios/tests/pfs0_*/*"
       - "dm/ios/Sources/NXCNMTInspector.swift"
       - "dm/ios/tests/nca_header_inspector/**"
