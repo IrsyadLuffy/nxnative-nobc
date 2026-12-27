@@ -9,6 +9,7 @@ on:
       - "dm/ios/Sources/NXPackageInspector.swift"
       - "dm/ios/Sources/NXFileByteSource.swift"
       - "dm/ios/Sources/NXPackageEntryByteSource.swift"
+      - "dm/ios/Sources/NXPackageEntryByteSource.swift"
       - "dm/ios/Sources/NXKeyFileParser.swift"
       - "dm/ios/Sources/NXBuilderKeyStore.swift"
       - "dm/ios/Sources/NXNCAHeaderInspector.swift"
@@ -54,7 +55,7 @@ jobs:
       - name: Run synthetic package parser tests
         run: |
           set -euo pipefail
-          swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXPackageInspector.swift dm/ios/tests/package_inspector/main.swift -o "$RUNNER_TEMP/package-inspector-tests"
+          swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXPackageEntryByteSource.swift dm/ios/Sources/NXPackageInspector.swift dm/ios/tests/package_inspector/main.swift -o "$RUNNER_TEMP/package-inspector-tests"
           "$RUNNER_TEMP/package-inspector-tests"
           swiftc dm/ios/Sources/NXKeyFileParser.swift dm/ios/tests/key_file_parser/main.swift -o "$RUNNER_TEMP/key-file-parser-tests"
           "$RUNNER_TEMP/key-file-parser-tests"
