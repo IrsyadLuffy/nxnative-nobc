@@ -339,6 +339,6 @@ struct NXGameLibraryView: View {
 @MainActor
 final class NXGameLibraryControllerFactory: NSObject {
     @objc static func make() -> UIViewController {
-        UIHostingController(rootView: NXBuilderRootView())
+        UIHostingController(rootView: NXGameLibraryView(keyStore: NXBuilderKeyStore()))
     }
 }
