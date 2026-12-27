@@ -40,15 +40,6 @@ final class NXBuilderKeyStore: ObservableObject {
         }
     }
 
-    /// Creates a bounded NCA/ticket view from either a package entry or a loose file in an extracted folder.
-    nonisolated private static func entrySource(_ item: NXPackageInspector.Entry, parent: NXFileByteSource) throws -> NXPackageEntryByteSource {
-        if let url = item.sourceURL {
-            let file = try NXFileByteSource(url: url)
-            return try NXPackageEntryByteSource(parent: file, offset: 0, size: file.fileSize)
-        }
-        return try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
-    }
-
     /// Decrypts and validates NCA headers from package entries without extracting content.
     /// Header key material remains private to this in-memory store.
     func inspectNCAEntries(sourceURL: URL, entries: [NXPackageInspector.Entry]) -> [String] {
@@ -57,7 +48,7 @@ final class NXBuilderKeyStore: ObservableObject {
         return ncaEntries.map { entry in
             do {
                 let parent = try NXFileByteSource(url: sourceURL)
-                let boundedEntry = try Self.entrySource(entry, parent: parent)
+                let boundedEntry = try NXPackageInspector.makeByteSource(for: entry, parent: parent)
                 let report = try NXNCAFileInspector.inspect(entry: boundedEntry, parsedKeys: parsedKeys)
                 let filesystemReport = try NXNCAFileSystemHeaderParser.parse(
                     decryptedHeader: report.decryptedHeader,
@@ -102,13 +93,13 @@ final class NXBuilderKeyStore: ObservableObject {
             let tickets = try entries
                 .filter { $0.name.lowercased().hasSuffix(".tik") && $0.size >= UInt64(NXTicketMetadataParser.minimumTicketSize) }
                 .map { item -> Data in
-                    let ticketEntry = try Self.entrySource(item, parent: parent)
+                    let ticketEntry = try NXPackageInspector.makeByteSource(for: item, parent: parent)
                     return try ticketEntry.read(offset: 0, length: NXTicketMetadataParser.minimumTicketSize)
                 }
 
             return ncaEntries.flatMap { item -> [String] in
                 do {
-                    let ncaEntry = try Self.entrySource(item, parent: parent)
+                    let ncaEntry = try NXPackageInspector.makeByteSource(for: item, parent: parent)
                     let header = try NXNCAFileInspector.inspect(entry: ncaEntry, parsedKeys: parsedKeys)
                     let fsReport = try NXNCAFileSystemHeaderParser.parse(
                         decryptedHeader: header.decryptedHeader,
@@ -160,7 +151,7 @@ final class NXBuilderKeyStore: ObservableObject {
         let tickets = try entries
             .filter { $0.name.lowercased().hasSuffix(".tik") && $0.size >= UInt64(NXTicketMetadataParser.minimumTicketSize) }
             .map { item -> Data in
-                let ticketEntry = try Self.entrySource(item, parent: parent)
+                let ticketEntry = try NXPackageInspector.makeByteSource(for: item, parent: parent)
                 return try ticketEntry.read(offset: 0, length: NXTicketMetadataParser.minimumTicketSize)
             }
         let extractionRoot = destinationDirectory.appendingPathComponent("NXNative-RomFS-" + UUID().uuidString, isDirectory: true)
@@ -172,7 +163,7 @@ final class NXBuilderKeyStore: ObservableObject {
         for (ncaIndex, item) in ncaItems.enumerated() {
             if shouldCancel() { throw CancellationError() }
             progress(item.name, ncaIndex + 1, ncaItems.count, "Preparing authenticated sections", 0, 0)
-            let ncaEntry = try Self.entrySource(item, parent: parent)
+            let ncaEntry = try NXPackageInspector.makeByteSource(for: item, parent: parent)
             let header = try NXNCAFileInspector.inspect(entry: ncaEntry, parsedKeys: parsedKeys)
             let fsReport = try NXNCAFileSystemHeaderParser.parse(decryptedHeader: header.decryptedHeader, sections: header.sections)
             let headersByIndex = Dictionary(uniqueKeysWithValues: fsReport.headers.map { ($0.sectionIndex, $0) })
