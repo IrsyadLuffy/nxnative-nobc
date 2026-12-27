@@ -23,6 +23,9 @@ targets:
       - path: ../../Sources/NXNCAHierarchicalSHA256Verifier.swift
       - path: ../../Sources/NXNCASectionCTRReader.swift
       - path: ../../Sources/NXNCAAuthenticatedPFS0.swift
+      - path: ../../Sources/NXNCAAuthenticatedRomFS.swift
+      - path: ../../Sources/NXRomFSHeaderParser.swift
+      - path: ../../Sources/NXRomFSDirectoryParser.swift
       - path: ../../Sources/NXPFS0DirectoryParser.swift
       - path: ../../Sources/NXNCASectionAccess.swift
       - path: ../../Sources/NXNCAContentKeyResolver.swift
