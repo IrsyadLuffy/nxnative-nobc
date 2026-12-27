@@ -63,8 +63,12 @@ final class NXBuilderKeyStore: ObservableObject {
                         return label + " — filesystem header missing"
                     }
                     do {
+                        if filesystemHeader.fileSystemType == NXNCAFileSystemHeaderParser.FileSystemType.romFS.rawValue {
+                            _ = try NXNCASectionAccess.validateRomFS(section: section, filesystemHeader: filesystemHeader)
+                            return label + " — authenticated RomFS/SHA-256/AES-CTR supported"
+                        }
                         _ = try NXNCASectionAccess.validate(section: section, filesystemHeader: filesystemHeader)
-                        return label + " — authenticated FS header; PFS0/SHA-256/AES-CTR supported"
+                        return label + " — authenticated PFS0/SHA-256/AES-CTR supported"
                     } catch {
                         return label + " — authenticated FS header; section reader unavailable: \(error.localizedDescription)"
                     }
