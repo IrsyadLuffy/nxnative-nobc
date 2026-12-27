@@ -27,8 +27,8 @@ enum NXRomFSHeaderParser {
         var errorDescription: String? {
             switch self {
             case .truncatedHeader: return "The authenticated RomFS header is shorter than 0x50 bytes."
-            case .invalidHeaderSize(let size): return "The RomFS header size (\\(size)) is invalid."
-            case .invalidRegion(let name): return "The RomFS \\(name) region is outside the authenticated data region."
+            case .invalidHeaderSize(let size): return "The RomFS header size (\(size)) is invalid."
+            case .invalidRegion(let name): return "The RomFS \(name) region is outside the authenticated data region."
             case .overlappingMetadata: return "RomFS metadata regions overlap."
             case .invalidFileDataOffset: return "The RomFS file-data offset overlaps its metadata."
             }
@@ -60,7 +60,7 @@ enum NXRomFSHeaderParser {
                 throw ParseError.invalidRegion(name)
             }
         }
-        let nonEmpty = regions.map(\\.1).filter { $0.size > 0 }.sorted { $0.offset < $1.offset }
+        let nonEmpty = regions.map { $0.1 }.filter { $0.size > 0 }.sorted { $0.offset < $1.offset }
         if nonEmpty.count > 1 {
             for pair in zip(nonEmpty, nonEmpty.dropFirst()) {
                 guard pair.0.offset + pair.0.size <= pair.1.offset else {
