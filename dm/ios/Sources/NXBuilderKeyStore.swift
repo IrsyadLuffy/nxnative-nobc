@@ -88,7 +88,9 @@ final class NXBuilderKeyStore: ObservableObject {
         guard !ncaEntries.isEmpty else { return [] }
 
         do {
-            let parent = try NXFileByteSource(url: sourceURL)
+            let access = destinationDirectory.startAccessingSecurityScopedResource()
+        defer { if access { destinationDirectory.stopAccessingSecurityScopedResource() } }
+        let parent = try NXFileByteSource(url: sourceURL)
             let keySet = try NXNCAKeySet(parsedKeys: parsedKeys)
             let tickets = try entries
                 .filter { $0.name.lowercased().hasSuffix(".tik") && $0.size >= UInt64(NXTicketMetadataParser.minimumTicketSize) }
@@ -152,6 +154,10 @@ final class NXBuilderKeyStore: ObservableObject {
                 let ticketEntry = try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
                 return try ticketEntry.read(offset: 0, length: NXTicketMetadataParser.minimumTicketSize)
             }
+        let extractionRoot = destinationDirectory.appendingPathComponent("NXNative-RomFS-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: extractionRoot, withIntermediateDirectories: false)
+        var completed = false
+        defer { if !completed { try? FileManager.default.removeItem(at: extractionRoot) } }
         var extracted: [String] = []
         for item in entries where item.name.lowercased().hasSuffix(".nca") {
             let ncaEntry = try NXPackageEntryByteSource(parent: parent, offset: item.offset, size: item.size)
@@ -166,7 +172,7 @@ final class NXBuilderKeyStore: ObservableObject {
                 let sectionKey = try NXNCAContentKeyResolver.resolve(header: header, section: section, keySet: keySet, titleKeyResolver: titleResolver)
                 let upperCounter = (UInt64(fsHeader.generation) << 32) | UInt64(fsHeader.secureValue)
                 let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey, ctrUpperCounter: upperCounter)
-                let folder = destinationDirectory.appendingPathComponent("NXNative-RomFS-\\(UUID().uuidString)", isDirectory: true)
+                let folder = extractionRoot.appendingPathComponent("section-" + String(section.index) + "-" + UUID().uuidString, isDirectory: true)
                 try filesystem.extractAll(to: folder)
                 extracted.append("\\(item.name) · section \\(section.index) · \\(filesystem.fileCount) files")
             }
@@ -174,6 +180,7 @@ final class NXBuilderKeyStore: ObservableObject {
         guard !extracted.isEmpty else {
             throw NSError(domain: "NXNativeExtraction", code: 2, userInfo: [NSLocalizedDescriptionKey: "No supported authenticated RomFS sections were found. Check the imported keys and NCA section formats."])
         }
+        completed = true
         return extracted
     }
 
