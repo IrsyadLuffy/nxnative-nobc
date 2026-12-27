@@ -41,7 +41,7 @@ do {
         _ = try NXRomFSHeaderParser.parse(sectionDataSize: 0x200) { _, _ in Data(repeating: 0, count: 0x50) }
     }
     try expectFailure {
-        _ = try NXRomFSHeaderParser.parse(sectionDataSize: 0x100) { _, _ in bytes }
+        _ = try NXRomFSHeaderParser.parse(sectionDataSize: 0xFF) { _, _ in bytes }
     }
     var overlapping = bytes
     put64(0x60, into: &overlapping, at: 24)
@@ -53,6 +53,6 @@ do {
     }
     print("PASS: RomFS header parser tests (layout, bounded regions, overlap and truncation)")
 } catch {
-    fputs("FAIL: RomFS header parser tests: \\(error)\\n", stderr)
+    fputs("FAIL: RomFS header parser tests: \(error)\n", stderr)
     exit(1)
 }
