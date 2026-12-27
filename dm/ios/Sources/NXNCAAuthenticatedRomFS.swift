@@ -47,8 +47,8 @@ final class NXNCAAuthenticatedRomFS {
             case .destinationExists: return "The extraction destination already exists."
             case .insufficientSpace(let required, let available): return "Insufficient free storage for extraction (requires \(required) bytes; available \(available))."
             case .fileTooLarge: return "The RomFS file is too large for this device's file APIs."
-            case .invalidTreePath(let path): return "The RomFS output path is unsafe: \\(path)."
-            case .duplicateTreePath(let path): return "The RomFS contains colliding output paths: \\(path)."
+            case .invalidTreePath(let path): return "The RomFS output path is unsafe: \(path)."
+            case .duplicateTreePath(let path): return "The RomFS contains colliding output paths: \(path)."
             case .totalSizeOverflow: return "The total RomFS extraction size overflowed."
             }
         }
@@ -132,8 +132,7 @@ final class NXNCAAuthenticatedRomFS {
         for directory in directory.directories {
             let parts = try safeComponents(directory)
             let key = collisionKey(parts)
-            guard !fileKeys.contains(key) else { throw ExtractionError.duplicateTreePath(directory) }
-            directoryKeys.insert(key)
+            guard !fileKeys.contains(key), directoryKeys.insert(key).inserted else { throw ExtractionError.duplicateTreePath(directory) }
         }
         var fileComponents: [[String]] = []
         fileComponents.reserveCapacity(directory.files.count)
