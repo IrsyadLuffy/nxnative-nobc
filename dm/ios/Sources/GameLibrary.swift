@@ -114,10 +114,11 @@ final class NXGameLibrary: ObservableObject {
         do {
             let report = game.importKind == .extractedDump ? try NXPackageInspector.inspectDirectory(url: source) : try NXPackageInspector.inspect(url: source, format: game.sourceExtension)
             let rows = [report.format, report.summary] + report.entries.map { $0.name + " — offset " + String($0.offset) + ", size " + String($0.size) }
-            let ncaRows = game.importKind == .gamePackage
+            let supportsNCAInspection = game.importKind == .gamePackage || game.importKind == .extractedDump
+            let ncaRows = supportsNCAInspection
                 ? keyStore.inspectNCAEntries(sourceURL: source, entries: report.entries)
                 : []
-            let authenticatedRows = game.importKind == .gamePackage
+            let authenticatedRows = supportsNCAInspection
                 ? keyStore.inspectAuthenticatedPFS0Entries(sourceURL: source, entries: report.entries)
                 : []
             let text = (rows
@@ -131,8 +132,8 @@ final class NXGameLibrary: ObservableObject {
     }
     func extractRomFS(_ game: NXGameRecord, keyStore: NXBuilderKeyStore, into destinationDirectory: URL) {
         guard !isExtracting else { return }
-        guard game.importKind == .gamePackage else {
-            errorMessage = "Authenticated RomFS extraction from extracted folders is not connected yet. Import an NSP or XCI package for this extraction path."
+        guard game.importKind == .gamePackage || game.importKind == .extractedDump else {
+            errorMessage = "Authenticated RomFS extraction requires an NSP, XCI, or extracted game folder."
             return
         }
         let source = importsURL.appendingPathComponent(game.sourceFilename)
@@ -298,7 +299,7 @@ struct NXGameOptionsView: View {
                                 Label("Extract authenticated RomFS to Files…", systemImage: "folder.badge.arrow.down")
                             }
                             .buttonStyle(.borderedProminent)
-                            .disabled(game.importKind != .gamePackage || isExtracting)
+                            .disabled(game.importKind == .component || isExtracting)
                             if isExtracting {
                                 Button("Cancel", role: .destructive, action: onCancelExtraction).buttonStyle(.bordered)
                             }
