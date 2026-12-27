@@ -182,9 +182,10 @@ enum PackageInspectorTests {
         #endif
 
         let report = try NXPackageInspector.inspectDirectory(url: root)
+        let discoveredNames = report.entries.map(\.name).sorted()
         guard let nca = report.entries.first(where: { $0.name == "Contents/registered/program.nca" }),
               let ticket = report.entries.first(where: { $0.name == "title.tik" }) else {
-            throw TestFailure.assertion("nested NCA or root ticket was not discovered")
+            throw TestFailure.assertion("nested NCA or root ticket was not discovered; entries=\(discoveredNames)")
         }
         try check(nca.offset == 0 && nca.size == UInt64(ncaBytes.count), "loose NCA must have a zero relative offset and exact size")
         try check(nca.sourceURL?.standardizedFileURL == ncaURL.standardizedFileURL, "loose NCA source URL mismatch")
