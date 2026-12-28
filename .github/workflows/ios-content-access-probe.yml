@@ -23,6 +23,7 @@ on:
       - "dm/ios/Sources/NXPFS0DirectoryParser.swift"
       - "dm/ios/Sources/NXPFS0UnverifiedFileReader.swift"
       - "dm/ios/tests/nca_section_access/**"
+      - "dm/ios/tests/nca_filesystem_header_parser/**"
       - "dm/ios/tests/nca_section_ctr_reader/**"
       - "dm/ios/tests/nca_authenticated_pfs0/**"
       - "dm/ios/tests/nca_authenticated_romfs/**"
@@ -82,6 +83,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXNCAIVFCDescriptorParser.swift dm/ios/Sources/NXNCAIVFCVerifier.swift dm/ios/Sources/NXRomFSHeaderParser.swift dm/ios/Sources/NXRomFSDirectoryParser.swift dm/ios/Sources/NXNCAAuthenticatedRomFS.swift dm/ios/tests/nca_authenticated_romfs/main.swift -o "$RUNNER_TEMP/nca-auth-romfs-tests"
           "$RUNNER_TEMP/nca-auth-romfs-tests"
+      - name: Test authenticated NCA filesystem-header counter parsing
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/Sources/NXNCAFileSystemHeaderParser.swift dm/ios/tests/nca_filesystem_header_parser/main.swift -o "$RUNNER_TEMP/nca-fs-header-tests"
+          "$RUNNER_TEMP/nca-fs-header-tests"
       - name: Test supported NCA section gate
         run: |
           set -euo pipefail
