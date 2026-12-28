@@ -18,7 +18,7 @@ private func expectError(_ body: () throws -> Void) throws {
     throw AuthRomFSTestError.expectedError
 }
 private struct Fixture {
-    let descriptor: NXNCAHierarchicalSHA256DescriptorParser.Descriptor
+    let descriptor: NXNCAIVFCDescriptorParser.Descriptor
     let section: Data
     let fileBytes: Data
 }
@@ -63,24 +63,28 @@ private func makeFixture() throws -> Fixture {
     section.replaceSubrange(0x20..<(0x20 + romfs.count), with: romfs)
 
     var raw = Data(repeating: 0, count: 0xF8)
-    raw.replaceSubrange(0..<32, with: Data(SHA256.hash(data: hashTable)))
-    put32(0x200, &raw, 32)
-    put32(2, &raw, 36)
-    putRegion(0, 32, &raw, 0)
-    putRegion(0x20, UInt64(romfs.count), &raw, 1)
-    let descriptor = try NXNCAHierarchicalSHA256DescriptorParser.parse(
-        hashData: raw, sectionSize: UInt64(section.count)
-    )
+    raw.replaceSubrange(0..<4, with: Data("IVFC".utf8))
+    put32(0x00020000, &raw, 4)
+    put32(32, &raw, 8)
+    put32(2, &raw, 12)
+    put64(0, &raw, 16)
+    put64(32, &raw, 24)
+    put32(5, &raw, 32)
+    put64(0x20, &raw, 40)
+    put64(UInt64(romfs.count), &raw, 48)
+    put32(12, &raw, 56)
+    raw.replaceSubrange(192..<224, with: Data(SHA256.hash(data: hashTable)))
+    let descriptor = try NXNCAIVFCDescriptorParser.parse(hashData: raw, sectionSize: UInt64(section.count))
     return Fixture(descriptor: descriptor, section: section, fileBytes: fileBytes)
 }
 private func runTests() throws {
     let fixture = try makeFixture()
     var mutableSection = fixture.section
-    let fs = try NXNCAAuthenticatedRomFS(descriptor: fixture.descriptor) { offset, length in
+    let fs = try NXNCAAuthenticatedRomFS(descriptor: fixture.descriptor, readSection: { offset, length in
         guard offset <= UInt64(mutableSection.count),
               UInt64(length) <= UInt64(mutableSection.count) - offset else { return Data() }
         return mutableSection.subdata(in: Int(offset)..<(Int(offset) + length))
-    }
+    })
     guard fs.fileCount == 1,
           fs.directory.directories.isEmpty,
           fs.directory.files[0].path == "a",
