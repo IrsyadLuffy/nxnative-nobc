@@ -71,11 +71,11 @@ enum NXNCASectionAccess {
         )
     }
 
-    /// Validates the exact RomFS + hierarchical SHA-256 + AES-CTR combination.
+    /// Validates RomFS + hierarchical integrity (IVFC) sections.
     static func validateRomFS(
         section: NXNCAHeaderInspector.Section,
         filesystemHeader: NXNCAFileSystemHeaderParser.FileSystemHeader
-    ) throws -> NXNCAHierarchicalSHA256DescriptorParser.Descriptor {
+    ) throws -> NXNCAIVFCDescriptorParser.Descriptor {
         guard section.index == filesystemHeader.sectionIndex,
               section.filesystemType == filesystemHeader.fileSystemType,
               section.hashType == filesystemHeader.hashType,
@@ -84,7 +84,7 @@ enum NXNCASectionAccess {
         guard filesystemHeader.fileSystemType == NXNCAFileSystemHeaderParser.FileSystemType.romFS.rawValue else {
             throw AccessError.unsupportedFilesystemType(filesystemHeader.fileSystemType)
         }
-        guard filesystemHeader.hashType == NXNCAFileSystemHeaderParser.HashType.hierarchicalSHA256.rawValue else {
+        guard filesystemHeader.hashType == NXNCAFileSystemHeaderParser.HashType.hierarchicalIntegrity.rawValue else {
             throw AccessError.unsupportedHashType(filesystemHeader.hashType)
         }
         guard filesystemHeader.encryptionType == NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue ||
@@ -94,11 +94,10 @@ enum NXNCASectionAccess {
         guard filesystemHeader.metadataHashType == NXNCAFileSystemHeaderParser.MetadataHashType.none.rawValue else {
             throw AccessError.unsupportedMetadataHashType(filesystemHeader.metadataHashType)
         }
-        return try NXNCAHierarchicalSHA256DescriptorParser.parse(hashData: filesystemHeader.hashData, sectionSize: section.size)
+        return try NXNCAIVFCDescriptorParser.parse(hashData: filesystemHeader.hashData, sectionSize: section.size)
     }
 
-    /// Opens a verified RomFS view for plaintext or ordinary AES-CTR sections.
-    /// Unsupported CTR-Ex and hash modes remain fail-closed.
+    /// Opens a RomFS view whose data is verified through the complete IVFC chain.
     static func openAuthenticatedRomFS(
         ncaEntry: NXPackageEntryByteSource,
         section: NXNCAHeaderInspector.Section,
@@ -110,7 +109,7 @@ enum NXNCASectionAccess {
         guard section.startOffset <= ncaEntry.entrySize,
               section.size <= ncaEntry.entrySize - section.startOffset else { throw AccessError.invalidSectionRange }
         let sectionEntry = try ncaEntry.subentry(offset: section.startOffset, size: section.size)
-        let readSection: NXNCAHierarchicalSHA256Verifier.SectionRead
+        let readSection: NXNCAIVFCVerifier.SectionRead
         switch filesystemHeader.encryptionType {
         case NXNCAFileSystemHeaderParser.EncryptionType.none.rawValue:
             readSection = { offset, length in try sectionEntry.read(offset: offset, length: length) }
