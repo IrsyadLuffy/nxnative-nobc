@@ -86,7 +86,7 @@ jobs:
       - name: Test authenticated NCA filesystem-header counter parsing
         run: |
           set -euo pipefail
-          swiftc dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/Sources/NXNCAFileSystemHeaderParser.swift dm/ios/tests/nca_filesystem_header_parser/main.swift -o "$RUNNER_TEMP/nca-fs-header-tests"
+          swiftc dm/ios/Sources/NXPackageInspector.swift dm/ios/Sources/NXNCAHeaderInspector.swift dm/ios/Sources/NXNCAFileSystemHeaderParser.swift dm/ios/tests/nca_filesystem_header_parser/main.swift -o "$RUNNER_TEMP/nca-fs-header-tests"
           "$RUNNER_TEMP/nca-fs-header-tests"
       - name: Test supported NCA section gate
         run: |
