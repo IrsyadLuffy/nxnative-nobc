@@ -20,7 +20,7 @@ enum NXNCAIVFCDescriptorParser {
             case .invalidMasterHashSize(let value):
                 return "The IVFC master-hash size is \(value) bytes; this reader currently requires 32."
             case .invalidLevelCount(let value):
-                return "The IVFC level-count field is \(value); this reader currently accepts 2 through 6."
+                return "The IVFC level-count field is \(value); this reader currently accepts 2 through 7."
             case .invalidBlockSize(let i): return "The IVFC level \(i) has an unsupported block-size exponent."
             case .invalidRegion(let i): return "The IVFC level \(i) has an invalid or out-of-section range."
             case .overlappingRegions: return "IVFC level regions overlap."
@@ -38,7 +38,7 @@ enum NXNCAIVFCDescriptorParser {
         let masterHashSize = u32(hashData, 8)
         let count = u32(hashData, 12)
         guard masterHashSize == 32 else { throw ParseError.invalidMasterHashSize(masterHashSize) }
-        guard (2...6).contains(count) else { throw ParseError.invalidLevelCount(count) }
+        guard (2...7).contains(count) else { throw ParseError.invalidLevelCount(count) }
         var levels: [Region] = []
         // LibHac models the master hash as virtual level 0; the on-disk IVFC
         // level headers therefore number LevelCount - 1.
