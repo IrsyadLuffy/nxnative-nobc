@@ -21,6 +21,8 @@ targets:
       - path: ../../dm/ios/Sources/NXNCAFileSystemHeaderParser.swift
       - path: ../../dm/ios/Sources/NXNCAHierarchicalSHA256DescriptorParser.swift
       - path: ../../dm/ios/Sources/NXNCAHierarchicalSHA256Verifier.swift
+      - path: ../../dm/ios/Sources/NXNCAIVFCDescriptorParser.swift
+      - path: ../../dm/ios/Sources/NXNCAIVFCVerifier.swift
       - path: ../../dm/ios/Sources/NXNCASectionCTRReader.swift
       - path: ../../dm/ios/Sources/NXNCAAuthenticatedPFS0.swift
       - path: ../../dm/ios/Sources/NXNCAAuthenticatedRomFS.swift
