@@ -114,14 +114,15 @@ final class NXBuilderKeyStore: ObservableObject {
                     for section in header.sections {
                         guard let fsHeader = headersByIndex[section.index] else { continue }
                         do {
-                            let sectionKey = try NXNCAContentKeyResolver.resolve(header: header, section: section, keySet: keySet, titleKeyResolver: titleResolver)
-                            let upperCounter = (UInt64(fsHeader.generation) << 32) | UInt64(fsHeader.secureValue)
+                            let sectionKey: Data? = section.encryptionType == NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue
+                                ? try NXNCAContentKeyResolver.resolve(header: header, section: section, keySet: keySet, titleKeyResolver: titleResolver)
+                                : nil
                             if fsHeader.fileSystemType == NXNCAFileSystemHeaderParser.FileSystemType.romFS.rawValue {
-                                let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey, ctrUpperCounter: upperCounter)
+                                let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey)
                                 rows.append("section \\(section.index): authenticated RomFS — \\(filesystem.directory.directories.count) directories, \\(filesystem.fileCount) files")
                                 for file in filesystem.directory.files { rows.append("  \\(file.path) — \\(file.size) bytes") }
                             } else {
-                                let filesystem = try NXNCASectionAccess.openAuthenticatedPFS0(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey, ctrUpperCounter: upperCounter)
+                                let filesystem = try NXNCASectionAccess.openAuthenticatedPFS0(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey)
                                 rows.append("section \\(section.index): authenticated PFS0 — \\(filesystem.entryCount) files")
                                 for file in filesystem.directory.entries { rows.append("  \\(file.name) — \\(file.size) bytes") }
                             }
@@ -172,9 +173,10 @@ final class NXBuilderKeyStore: ObservableObject {
             for section in header.sections {
                 guard let fsHeader = headersByIndex[section.index],
                       fsHeader.fileSystemType == NXNCAFileSystemHeaderParser.FileSystemType.romFS.rawValue else { continue }
-                let sectionKey = try NXNCAContentKeyResolver.resolve(header: header, section: section, keySet: keySet, titleKeyResolver: titleResolver)
-                let upperCounter = (UInt64(fsHeader.generation) << 32) | UInt64(fsHeader.secureValue)
-                let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey, ctrUpperCounter: upperCounter)
+                let sectionKey: Data? = section.encryptionType == NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue
+                    ? try NXNCAContentKeyResolver.resolve(header: header, section: section, keySet: keySet, titleKeyResolver: titleResolver)
+                    : nil
+                let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey)
                 let folder = extractionRoot.appendingPathComponent("section-" + String(section.index) + "-" + UUID().uuidString, isDirectory: true)
                 try filesystem.extractAll(to: folder, shouldCancel: shouldCancel) { fileIndex, fileCount, path, completed, total in
                     progress(item.name, ncaIndex + 1, ncaItems.count, path, completed, total)
