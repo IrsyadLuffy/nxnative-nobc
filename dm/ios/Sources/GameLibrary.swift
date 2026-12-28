@@ -41,6 +41,9 @@ final class NXGameLibrary: ObservableObject {
     @Published private(set) var inspectionReports: [String: String] = [:]
     @Published private(set) var extractionProgress: String?
     @Published private(set) var isExtracting = false
+    @Published private(set) var isInspecting = false
+    @Published private(set) var inspectionProgress: String?
+    private var inspectionTask: Task<Void, Never>?
     private var extractionTask: Task<Void, Never>?
 
     private let fm = FileManager.default
@@ -108,28 +111,59 @@ final class NXGameLibrary: ObservableObject {
         }
     }
 
+    /// Runs package/NCA inspection away from the main actor so large XCI files
+    /// cannot freeze SwiftUI. The UI receives only progress and the final report.
     func inspectPackage(_ game: NXGameRecord, keyStore: NXBuilderKeyStore) {
+        guard !isInspecting else { return }
         let source = importsURL.appendingPathComponent(game.sourceFilename)
         let workspace = workspacesURL.appendingPathComponent(game.id, isDirectory: true)
-        do {
-            let report = game.importKind == .extractedDump ? try NXPackageInspector.inspectDirectory(url: source) : try NXPackageInspector.inspect(url: source, format: game.sourceExtension)
-            let rows = [report.format, report.summary] + report.entries.map { $0.name + " — offset " + String($0.offset) + ", size " + String($0.size) }
-            let supportsNCAInspection = game.importKind == .gamePackage || game.importKind == .extractedDump
-            let ncaRows = supportsNCAInspection
-                ? keyStore.inspectNCAEntries(sourceURL: source, entries: report.entries)
-                : []
-            let authenticatedRows = supportsNCAInspection
-                ? keyStore.inspectAuthenticatedPFS0Entries(sourceURL: source, entries: report.entries)
-                : []
-            let text = (rows
-                + (ncaRows.isEmpty ? [] : ["NCA header inspection"] + ncaRows)
-                + (authenticatedRows.isEmpty ? [] : ["Authenticated PFS0 directory inspection"] + authenticatedRows)
-            ).joined(separator: "\n")
-            try Data(text.utf8).write(to: workspace.appendingPathComponent("survey/package-inspection.txt"), options: .atomic)
-            inspectionReports[game.id] = text
-            if let index = games.firstIndex(where: { $0.id == game.id }) { games[index].buildState = .surveyed; try save() }
-        } catch { errorMessage = "Package inspection failed: " + error.localizedDescription }
+        let parsedKeys = keyStore.extractionKeySnapshot()
+        isInspecting = true
+        inspectionProgress = "Inspecting package and authenticating NCA sections…"
+        errorMessage = nil
+
+        inspectionTask = Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                let report = game.importKind == .extractedDump
+                    ? try NXPackageInspector.inspectDirectory(url: source)
+                    : try NXPackageInspector.inspect(url: source, format: game.sourceExtension)
+                let rows = [report.format, report.summary] + report.entries.map {
+                    $0.name + " — offset " + String($0.offset) + ", size " + String($0.size)
+                }
+                let supportsNCAInspection = game.importKind == .gamePackage || game.importKind == .extractedDump
+                let ncaRows = supportsNCAInspection
+                    ? NXBuilderKeyStore.inspectNCAEntries(sourceURL: source, entries: report.entries, parsedKeys: parsedKeys)
+                    : []
+                let authenticatedRows = supportsNCAInspection
+                    ? NXBuilderKeyStore.inspectAuthenticatedPFS0Entries(sourceURL: source, entries: report.entries, parsedKeys: parsedKeys)
+                    : []
+                let text = (rows
+                    + (ncaRows.isEmpty ? [] : ["NCA header inspection"] + ncaRows)
+                    + (authenticatedRows.isEmpty ? [] : ["Authenticated filesystem directory inspection"] + authenticatedRows)
+                ).joined(separator: "\n")
+                try Data(text.utf8).write(to: workspace.appendingPathComponent("survey/package-inspection.txt"), options: .atomic)
+                await MainActor.run {
+                    self?.inspectionReports[game.id] = text
+                    if let index = self?.games.firstIndex(where: { $0.id == game.id }) {
+                        self?.games[index].buildState = .surveyed
+                        try? self?.save()
+                    }
+                    self?.isInspecting = false
+                    self?.inspectionProgress = nil
+                    self?.inspectionTask = nil
+                }
+            } catch {
+                let message = error.localizedDescription
+                await MainActor.run {
+                    self?.errorMessage = "Package inspection failed: " + message
+                    self?.isInspecting = false
+                    self?.inspectionProgress = nil
+                    self?.inspectionTask = nil
+                }
+            }
+        }
     }
+
     func extractRomFS(_ game: NXGameRecord, keyStore: NXBuilderKeyStore, into destinationDirectory: URL) {
         guard !isExtracting else { return }
         guard game.importKind == .gamePackage || game.importKind == .extractedDump else {
@@ -252,6 +286,8 @@ struct NXGameOptionsView: View {
     let onInspect: () -> Void
     let onExtract: (URL) -> Void
     let inspectionReport: String?
+    let inspectionProgress: String?
+    let isInspecting: Bool
     let extractionProgress: String?
     let isExtracting: Bool
     let onCancelExtraction: () -> Void
@@ -260,9 +296,11 @@ struct NXGameOptionsView: View {
     @State private var options: NXBuildOptions
     @State private var showingExtractionFolderPicker = false
 
-    init(game: NXGameRecord, inspectionReport: String?, extractionProgress: String?, isExtracting: Bool, onCancelExtraction: @escaping () -> Void, keyStatus: String, hasHeaderKey: Bool, onInspect: @escaping () -> Void, onExtract: @escaping (URL) -> Void, onSave: @escaping (NXBuildOptions) -> Void) {
+    init(game: NXGameRecord, inspectionReport: String?, inspectionProgress: String?, isInspecting: Bool, extractionProgress: String?, isExtracting: Bool, onCancelExtraction: @escaping () -> Void, keyStatus: String, hasHeaderKey: Bool, onInspect: @escaping () -> Void, onExtract: @escaping (URL) -> Void, onSave: @escaping (NXBuildOptions) -> Void) {
         self.game = game
         self.inspectionReport = inspectionReport
+        self.inspectionProgress = inspectionProgress
+        self.isInspecting = isInspecting
         self.extractionProgress = extractionProgress
         self.isExtracting = isExtracting
         self.onCancelExtraction = onCancelExtraction
@@ -286,7 +324,8 @@ struct NXGameOptionsView: View {
                 }
                 GroupBox("Package inspection") {
                     VStack(alignment: .leading, spacing: 10) {
-                        Button(game.importKind == .extractedDump ? "Inspect folder" : "Inspect package", action: onInspect).buttonStyle(.borderedProminent).disabled(game.importKind == .component)
+                        Button(game.importKind == .extractedDump ? "Inspect folder" : "Inspect package", action: onInspect).buttonStyle(.borderedProminent).disabled(game.importKind == .component || isInspecting)
+                        if isInspecting { ProgressView(inspectionProgress ?? "Inspecting…") }
                         if let inspectionReport { Text(inspectionReport).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
                         else { Text("No inspection report yet.").font(.footnote).foregroundStyle(.secondary) }
                     }
@@ -379,7 +418,7 @@ struct NXGameLibraryView: View {
                     List {
                         ForEach(library.games) { game in
                             NavigationLink {
-                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], extractionProgress: library.extractionProgress, isExtracting: library.isExtracting, onCancelExtraction: { library.cancelExtraction() }, keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game, keyStore: keyStore) }, onExtract: { library.extractRomFS(game, keyStore: keyStore, into: $0) }) { library.updateOptions(for: game, $0) }
+                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], inspectionProgress: library.inspectionProgress, isInspecting: library.isInspecting, extractionProgress: library.extractionProgress, isExtracting: library.isExtracting, onCancelExtraction: { library.cancelExtraction() }, keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game, keyStore: keyStore) }, onExtract: { library.extractRomFS(game, keyStore: keyStore, into: $0) }) { library.updateOptions(for: game, $0) }
                             } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(game.title).font(.headline)
