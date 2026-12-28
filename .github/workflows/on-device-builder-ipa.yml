@@ -74,8 +74,10 @@ permissions:
   contents: read
 
 concurrency:
+  # Never cancel a production IPA build because a later validation commit lands.
+  # Queue builds so each result remains attributable to its exact source revision.
   group: nxnative-on-device-builder-ipa-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
