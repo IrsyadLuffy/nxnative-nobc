@@ -10,14 +10,17 @@ enum NXNCAIVFCDescriptorParser {
         var dataRegion: Region { levels[levels.count - 1] }
     }
     enum ParseError: LocalizedError {
-        case invalidSize, invalidMagic, invalidMasterHashSize, invalidLevelCount
+        case invalidSize, invalidMagic(Data), invalidMasterHashSize(UInt32), invalidLevelCount(UInt32)
         case invalidBlockSize(Int), invalidRegion(Int), overlappingRegions, insufficientParentHashes(Int)
         var errorDescription: String? {
             switch self {
             case .invalidSize: return "The IVFC descriptor must be exactly 0xF8 bytes."
-            case .invalidMagic: return "The RomFS integrity descriptor does not contain the IVFC magic."
-            case .invalidMasterHashSize: return "The IVFC master hash must be 32 bytes."
-            case .invalidLevelCount: return "The IVFC descriptor must contain between 2 and 6 levels."
+            case .invalidMagic(let bytes):
+                return "The RomFS integrity descriptor magic is invalid (first bytes: " + bytes.map { String(format: "%02X", $0) }.joined() + ")."
+            case .invalidMasterHashSize(let value):
+                return "The IVFC master-hash size is \(value) bytes; this reader currently requires 32."
+            case .invalidLevelCount(let value):
+                return "The IVFC level-count field is \(value); this reader currently accepts 2 through 6."
             case .invalidBlockSize(let i): return "The IVFC level \(i) has an unsupported block-size exponent."
             case .invalidRegion(let i): return "The IVFC level \(i) has an invalid or out-of-section range."
             case .overlappingRegions: return "IVFC level regions overlap."
@@ -28,12 +31,14 @@ enum NXNCAIVFCDescriptorParser {
 
     static func parse(hashData: Data, sectionSize: UInt64) throws -> Descriptor {
         guard hashData.count == 0xF8 else { throw ParseError.invalidSize }
-        guard hashData.prefix(4) == Data("IVFC".utf8) else { throw ParseError.invalidMagic }
+        guard hashData.prefix(4) == Data("IVFC".utf8) else {
+            throw ParseError.invalidMagic(hashData.prefix(4))
+        }
         let version = u32(hashData, 4)
         let masterHashSize = u32(hashData, 8)
         let count = u32(hashData, 12)
-        guard masterHashSize == 32 else { throw ParseError.invalidMasterHashSize }
-        guard (2...6).contains(count) else { throw ParseError.invalidLevelCount }
+        guard masterHashSize == 32 else { throw ParseError.invalidMasterHashSize(masterHashSize) }
+        guard (2...6).contains(count) else { throw ParseError.invalidLevelCount(count) }
         var levels: [Region] = []
         // LibHac models the master hash as virtual level 0; the on-disk IVFC
         // level headers therefore number LevelCount - 1.
