@@ -43,7 +43,7 @@ private func makeIVFCHeader(filesystemType: UInt8 = 0, encryptionType: UInt8 = 3
     data.replaceSubrange(0..<4, with: Data("IVFC".utf8))
     put32(0x00020000, &data, 4)
     put32(32, &data, 8)
-    put32(2, &data, 12)
+    put32(3, &data, 12)
     put64(0, &data, 16)
     put64(32, &data, 24)
     put32(5, &data, 32)
