@@ -42,7 +42,7 @@ final class NXBuilderKeyStore: ObservableObject {
 
     /// Decrypts and validates NCA headers from package entries without extracting content.
     /// Header key material remains private to this in-memory store.
-    func inspectNCAEntries(sourceURL: URL, entries: [NXPackageInspector.Entry]) -> [String] {
+    nonisolated static func inspectNCAEntries(sourceURL: URL, entries: [NXPackageInspector.Entry], parsedKeys: [NXKeyFileParser.ParsedKey]) -> [String] {
         let ncaEntries = entries.filter { $0.name.lowercased().hasSuffix(".nca") }
         guard !ncaEntries.isEmpty else { return [] }
         return ncaEntries.map { entry in
@@ -83,7 +83,7 @@ final class NXBuilderKeyStore: ObservableObject {
 
     /// Authenticates and enumerates PFS0 files inside supported NCA sections.
     /// Package bytes are streamed from bounded entry views; key material stays in memory.
-    func inspectAuthenticatedPFS0Entries(sourceURL: URL, entries: [NXPackageInspector.Entry]) -> [String] {
+    nonisolated static func inspectAuthenticatedPFS0Entries(sourceURL: URL, entries: [NXPackageInspector.Entry], parsedKeys: [NXKeyFileParser.ParsedKey]) -> [String] {
         let ncaEntries = entries.filter { $0.name.lowercased().hasSuffix(".nca") }
         guard !ncaEntries.isEmpty else { return [] }
 
