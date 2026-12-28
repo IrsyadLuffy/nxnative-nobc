@@ -110,7 +110,7 @@ final class NXBuilderKeyStore: ObservableObject {
                     let titleResolver = try tickets.isEmpty ? nil : NXTicketTitleKeyResolver(
                         tickets: tickets, keySet: keySet, revision: revision
                     )
-                    var rows = ["Authenticated filesystem inspection — \\(item.name)"]
+                    var rows = ["Authenticated filesystem inspection — \(item.name)"]
                     for section in header.sections {
                         guard let fsHeader = headersByIndex[section.index] else { continue }
                         do {
@@ -119,14 +119,14 @@ final class NXBuilderKeyStore: ObservableObject {
                                 : nil
                             if fsHeader.fileSystemType == NXNCAFileSystemHeaderParser.FileSystemType.romFS.rawValue {
                                 let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey)
-                                rows.append("section \\(section.index): authenticated RomFS — \\(filesystem.directory.directories.count) directories, \\(filesystem.fileCount) files")
-                                for file in filesystem.directory.files { rows.append("  \\(file.path) — \\(file.size) bytes") }
+                                rows.append("section \(section.index): authenticated RomFS — \(filesystem.directory.directories.count) directories, \(filesystem.fileCount) files")
+                                for file in filesystem.directory.files { rows.append("  \(file.path) — \(file.size) bytes") }
                             } else {
                                 let filesystem = try NXNCASectionAccess.openAuthenticatedPFS0(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey)
-                                rows.append("section \\(section.index): authenticated PFS0 — \\(filesystem.entryCount) files")
-                                for file in filesystem.directory.entries { rows.append("  \\(file.name) — \\(file.size) bytes") }
+                                rows.append("section \(section.index): authenticated PFS0 — \(filesystem.entryCount) files")
+                                for file in filesystem.directory.entries { rows.append("  \(file.name) — \(file.size) bytes") }
                             }
-                        } catch { rows.append("section \\(section.index): not enumerated — \\(error.localizedDescription)") }
+                        } catch { rows.append("section \(section.index): not enumerated — \(error.localizedDescription)") }
                     }
                     return rows
                 } catch {
@@ -182,7 +182,7 @@ final class NXBuilderKeyStore: ObservableObject {
                     progress(item.name, ncaIndex + 1, ncaItems.count, path, completed, total)
                 }
                 if shouldCancel() { throw CancellationError() }
-                extracted.append("\\(item.name) · section \\(section.index) · \\(filesystem.fileCount) files")
+                extracted.append("\(item.name) · section \(section.index) · \(filesystem.fileCount) files")
             }
         }
         guard !extracted.isEmpty else {
