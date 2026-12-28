@@ -130,7 +130,6 @@ private func runTests() throws {
 do {
     try runTests()
 } catch {
-    fputs("FAIL: NCA section access tests: \(error)
-", stderr)
+    fputs("FAIL: NCA section access tests: \(error)\n", stderr)
     exit(1)
 }
