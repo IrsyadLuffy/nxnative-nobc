@@ -21,6 +21,14 @@ enum NXNCAFileSystemHeaderParser {
         let reserved: Data
         let raw: Data
 
+        /// The eight raw bytes at FS-header offsets 0x140...0x147 form the
+        /// section CTR upper counter. LibHac/hactool write these bytes in reverse
+        /// order into AES counter bytes 0...7; the CTR reader accepts that value
+        /// as a big-endian UInt64, so interpret the raw field as little-endian.
+        var sectionCounter: UInt64 {
+            UInt64(generation) | (UInt64(secureValue) << 32)
+        }
+
         var knownFileSystemType: FileSystemType? { FileSystemType(rawValue: fileSystemType) }
         var knownHashType: HashType? { HashType(rawValue: hashType) }
         var knownEncryptionType: EncryptionType? { EncryptionType(rawValue: encryptionType) }
