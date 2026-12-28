@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 @main
 struct NXNativeBuilderApp: App {
@@ -54,7 +55,7 @@ struct NXBuilderKeysView: View {
                 }
             }
             .navigationTitle("Keys")
-            .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.plainText, .text, .data], allowsMultipleSelection: false) { result in
+            .fileImporter(isPresented: $showingImporter, allowedContentTypes: [UTType(filenameExtension: "keys", conformingTo: .data) ?? .data, .plainText, .text], allowsMultipleSelection: false) { result in
                 switch result {
                 case .success(let urls):
                     if let url = urls.first { store.importKeys(from: url) }
