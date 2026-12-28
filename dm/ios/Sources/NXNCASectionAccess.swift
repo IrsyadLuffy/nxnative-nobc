@@ -101,7 +101,7 @@ enum NXNCASectionAccess {
         ncaEntry: NXPackageEntryByteSource,
         section: NXNCAHeaderInspector.Section,
         filesystemHeader: NXNCAFileSystemHeaderParser.FileSystemHeader,
-        sectionKey: Data? = nil,
+        sectionKey: Data? = nil
     ) throws -> NXNCAAuthenticatedRomFS {
         let descriptor = try validateRomFS(section: section, filesystemHeader: filesystemHeader)
         guard section.startOffset <= ncaEntry.entrySize,
