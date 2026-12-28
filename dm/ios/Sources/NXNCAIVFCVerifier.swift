@@ -29,7 +29,7 @@ final class NXNCAIVFCVerifier {
         guard offset <= last.size, UInt64(length) <= last.size - offset else { throw VerificationError.invalidRange }
         if length == 0 { return Data() }
         // Validate the complete digest chain before returning any requested bytes.
-        try verifyLevel(0)
+        try verifyLevel(descriptor.levels.count - 1)
         var out = Data(); out.reserveCapacity(length)
         let blockSize = last.blockSize
         let end = offset + UInt64(length)
