@@ -116,7 +116,7 @@ enum NXNCASectionAccess {
         case NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue:
             guard let sectionKey else { throw AccessError.missingSectionKey }
             let ctrReader = try NXNCASectionCTRReader(entry: sectionEntry, key: sectionKey,
-                upperCounter: ctrUpperCounter, sectionStartOffset: section.startOffset)
+                upperCounter: filesystemHeader.sectionCounter, sectionStartOffset: section.startOffset)
             readSection = { offset, length in try ctrReader.read(offset: offset, length: length) }
         default:
             throw AccessError.unsupportedEncryptionType(filesystemHeader.encryptionType)
@@ -148,7 +148,7 @@ enum NXNCASectionAccess {
             guard let sectionKey else { throw AccessError.missingSectionKey }
             let ctrReader = try NXNCASectionCTRReader(
                 entry: sectionEntry, key: sectionKey,
-                upperCounter: ctrUpperCounter, sectionStartOffset: section.startOffset
+                upperCounter: filesystemHeader.sectionCounter, sectionStartOffset: section.startOffset
             )
             readSection = { offset, length in try ctrReader.read(offset: offset, length: length) }
         default:
