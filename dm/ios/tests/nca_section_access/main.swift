@@ -30,7 +30,7 @@ private func makeHeader(
         fileSystemType: filesystemType, hashType: hashType,
         encryptionType: encryptionType, metadataHashType: metadataHashType,
         hashData: hashData, patchInfo: Data(repeating: 0, count: 0x40),
-        generation: 0, secureValue: 0,
+        generation: 0x04030201, secureValue: 0x08070605,
         sparseInfo: Data(repeating: 0, count: 0x30),
         compressionInfo: Data(repeating: 0, count: 0x28),
         metadataHashDataInfo: Data(repeating: 0, count: 0x30),
@@ -54,7 +54,7 @@ private func makeIVFCHeader(filesystemType: UInt8 = 0, encryptionType: UInt8 = 3
         sectionIndex: 0, version: 2, fileSystemType: filesystemType,
         hashType: 3, encryptionType: encryptionType, metadataHashType: 0,
         hashData: data, patchInfo: Data(repeating: 0, count: 0x40),
-        generation: 0, secureValue: 0, sparseInfo: Data(repeating: 0, count: 0x30),
+        generation: 0x04030201, secureValue: 0x08070605, sparseInfo: Data(repeating: 0, count: 0x30),
         compressionInfo: Data(repeating: 0, count: 0x28),
         metadataHashDataInfo: Data(repeating: 0, count: 0x30),
         reserved: Data(repeating: 0, count: 0x30), raw: Data(repeating: 0, count: 0x200)
@@ -66,11 +66,11 @@ private func runTests() throws {
         filesystemType: 1, hashType: 2, encryptionType: 3
     )
     let header = makeHeader()
-    let descriptor = try NXNCASectionAccess.validate(section: section, filesystemHeader: header)
+    let descriptor = try NXNCASectionAccess.validate(section: section, filesystemHeader: header)\n    guard header.sectionCounter == 0x0807060504030201 else { throw SectionAccessTestError.assertion }
     let romSection = NXNCAHeaderInspector.Section(index: 0, startOffset: 0xC00, size: 64, filesystemType: 0, hashType: 3, encryptionType: 3)
     let romHeader = makeIVFCHeader()
     let romDescriptor = try NXNCASectionAccess.validateRomFS(section: romSection, filesystemHeader: romHeader)
-    guard romDescriptor.levels.count == 2, romDescriptor.dataRegion.offset == 32 else { throw SectionAccessTestError.assertion }
+    guard romHeader.sectionCounter == 0x0807060504030201,\n          romDescriptor.levels.count == 2, romDescriptor.dataRegion.offset == 32 else { throw SectionAccessTestError.assertion }
     try expectError { _ = try NXNCASectionAccess.validateRomFS(section: section, filesystemHeader: header) }
     guard descriptor.blockSize == 32,
           descriptor.hashTableRegion.size == 32,
