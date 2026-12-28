@@ -3,9 +3,8 @@ import Foundation
 /// Opens only the currently implemented NCA section combination:
 /// PartitionFS + hierarchical SHA-256 + ordinary AES-CTR.
 ///
-/// The caller must supply a section key and the AES-CTR upper counter obtained
-/// from its separately verified key/counter path. This coordinator does not
-/// guess key slots, counters, CTR-Ex parameters, or unsupported storage modes.
+/// The caller supplies a section key. The authenticated filesystem header
+/// provides the CTR upper counter; unsupported crypto modes remain fail-closed.
 enum NXNCASectionAccess {
     enum AccessError: LocalizedError {
         case sectionNotPresent(Int)
@@ -103,7 +102,6 @@ enum NXNCASectionAccess {
         section: NXNCAHeaderInspector.Section,
         filesystemHeader: NXNCAFileSystemHeaderParser.FileSystemHeader,
         sectionKey: Data? = nil,
-        ctrUpperCounter: UInt64 = 0
     ) throws -> NXNCAAuthenticatedRomFS {
         let descriptor = try validateRomFS(section: section, filesystemHeader: filesystemHeader)
         guard section.startOffset <= ncaEntry.entrySize,
@@ -125,14 +123,13 @@ enum NXNCASectionAccess {
     }
 
     /// Opens an authenticated PFS0 view for plaintext or ordinary AES-CTR sections.
-    /// Plaintext sections are read directly; AES-CTR sections require an explicitly
-    /// resolved content key and counter. Unsupported modes remain fail-closed.
+    /// Plaintext sections are read directly; AES-CTR uses the authenticated FS-header
+    /// counter and an explicitly resolved content key. Unsupported modes fail closed.
     static func openAuthenticatedPFS0(
         ncaEntry: NXPackageEntryByteSource,
         section: NXNCAHeaderInspector.Section,
         filesystemHeader: NXNCAFileSystemHeaderParser.FileSystemHeader,
-        sectionKey: Data? = nil,
-        ctrUpperCounter: UInt64 = 0
+        sectionKey: Data? = nil
     ) throws -> NXNCAAuthenticatedPFS0 {
         let descriptor = try validate(section: section, filesystemHeader: filesystemHeader)
         guard section.startOffset <= ncaEntry.entrySize,
