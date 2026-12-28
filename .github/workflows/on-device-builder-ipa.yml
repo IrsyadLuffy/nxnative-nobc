@@ -8,7 +8,7 @@ on:
         description: "Choose the macOS runner for this build"
         required: true
         type: choice
-        default: macos-26
+        default: macos-26-intel
         options:
           - macos-26
           - macos-26-intel
@@ -82,7 +82,7 @@ concurrency:
 jobs:
   build:
     name: Build integrated NXNative iOS IPA
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 60
     steps:
       - name: Check out repository
@@ -115,7 +115,7 @@ jobs:
           "$INSTALL_ROOT/bin/xcodegen" --version
       - name: Verify selected macOS runner
         env:
-          SELECTED_RUNNER: ${{ inputs.runner || 'macos-26' }}
+          SELECTED_RUNNER: ${{ inputs.runner || 'macos-26-intel' }}
         run: |
           set -euo pipefail
           echo "Selected runner: $SELECTED_RUNNER"
