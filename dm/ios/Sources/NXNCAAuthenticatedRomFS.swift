@@ -15,11 +15,11 @@ final class NXNCAAuthenticatedRomFS {
     }
     let header: NXRomFSHeaderParser.Header
     let directory: NXRomFSDirectoryParser.Result
-    private let verifier: NXNCAHierarchicalSHA256Verifier
+    private let verifier: NXNCAIVFCVerifier
 
-    init(descriptor: NXNCAHierarchicalSHA256DescriptorParser.Descriptor,
-         readSection: @escaping NXNCAHierarchicalSHA256Verifier.SectionRead) throws {
-        let verifier = NXNCAHierarchicalSHA256Verifier(descriptor: descriptor, readSection: readSection)
+    init(descriptor: NXNCAIVFCDescriptorParser.Descriptor,
+         readSection: @escaping NXNCAIVFCVerifier.SectionRead) throws {
+        let verifier = NXNCAIVFCVerifier(descriptor: descriptor, readSection: readSection)
         self.verifier = verifier
         let parsedHeader = try NXRomFSHeaderParser.parse(sectionDataSize: descriptor.dataRegion.size) { offset, length in
             try verifier.readVerified(offset: offset, length: length)
