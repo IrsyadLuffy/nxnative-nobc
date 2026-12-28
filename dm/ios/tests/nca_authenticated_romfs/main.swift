@@ -78,6 +78,19 @@ private func makeFixture() throws -> Fixture {
     return Fixture(descriptor: descriptor, section: section, fileBytes: fileBytes)
 }
 private func runTests() throws {
+    // Diagnostic regression: preserve the actual IVFC level-count value so
+    // device reports identify the malformed/misread descriptor field.
+    var invalidCountDescriptor = Data(repeating: 0, count: 0xF8)
+    invalidCountDescriptor.replaceSubrange(0..<4, with: Data("IVFC".utf8))
+    put32(32, &invalidCountDescriptor, 8)
+    put32(7, &invalidCountDescriptor, 12)
+    do {
+        _ = try NXNCAIVFCDescriptorParser.parse(hashData: invalidCountDescriptor, sectionSize: 0x1000)
+        throw AuthRomFSTestError.assertion
+    } catch let error as NXNCAIVFCDescriptorParser.ParseError {
+        guard error.localizedDescription.contains("7") else { throw AuthRomFSTestError.assertion }
+    }
+
     let fixture = try makeFixture()
     var mutableSection = fixture.section
     let fs = try NXNCAAuthenticatedRomFS(descriptor: fixture.descriptor, readSection: { offset, length in
