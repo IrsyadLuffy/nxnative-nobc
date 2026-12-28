@@ -101,7 +101,6 @@ private func runFileSystemHeaderTests() throws {
 do {
     try runFileSystemHeaderTests()
 } catch {
-    fputs("FAIL: NCA filesystem-header parser tests: \(error)
-", stderr)
+    fputs("FAIL: NCA filesystem-header parser tests: \(error)\n", stderr)
     exit(1)
 }
