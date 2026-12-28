@@ -35,7 +35,9 @@ enum NXNCAIVFCDescriptorParser {
         guard masterHashSize == 32 else { throw ParseError.invalidMasterHashSize }
         guard (2...6).contains(count) else { throw ParseError.invalidLevelCount }
         var levels: [Region] = []
-        for i in 0..<Int(count) {
+        // LibHac models the master hash as virtual level 0; the on-disk IVFC
+        // level headers therefore number LevelCount - 1.
+        for i in 0..<(Int(count) - 1) {
             let base = 16 + i * 24
             let offset = u64(hashData, base)
             let size = u64(hashData, base + 8)
