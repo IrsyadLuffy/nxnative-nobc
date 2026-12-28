@@ -83,12 +83,12 @@ private func runTests() throws {
     var invalidCountDescriptor = Data(repeating: 0, count: 0xF8)
     invalidCountDescriptor.replaceSubrange(0..<4, with: Data("IVFC".utf8))
     put32(32, &invalidCountDescriptor, 8)
-    put32(7, &invalidCountDescriptor, 12)
+    put32(8, &invalidCountDescriptor, 12)
     do {
         _ = try NXNCAIVFCDescriptorParser.parse(hashData: invalidCountDescriptor, sectionSize: 0x1000)
         throw AuthRomFSTestError.assertion
     } catch let error as NXNCAIVFCDescriptorParser.ParseError {
-        guard error.localizedDescription.contains("7") else { throw AuthRomFSTestError.assertion }
+        guard error.localizedDescription.contains("8") else { throw AuthRomFSTestError.assertion }
     }
 
     let fixture = try makeFixture()
