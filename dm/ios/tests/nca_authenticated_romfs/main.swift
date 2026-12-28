@@ -66,7 +66,7 @@ private func makeFixture() throws -> Fixture {
     raw.replaceSubrange(0..<4, with: Data("IVFC".utf8))
     put32(0x00020000, &raw, 4)
     put32(32, &raw, 8)
-    put32(2, &raw, 12)
+    put32(3, &raw, 12)
     put64(0, &raw, 16)
     put64(32, &raw, 24)
     put32(5, &raw, 32)
