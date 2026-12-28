@@ -43,7 +43,8 @@ private func runFileSystemHeaderTests() throws {
           report.headers[0].knownFileSystemType == .romFS,
           report.headers[0].knownHashType == .hierarchicalSHA256,
           report.headers[0].knownEncryptionType == .aesCTR,
-          report.headers[0].generation == 7, report.headers[0].secureValue == 9,\n          report.headers[0].sectionCounter == 0x0000000900000007,
+          report.headers[0].generation == 7, report.headers[0].secureValue == 9,
+          report.headers[0].sectionCounter == 0x0000000900000007,
           report.headers[0].hashData.count == 0xF8,
           report.headers[0].patchInfo.count == 0x40,
           report.headers[0].sparseInfo.count == 0x30,
@@ -100,6 +101,7 @@ private func runFileSystemHeaderTests() throws {
 do {
     try runFileSystemHeaderTests()
 } catch {
-    fputs("FAIL: NCA filesystem-header parser tests: \(error)\n", stderr)
+    fputs("FAIL: NCA filesystem-header parser tests: \(error)
+", stderr)
     exit(1)
 }
