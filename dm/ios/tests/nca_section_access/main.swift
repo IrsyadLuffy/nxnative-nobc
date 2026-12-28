@@ -66,11 +66,13 @@ private func runTests() throws {
         filesystemType: 1, hashType: 2, encryptionType: 3
     )
     let header = makeHeader()
-    let descriptor = try NXNCASectionAccess.validate(section: section, filesystemHeader: header)\n    guard header.sectionCounter == 0x0807060504030201 else { throw SectionAccessTestError.assertion }
+    let descriptor = try NXNCASectionAccess.validate(section: section, filesystemHeader: header)
+    guard header.sectionCounter == 0x0807060504030201 else { throw SectionAccessTestError.assertion }
     let romSection = NXNCAHeaderInspector.Section(index: 0, startOffset: 0xC00, size: 64, filesystemType: 0, hashType: 3, encryptionType: 3)
     let romHeader = makeIVFCHeader()
     let romDescriptor = try NXNCASectionAccess.validateRomFS(section: romSection, filesystemHeader: romHeader)
-    guard romHeader.sectionCounter == 0x0807060504030201,\n          romDescriptor.levels.count == 2, romDescriptor.dataRegion.offset == 32 else { throw SectionAccessTestError.assertion }
+    guard romHeader.sectionCounter == 0x0807060504030201,
+          romDescriptor.levels.count == 2, romDescriptor.dataRegion.offset == 32 else { throw SectionAccessTestError.assertion }
     try expectError { _ = try NXNCASectionAccess.validateRomFS(section: section, filesystemHeader: header) }
     guard descriptor.blockSize == 32,
           descriptor.hashTableRegion.size == 32,
@@ -128,6 +130,7 @@ private func runTests() throws {
 do {
     try runTests()
 } catch {
-    fputs("FAIL: NCA section access tests: \(error)\n", stderr)
+    fputs("FAIL: NCA section access tests: \(error)
+", stderr)
     exit(1)
 }
