@@ -21,6 +21,8 @@ targets:
       - path: ../../Sources/NXNCAFileSystemHeaderParser.swift
       - path: ../../Sources/NXNCAHierarchicalSHA256DescriptorParser.swift
       - path: ../../Sources/NXNCAHierarchicalSHA256Verifier.swift
+      - path: ../../Sources/NXNCAIVFCDescriptorParser.swift
+      - path: ../../Sources/NXNCAIVFCVerifier.swift
       - path: ../../Sources/NXNCASectionCTRReader.swift
       - path: ../../Sources/NXNCAAuthenticatedPFS0.swift
       - path: ../../Sources/NXNCAAuthenticatedRomFS.swift
