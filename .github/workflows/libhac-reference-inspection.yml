@@ -6,6 +6,13 @@ on:
     branches: [on-device-builder]
     paths:
       - ".github/workflows/libhac-reference-inspection.yml"
+      - "dm/ios/Sources/NXNCAHierarchicalSHA256DescriptorParser.swift"
+      - "dm/ios/Sources/NXNCAHierarchicalSHA256Verifier.swift"
+      - "dm/ios/Sources/NXNCASectionCTRReader.swift"
+      - "dm/ios/Sources/NXNCASectionAccess.swift"
+      - "dm/ios/tests/nca_sha256_descriptor/**"
+      - "dm/ios/tests/nca_sha256_verifier/**"
+      - "dm/ios/tests/nca_section_ctr_reader/**"
 
 permissions:
   contents: read
@@ -45,7 +52,7 @@ jobs:
             while IFS= read -r -d '' file; do
               echo "--- $file"
               strings -a "$file" 2>/dev/null |
-                grep -Ei 'github\.com|LibHac|KeySet|ExternalKeyReader|CanOpenSection|Ticket|SourceLink|\.cs$' |
+                grep -Ei 'github\\.com|LibHac|KeySet|ExternalKeyReader|CanOpenSection|Ticket|SourceLink|\\.cs$' |
                 head -n 250 || true
             done
       - name: Install .NET 10 SDK for ILSpy
