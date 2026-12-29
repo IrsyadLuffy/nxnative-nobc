@@ -52,6 +52,40 @@ expect(result.manifest.segments.allSatisfy { $0.hashVerified }, "all segment has
 expect(result.manifest.bssSize == 0x20 && !result.manifest.isRelocated && !result.manifest.isRunnable,
        "manifest marks image as unrelocated and non-runnable")
 
+// Exercise the public parse-and-assemble path using a complete synthetic NSO0 file.
+var nsoPackage = package
+var nsoHeader = Data(repeating: 0, count: Int(NXNSOHeaderParser.headerSize))
+nsoHeader.replaceSubrange(0..<4, with: NXNSOHeaderParser.magic)
+func put32(_ value: UInt32, at offset: Int, in data: inout Data) {
+    for index in 0..<4 { data[offset + index] = UInt8((value >> UInt32(index * 8)) & 0xff) }
+}
+put32(1, at: 4, in: &nsoHeader)
+put32(0x38, at: 0x0c, in: &nsoHeader) // SHA-256 present for all three segments.
+let metadata: [(Int, UInt32, UInt32, UInt32, Data)] = [
+    (0x10, 0x100, 0, UInt32(text.count), text),
+    (0x20, 0x140, 0x1000, UInt32(rodata.count), rodata),
+    (0x30, 0x180, 0x2000, UInt32(dataSegment.count), dataSegment)
+]
+for (offset, fileOffset, memoryOffset, size, bytes) in metadata {
+    put32(fileOffset, at: offset, in: &nsoHeader)
+    put32(memoryOffset, at: offset + 4, in: &nsoHeader)
+    put32(size, at: offset + 8, in: &nsoHeader)
+    let digest = hash(bytes)
+    let hashOffset = 0xA0 + ((offset - 0x10) / 0x10) * 0x20
+    nsoHeader.replaceSubrange(hashOffset..<(hashOffset + digest.count), with: digest)
+}
+put32(0x20, at: 0x3c, in: &nsoHeader)
+nsoPackage.replaceSubrange(0..<nsoHeader.count, with: nsoHeader)
+let parsedSourceURL = root.appendingPathComponent("complete-synthetic.nso")
+try nsoPackage.write(to: parsedSourceURL)
+let parsedSource = try NXFileByteSource(url: parsedSourceURL, maximumReadSize: 1024)
+let parsedResult = try NXNSOImageAssembler.parseAndAssemble(
+    from: parsedSource, to: root.appendingPathComponent("parsed-memory-image.bin")
+)
+expect(parsedResult.manifest.buildID == String(repeating: "00", count: 32),
+       "parse-and-assemble preserves NSO build ID")
+expect(parsedResult.manifest.imageSize == 0x2024, "parse-and-assemble uses parsed segment and BSS sizes")
+
 var smallLimits = NXNSOImageAssembler.Limits()
 smallLimits.maximumImageBytes = 0x1000
 do {
