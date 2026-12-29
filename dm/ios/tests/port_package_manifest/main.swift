@@ -25,7 +25,11 @@ try manifest.validateForLaunch(.library)
 try manifest.validateForLaunch(.standaloneIPA)
 
 let decoded = try NXPortPackageManifest.decode(manifest.encoded())
-expect(decoded == manifest, "manifest round-trip")
+var normalizedDecoded = decoded
+normalizedDecoded.createdAt = manifest.createdAt
+expect(normalizedDecoded == manifest, "manifest fields round-trip")
+expect(abs(decoded.createdAt.timeIntervalSince(manifest.createdAt)) < 0.002,
+       "manifest timestamp preserved within fractional-second precision")
 
 func rejects(_ path: String) -> Bool {
     var candidate = manifest
