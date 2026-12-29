@@ -24,8 +24,15 @@ func rejects(_ d: Data, _ message: String) {
 }
 
 let d = fixture()
-print("fixture bytes=\(d.count), declared=\(UInt32(d[0x18]) | (UInt32(d[0x19]) << 8) | (UInt32(d[0x1a]) << 16) | (UInt32(d[0x1b]) << 24))")
-let h = try NXNROHeaderParser.parse(d)
+let declared = UInt32(d[0x18]) | (UInt32(d[0x19]) << 8) | (UInt32(d[0x1a]) << 16) | (UInt32(d[0x1b]) << 24)
+fputs("NRO fixture diagnostic: bytes=\(d.count), declared=\(declared)\n", stderr)
+let h: NXNROHeaderParser.Header
+do {
+    h = try NXNROHeaderParser.parse(d)
+} catch {
+    fputs("NRO initial parse error: \(error); actual=\(d.count), declared=\(declared)\n", stderr)
+    throw error
+}
 expect(h.fileSize == 0x200, "declared file size")
 expect(h.text.fileOffset == 0x80 && h.text.memoryOffset == 0 && h.text.size == 0x100, "text segment")
 expect(h.roData.fileOffset == 0x180 && h.roData.memoryOffset == 0x1000 && h.roData.size == 0x40, "rodata segment")
