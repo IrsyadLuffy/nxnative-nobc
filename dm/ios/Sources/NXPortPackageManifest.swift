@@ -109,14 +109,31 @@ struct NXPortPackageManifest: Codable, Equatable, Identifiable {
 
     func encoded(prettyPrinted: Bool = true) throws -> Data {
         let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var container = encoder.singleValueContainer()
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            try container.encode(formatter.string(from: date))
+        }
         encoder.outputFormatting = prettyPrinted ? [.prettyPrinted, .sortedKeys] : []
         return try encoder.encode(self)
     }
 
     static func decode(_ data: Data) throws -> NXPortPackageManifest {
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            let value = try container.decode(String.self)
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            guard let date = formatter.date(from: value) else {
+                throw DecodingError.dataCorruptedError(
+                    in: container,
+                    debugDescription: "Invalid fractional ISO-8601 manifest date."
+                )
+            }
+            return date
+        }
         let manifest = try decoder.decode(Self.self, from: data)
         guard manifest.schemaVersion == currentSchemaVersion else {
             throw ManifestError.unsupportedSchema(manifest.schemaVersion)
