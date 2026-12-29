@@ -215,6 +215,19 @@ final class NXGameLibrary: ObservableObject {
                     state: .succeeded,
                     detail: "Authenticated RomFS content extracted."
                 )
+                let inventory = try NXNativeModuleInventory.scan(directory: destinationDirectory)
+                let inventoryEncoder = JSONEncoder()
+                inventoryEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                let inventoryData = try inventoryEncoder.encode(inventory)
+                let inventoryURL = manifestURL.deletingLastPathComponent()
+                    .appendingPathComponent("module-inventory.json")
+                try inventoryData.write(to: inventoryURL, options: .atomic)
+                try Self.updatePortManifest(
+                    at: manifestURL,
+                    stage: "moduleInventory",
+                    state: .succeeded,
+                    detail: "Scanned \\(inventory.scannedFileCount) files; found \\(inventory.candidateCount) executable-format candidates."
+                )
                 await MainActor.run {
                     self?.inspectionReports[game.id] = "Authenticated RomFS extraction complete\n" + results.joined(separator: "\n")
                     self?.isExtracting = false
