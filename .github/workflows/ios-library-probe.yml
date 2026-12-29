@@ -7,6 +7,7 @@ on:
     paths:
       - "dm/ios/Sources/GameLibrary.swift"
       - "dm/ios/Sources/NXPortPackageManifest.swift"
+      - "dm/ios/tests/port_package_manifest/**"
       - "dm/ios/Sources/NXPackageInspector.swift"
       - "dm/ios/Sources/NXFileByteSource.swift"
       - "dm/ios/Sources/NXPackageEntryByteSource.swift"
@@ -52,6 +53,11 @@ jobs:
             dm/ios
             .github/workflows
           sparse-checkout-cone-mode: true
+      - name: Run Port Package manifest tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXPortPackageManifest.swift dm/ios/tests/port_package_manifest/main.swift -o "$RUNNER_TEMP/port-package-manifest-tests"
+          "$RUNNER_TEMP/port-package-manifest-tests"
       - name: Run synthetic package parser tests
         run: |
           set -euo pipefail
