@@ -17,8 +17,8 @@ let match = try NXLZ4BlockDecoder.decode(Data([0x32, 97, 98, 99, 3, 0]), expecte
 expect(match == Data("abcabcabc".utf8), "overlapping back-reference")
 
 // Extended literal length.
-let extended = try NXLZ4BlockDecoder.decode(Data([0xf0, 5, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116]), expectedOutputSize: 22)
-expect(extended.count == 22, "extended literal length")
+let extended = try NXLZ4BlockDecoder.decode(Data([0xf0, 5, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116]), expectedOutputSize: 20)
+expect(extended.count == 20, "extended literal length")
 
 rejects(Data([0x10, 97, 1]), size: 5, "truncated offset")
 rejects(Data([0x10, 97, 0, 0]), size: 5, "zero match offset")
