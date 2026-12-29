@@ -10,7 +10,10 @@ enum NXNSOHeaderParser {
         var fileOffset: UInt64
         var memoryOffset: UInt64
         var storedSize: UInt64
+        var fileSize: UInt64
         var isCompressed: Bool
+        var hasHash: Bool
+        var usesZstd: Bool
     }
 
     struct Header: Codable, Equatable {
@@ -29,6 +32,7 @@ enum NXNSOHeaderParser {
         case truncated
         case badMagic
         case unsupportedFlags(UInt32)
+        case compressedSizeExceedsOutput(String)
         case invalidSegment(String)
         case outOfBounds(String)
         case integerOverflow
@@ -38,6 +42,7 @@ enum NXNSOHeaderParser {
             case .truncated: return "NSO header is truncated."
             case .badMagic: return "File does not contain an NSO0 header."
             case .unsupportedFlags(let flags): return String(format: "NSO flags 0x%08X contain unsupported bits.", flags)
+            case .compressedSizeExceedsOutput(let name): return "NSO \\(name) compressed size exceeds its output size."
             case .invalidSegment(let name): return "NSO \(name) segment metadata is invalid."
             case .outOfBounds(let name): return "NSO \(name) segment extends beyond the file."
             case .integerOverflow: return "NSO header arithmetic overflow."
@@ -53,31 +58,39 @@ enum NXNSOHeaderParser {
             let b = data[offset..<(offset + 4)]
             return b.enumerated().reduce(UInt32(0)) { $0 | (UInt32($1.element) << UInt32($1.offset * 8)) }
         }
-        func segment(_ offset: Int, compressed: Bool) -> Segment {
-            Segment(
+        func segment(_ index: Int) -> Segment {
+            let offset = 0x10 + index * 0x10
+            let compressed = flags & (UInt32(1) << UInt32(index)) != 0
+            let outputSize = UInt64(u32(offset + 8))
+            let compressedSize = UInt64(u32(0x60 + index * 4))
+            return Segment(
                 fileOffset: UInt64(u32(offset)),
                 memoryOffset: UInt64(u32(offset + 4)),
-                storedSize: UInt64(u32(offset + 8)),
-                isCompressed: compressed
+                storedSize: outputSize,
+                fileSize: compressed ? compressedSize : outputSize,
+                isCompressed: compressed,
+                hasHash: flags & (UInt32(1) << UInt32(index + 3)) != 0,
+                usesZstd: compressed && flags & 0x80 != 0
             )
         }
 
         let version = u32(4)
         let flags = u32(0x0c)
-        guard flags & ~UInt32(0x7) == 0 else { throw ParseError.unsupportedFlags(flags) }
-        let text = segment(0x10, compressed: flags & 1 != 0)
-        let ro = segment(0x20, compressed: flags & 2 != 0)
-        let dataSegment = segment(0x30, compressed: flags & 4 != 0)
+        guard flags & ~UInt32(0xBF) == 0 else { throw ParseError.unsupportedFlags(flags) }
+        let text = segment(0)
+        let ro = segment(1)
+        let dataSegment = segment(2)
         let bss = UInt64(u32(0x3c))
         let moduleBytes = data[0x40..<0x60].prefix { $0 != 0 }
         let moduleName = String(decoding: moduleBytes, as: UTF8.self)
         let buildID = data[0x60..<0x80].map { String(format: "%02x", $0) }.joined()
 
         for (name, item) in [("text", text), ("rodata", ro), ("data", dataSegment)] {
-            guard item.storedSize > 0, item.memoryOffset % 0x1000 == 0 else {
+            guard item.storedSize > 0, item.fileSize > 0, item.memoryOffset % 0x1000 == 0 else {
                 throw ParseError.invalidSegment(name)
             }
-            let end = item.fileOffset.addingReportingOverflow(item.storedSize)
+            guard !item.isCompressed || item.fileSize <= item.storedSize else { throw ParseError.compressedSizeExceedsOutput(name) }
+            let end = item.fileOffset.addingReportingOverflow(item.fileSize)
             guard !end.overflow else { throw ParseError.integerOverflow }
             guard end.partialValue <= fileSize else { throw ParseError.outOfBounds(name) }
         }
