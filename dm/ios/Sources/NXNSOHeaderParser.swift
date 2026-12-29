@@ -4,6 +4,8 @@ import Foundation
 /// Offsets and sizes are validated against the supplied file length before use.
 enum NXNSOHeaderParser {
     static let headerSize: UInt64 = 0x100
+    static let horizonMaximumSegmentSize: UInt64 = 0x7FFF_FFFF
+    static let maximumLZ4ExpansionRatio: UInt64 = 255
     static let magic = Data([0x4e, 0x53, 0x4f, 0x30]) // NSO0
 
     struct Segment: Codable, Equatable {
@@ -33,6 +35,11 @@ enum NXNSOHeaderParser {
         case badMagic
         case unsupportedFlags(UInt32)
         case invalidSegment(String)
+        case segmentTooLarge(String)
+        case compressedSizeInvalid(String)
+        case overlappingSegments(String)
+        case textNotAtZero
+        case imageSpanTooLarge
         case outOfBounds(String)
         case integerOverflow
 
@@ -42,6 +49,11 @@ enum NXNSOHeaderParser {
             case .badMagic: return "File does not contain an NSO0 header."
             case .unsupportedFlags(let flags): return String(format: "NSO flags 0x%08X contain unsupported bits.", flags)
             case .invalidSegment(let name): return "NSO \(name) segment metadata is invalid."
+            case .segmentTooLarge(let name): return "NSO \(name) segment exceeds Horizon's 2 GiB loading limit."
+            case .compressedSizeInvalid(let name): return "NSO \(name) compressed input size or LZ4 expansion ratio is invalid."
+            case .overlappingSegments(let name): return "NSO \(name) segment overlaps the preceding segment."
+            case .textNotAtZero: return "NSO text segment must begin at memory offset zero."
+            case .imageSpanTooLarge: return "NSO memory image span exceeds the safe LZ4 expansion bound."
             case .outOfBounds(let name): return "NSO \(name) segment extends beyond the file."
             case .integerOverflow: return "NSO header arithmetic overflow."
             }
@@ -83,13 +95,38 @@ enum NXNSOHeaderParser {
         let bss = UInt64(u32(0x3c))
         let buildID = data[0x40..<0x60].map { String(format: "%02x", $0) }.joined()
 
-        for (name, item) in [("text", text), ("rodata", ro), ("data", dataSegment)] {
+        let segments = [("text", text), ("rodata", ro), ("data", dataSegment)]
+        guard text.memoryOffset == 0 else { throw ParseError.textNotAtZero }
+        var previousMemoryEnd: UInt64 = 0
+        for (index, (name, item)) in segments.enumerated() {
             guard item.storedSize > 0, item.fileSize > 0, item.memoryOffset % 0x1000 == 0 else {
                 throw ParseError.invalidSegment(name)
             }
-            let end = item.fileOffset.addingReportingOverflow(item.fileSize)
-            guard !end.overflow else { throw ParseError.integerOverflow }
-            guard end.partialValue <= fileSize else { throw ParseError.outOfBounds(name) }
+            guard item.storedSize <= horizonMaximumSegmentSize else {
+                throw ParseError.segmentTooLarge(name)
+            }
+            if item.isCompressed {
+                guard item.fileSize <= item.storedSize else { throw ParseError.compressedSizeInvalid(name) }
+                if !item.usesZstd {
+                    let maximum = item.fileSize.multipliedReportingOverflow(by: maximumLZ4ExpansionRatio)
+                    guard !maximum.overflow, item.storedSize <= maximum.partialValue else {
+                        throw ParseError.compressedSizeInvalid(name)
+                    }
+                }
+            }
+            let fileEnd = item.fileOffset.addingReportingOverflow(item.fileSize)
+            guard !fileEnd.overflow else { throw ParseError.integerOverflow }
+            guard fileEnd.partialValue <= fileSize else { throw ParseError.outOfBounds(name) }
+            let memoryEnd = item.memoryOffset.addingReportingOverflow(item.storedSize)
+            guard !memoryEnd.overflow else { throw ParseError.integerOverflow }
+            if index > 0 && item.memoryOffset < previousMemoryEnd {
+                throw ParseError.overlappingSegments(name)
+            }
+            previousMemoryEnd = memoryEnd.partialValue
+        }
+        let maximumSpan = fileSize.multipliedReportingOverflow(by: maximumLZ4ExpansionRatio)
+        guard !maximumSpan.overflow, previousMemoryEnd <= maximumSpan.partialValue else {
+            throw ParseError.imageSpanTooLarge
         }
 
         return Header(version: version, flags: flags, text: text, roData: ro, data: dataSegment,
