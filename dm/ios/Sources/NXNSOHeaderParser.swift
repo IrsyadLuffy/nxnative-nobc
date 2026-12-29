@@ -23,7 +23,6 @@ enum NXNSOHeaderParser {
         var roData: Segment
         var data: Segment
         var bssSize: UInt64
-        var moduleName: String
         var buildID: String
         var fileSize: UInt64
     }
@@ -81,9 +80,7 @@ enum NXNSOHeaderParser {
         let ro = segment(1)
         let dataSegment = segment(2)
         let bss = UInt64(u32(0x3c))
-        let moduleBytes = data[0x40..<0x60].prefix { $0 != 0 }
-        let moduleName = String(decoding: moduleBytes, as: UTF8.self)
-        let buildID = data[0x60..<0x80].map { String(format: "%02x", $0) }.joined()
+        let buildID = data[0x40..<0x60].map { String(format: "%02x", $0) }.joined()
 
         for (name, item) in [("text", text), ("rodata", ro), ("data", dataSegment)] {
             guard item.storedSize > 0, item.fileSize > 0, item.memoryOffset % 0x1000 == 0 else {
@@ -96,6 +93,6 @@ enum NXNSOHeaderParser {
         }
 
         return Header(version: version, flags: flags, text: text, roData: ro, data: dataSegment,
-                      bssSize: bss, moduleName: moduleName, buildID: buildID, fileSize: fileSize)
+                      bssSize: bss, buildID: buildID, fileSize: fileSize)
     }
 }
