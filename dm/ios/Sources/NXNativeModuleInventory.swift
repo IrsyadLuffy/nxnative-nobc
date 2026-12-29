@@ -33,7 +33,6 @@ enum NXNativeModuleInventory {
             switch self {
             case .invalidRoot: return "The extracted content directory is unavailable."
             case .unsafePath(let path): return "Unsafe relative path encountered: \(path)"
-            case .fileTooLarge(let path): return "Module candidate exceeds the inspection limit: \(path)"
             }
         }
     }
