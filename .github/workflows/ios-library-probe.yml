@@ -9,6 +9,8 @@ on:
       - "dm/ios/Sources/NXPortPackageManifest.swift"
       - "dm/ios/Sources/NXNativeModuleInventory.swift"
       - "dm/ios/Sources/NXNSOHeaderParser.swift"
+      - "dm/ios/Sources/NXLZ4BlockDecoder.swift"
+      - "dm/ios/tests/lz4_block_decoder/**"
       - "dm/ios/tests/nso_header_parser/**"
       - "dm/ios/tests/native_module_inventory/**"
       - "dm/ios/tests/port_package_manifest/**"
@@ -57,6 +59,11 @@ jobs:
             dm/ios
             .github/workflows
           sparse-checkout-cone-mode: true
+      - name: Run LZ4 block decoder tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXLZ4BlockDecoder.swift dm/ios/tests/lz4_block_decoder/main.swift -o "$RUNNER_TEMP/lz4-block-decoder-tests"
+          "$RUNNER_TEMP/lz4-block-decoder-tests"
       - name: Run NSO header parser tests
         run: |
           set -euo pipefail
