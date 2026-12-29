@@ -142,6 +142,12 @@ final class NXGameLibrary: ObservableObject {
                     + (authenticatedRows.isEmpty ? [] : ["Authenticated filesystem directory inspection"] + authenticatedRows)
                 ).joined(separator: "\n")
                 try Data(text.utf8).write(to: workspace.appendingPathComponent("survey/package-inspection.txt"), options: .atomic)
+                try Self.updatePortManifest(
+                    at: workspace.appendingPathComponent("port-package.json"),
+                    stage: "packageInspection",
+                    state: .succeeded,
+                    detail: "Package structure and NCA survey completed."
+                )
                 await MainActor.run {
                     self?.inspectionReports[game.id] = text
                     if let index = self?.games.firstIndex(where: { $0.id == game.id }) {
@@ -154,6 +160,12 @@ final class NXGameLibrary: ObservableObject {
                 }
             } catch {
                 let message = error.localizedDescription
+                try? Self.updatePortManifest(
+                    at: workspace.appendingPathComponent("port-package.json"),
+                    stage: "packageInspection",
+                    state: .failed,
+                    detail: message
+                )
                 await MainActor.run {
                     self?.errorMessage = "Package inspection failed: " + message
                     self?.isInspecting = false
@@ -234,6 +246,18 @@ final class NXGameLibrary: ObservableObject {
         } catch {
             errorMessage = "Could not remove input: \(error.localizedDescription)"
         }
+    }
+
+    nonisolated private static func updatePortManifest(
+        at url: URL,
+        stage: String,
+        state: NXPortPackageManifest.StageState,
+        detail: String
+    ) throws {
+        let data = try Data(contentsOf: url)
+        var manifest = try NXPortPackageManifest.decode(data)
+        manifest.stages[stage] = .init(state: state, detail: detail)
+        try manifest.encoded().write(to: url, options: .atomic)
     }
 
     private func createWorkspace(for game: NXGameRecord) throws {
