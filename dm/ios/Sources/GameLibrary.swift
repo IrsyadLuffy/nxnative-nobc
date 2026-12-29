@@ -226,7 +226,7 @@ final class NXGameLibrary: ObservableObject {
                     at: manifestURL,
                     stage: "moduleInventory",
                     state: .succeeded,
-                    detail: "Scanned \\(inventory.scannedFileCount) files; found \\(inventory.candidateCount) executable-format candidates."
+                    detail: "Scanned \(inventory.scannedFileCount) files; found \(inventory.candidateCount) executable-format candidates."
                 )
                 await MainActor.run {
                     self?.inspectionReports[game.id] = "Authenticated filesystem extraction complete\n" + extraction.reports.joined(separator: "\n")
