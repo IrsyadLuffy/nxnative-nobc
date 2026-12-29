@@ -31,7 +31,6 @@ enum NXNSOHeaderParser {
         case truncated
         case badMagic
         case unsupportedFlags(UInt32)
-        case compressedSizeExceedsOutput(String)
         case invalidSegment(String)
         case outOfBounds(String)
         case integerOverflow
@@ -41,7 +40,6 @@ enum NXNSOHeaderParser {
             case .truncated: return "NSO header is truncated."
             case .badMagic: return "File does not contain an NSO0 header."
             case .unsupportedFlags(let flags): return String(format: "NSO flags 0x%08X contain unsupported bits.", flags)
-            case .compressedSizeExceedsOutput(let name): return "NSO \\(name) compressed size exceeds its output size."
             case .invalidSegment(let name): return "NSO \(name) segment metadata is invalid."
             case .outOfBounds(let name): return "NSO \(name) segment extends beyond the file."
             case .integerOverflow: return "NSO header arithmetic overflow."
@@ -86,7 +84,6 @@ enum NXNSOHeaderParser {
             guard item.storedSize > 0, item.fileSize > 0, item.memoryOffset % 0x1000 == 0 else {
                 throw ParseError.invalidSegment(name)
             }
-            guard !item.isCompressed || item.fileSize <= item.storedSize else { throw ParseError.compressedSizeExceedsOutput(name) }
             let end = item.fileOffset.addingReportingOverflow(item.fileSize)
             guard !end.overflow else { throw ParseError.integerOverflow }
             guard end.partialValue <= fileSize else { throw ParseError.outOfBounds(name) }
