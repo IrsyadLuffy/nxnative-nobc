@@ -176,10 +176,10 @@ final class NXGameLibrary: ObservableObject {
         }
     }
 
-    func extractRomFS(_ game: NXGameRecord, keyStore: NXBuilderKeyStore, into destinationDirectory: URL) {
+    func extractAuthenticatedFileSystems(_ game: NXGameRecord, keyStore: NXBuilderKeyStore, into destinationDirectory: URL) {
         guard !isExtracting else { return }
         guard game.importKind == .gamePackage || game.importKind == .extractedDump else {
-            errorMessage = "Authenticated RomFS extraction requires an NSP, XCI, or extracted game folder."
+            errorMessage = "Authenticated filesystem extraction requires an NSP, XCI, or extracted game folder."
             return
         }
         let source = importsURL.appendingPathComponent(game.sourceFilename)
@@ -194,7 +194,7 @@ final class NXGameLibrary: ObservableObject {
                 let report = game.importKind == .extractedDump
                     ? try NXPackageInspector.inspectDirectory(url: source)
                     : try NXPackageInspector.inspect(url: source, format: game.sourceExtension)
-                let results = try NXBuilderKeyStore.extractAuthenticatedRomFS(
+                let results = try NXBuilderKeyStore.extractAuthenticatedFileSystems(
                     sourceURL: source, entries: report.entries, parsedKeys: keys,
                     into: destinationDirectory, shouldCancel: { Task.isCancelled }
                 ) { nca, index, count, path, completed, total in
@@ -207,13 +207,13 @@ final class NXGameLibrary: ObservableObject {
                     at: manifestURL,
                     stage: "filesystemAuthentication",
                     state: .succeeded,
-                    detail: "Authenticated RomFS extraction completed: " + results.joined(separator: "; ")
+                    detail: "Authenticated PFS0/RomFS extraction completed: " + results.joined(separator: "; ")
                 )
                 try Self.updatePortManifest(
                     at: manifestURL,
                     stage: "contentExtraction",
                     state: .succeeded,
-                    detail: "Authenticated RomFS content extracted."
+                    detail: "Authenticated PFS0/RomFS content extracted."
                 )
                 let inventory = try NXNativeModuleInventory.scan(directory: destinationDirectory)
                 let inventoryEncoder = JSONEncoder()
@@ -229,7 +229,7 @@ final class NXGameLibrary: ObservableObject {
                     detail: "Scanned \\(inventory.scannedFileCount) files; found \\(inventory.candidateCount) executable-format candidates."
                 )
                 await MainActor.run {
-                    self?.inspectionReports[game.id] = "Authenticated RomFS extraction complete\n" + results.joined(separator: "\n")
+                    self?.inspectionReports[game.id] = "Authenticated filesystem extraction complete\n" + results.joined(separator: "\n")
                     self?.isExtracting = false
                     self?.extractionProgress = nil
                     self?.extractionTask = nil
@@ -248,7 +248,7 @@ final class NXGameLibrary: ObservableObject {
                     detail: error.localizedDescription
                 )
                 await MainActor.run {
-                    self?.errorMessage = "RomFS extraction failed: " + error.localizedDescription
+                    self?.errorMessage = "Authenticated filesystem extraction failed: " + error.localizedDescription
                     self?.isExtracting = false
                     self?.extractionProgress = nil
                     self?.extractionTask = nil
@@ -412,12 +412,12 @@ struct NXGameOptionsView: View {
                         else { Text("No inspection report yet.").font(.footnote).foregroundStyle(.secondary) }
                     }
                 }
-                GroupBox("Verified RomFS extraction") {
+                GroupBox("Verified PFS0/RomFS extraction") {
                     VStack(alignment: .leading, spacing: 10) {
                         if let extractionProgress { Text(extractionProgress).font(.footnote).textSelection(.enabled) }
                         HStack {
                             Button { showingExtractionFolderPicker = true } label: {
-                                Label("Extract authenticated RomFS to Files…", systemImage: "folder.badge.arrow.down")
+                                Label("Extract authenticated PFS0/RomFS to Files…", systemImage: "folder.badge.arrow.down")
                             }
                             .buttonStyle(.borderedProminent)
                             .disabled(game.importKind == .component || isExtracting)
@@ -500,7 +500,7 @@ struct NXGameLibraryView: View {
                     List {
                         ForEach(library.games) { game in
                             NavigationLink {
-                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], inspectionProgress: library.inspectionProgress, isInspecting: library.isInspecting, extractionProgress: library.extractionProgress, isExtracting: library.isExtracting, onCancelExtraction: { library.cancelExtraction() }, keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game, keyStore: keyStore) }, onExtract: { library.extractRomFS(game, keyStore: keyStore, into: $0) }) { library.updateOptions(for: game, $0) }
+                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], inspectionProgress: library.inspectionProgress, isInspecting: library.isInspecting, extractionProgress: library.extractionProgress, isExtracting: library.isExtracting, onCancelExtraction: { library.cancelExtraction() }, keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game, keyStore: keyStore) }, onExtract: { library.extractAuthenticatedFileSystems(game, keyStore: keyStore, into: $0) }) { library.updateOptions(for: game, $0) }
                             } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(game.title).font(.headline)
