@@ -81,7 +81,7 @@ jobs:
       - name: Run NRO header parser tests
         run: |
           set -euo pipefail
-          swiftc dm/ios/Sources/NXNROHeaderParser.swift dm/ios/tests/nro_header_parser/main.swift -o "$RUNNER_TEMP/nro-header-parser-tests"
+          swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXNROHeaderParser.swift dm/ios/tests/nro_header_parser/main.swift -o "$RUNNER_TEMP/nro-header-parser-tests"
           "$RUNNER_TEMP/nro-header-parser-tests"
       - name: Run native module inventory tests
         run: |
