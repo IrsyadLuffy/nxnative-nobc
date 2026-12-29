@@ -89,7 +89,23 @@ private func runTests() throws {
         let damaged = try makeReader(fixture, section: corrupt)
         _ = try damaged.read(entryIndex: 0, offset: 0, length: fixture.fileBytes.count)
     }
-    print("PASS: authenticated PFS0 tests (verified directory, verified file bytes, EOF, bounds, tamper rejection)")
+    let temporaryRoot = FileManager.default.temporaryDirectory
+        .appendingPathComponent("nxnative-pfs0-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: temporaryRoot, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: temporaryRoot) }
+    let extracted = temporaryRoot.appendingPathComponent("extracted", isDirectory: true)
+    try fs.extractAll(to: extracted)
+    let extractedBytes = try Data(contentsOf: extracted.appendingPathComponent("file.bin"))
+    guard extractedBytes == fixture.fileBytes else { throw AuthPFS0TestError.assertion }
+
+    let cancelled = temporaryRoot.appendingPathComponent("cancelled", isDirectory: true)
+    try expectError {
+        try fs.extractAll(to: cancelled, shouldCancel: { true })
+    }
+    guard !FileManager.default.fileExists(atPath: cancelled.path) else {
+        throw AuthPFS0TestError.assertion
+    }
+    print("PASS: authenticated PFS0 tests (verified directory, verified file bytes, EOF, bounds, tamper rejection, extraction, cancellation cleanup)")
 }
 do {
     try runTests()
