@@ -1,7 +1,7 @@
 import Foundation
 
 func expect(_ value: Bool, _ message: String) {
-    if !value { fputs("FAIL: \(message)\\n", stderr); exit(1) }
+    if !value { fputs("FAIL: \(message)\n", stderr); exit(1) }
 }
 
 let memory = NXHorizonGuestMemory(maximumMappedBytes: 0x2000)
