@@ -26,10 +26,11 @@ expect(header.data.storedSize == 0x20 && header.data.isCompressed, "data segment
 expect(header.bssSize == 0x300, "bss")
 expect(header.buildID == String(repeating: "00", count: 32), "build ID offset")
 
-// Valid LZ4 streams can be slightly larger than their decoded output.
+// Valid incompressible LZ4 streams can be slightly larger than decoded output.
 var incompressible = bytes
 put32(0x90, 0x60, &incompressible)
-mustReject(incompressible, size: 0x200, "compressed input larger than decoded size")
+let incompressibleHeader = try NXNSOHeaderParser.parse(incompressible, fileSize: 0x200)
+expect(incompressibleHeader.text.fileSize == 0x90, "compressed input may exceed decoded size")
 
 func mustReject(_ data: Data, size: UInt64, _ label: String) {
     do { _ = try NXNSOHeaderParser.parse(data, fileSize: size); fatalError("accepted \(label)") }
