@@ -16,7 +16,7 @@ func fixture() -> Data {
     put32(0x180, 0x28, &d); put32(0x40, 0x2c, &d)
     put32(0x1c0, 0x30, &d); put32(0x20, 0x34, &d)
     put32(0x30, 0x38, &d); put32(0x20, 4, &d)
-    d.replaceSubrange(0x60..<0x68, with: Data("testmod".utf8))
+    // 0x60..<0x80 is reserved/loader metadata, not a module-name string.
     return d
 }
 func rejects(_ d: Data, _ message: String) {
@@ -37,7 +37,7 @@ expect(h.fileSize == 0x200, "declared file size")
 expect(h.text.fileOffset == 0x80 && h.text.memoryOffset == 0 && h.text.size == 0x100, "text segment")
 expect(h.roData.fileOffset == 0x180 && h.roData.memoryOffset == 0x1000 && h.roData.size == 0x40, "rodata segment")
 expect(h.data.fileOffset == 0x1c0 && h.data.memoryOffset == 0x2000 && h.data.size == 0x20, "data segment")
-expect(h.bssSize == 0x30 && h.moduleName == "testmod", "metadata")
+expect(h.bssSize == 0x30 && h.reservedMetadata == Data(repeating: 0, count: 0x20), "reserved metadata")
 expect(h.mod0Offset == 0x20, "MOD0 offset")
 
 var badMagic = d; badMagic[0x10] = 0; rejects(badMagic, "bad magic")
