@@ -8,7 +8,7 @@ func expect(_ condition: @autoclosure () -> Bool, _ message: String) {
 }
 
 let successfulStages = Dictionary(uniqueKeysWithValues: [
-    "packageInspection", "filesystemAuthentication", "moduleRewrite",
+    "packageInspection", "filesystemAuthentication", "contentExtraction", "moduleRewrite",
     "shaderTranslation", "runtimeAssembly"
 ].map { ($0, NXPortPackageManifest.Stage(state: .succeeded)) })
 
