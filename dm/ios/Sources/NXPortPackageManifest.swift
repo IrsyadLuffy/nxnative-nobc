@@ -128,7 +128,7 @@ struct NXPortPackageManifest: Codable, Equatable, Identifiable {
         let components = path.split(separator: "/", omittingEmptySubsequences: false)
         guard !path.isEmpty, !path.hasPrefix("/"),
               components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
-              !path.contains("\\\\"),
+              !path.contains("\\"),
               !path.unicodeScalars.contains(where: { $0.value == 0 || $0.value < 0x20 }) else {
             throw ManifestError.invalidRelativePath(path)
         }
