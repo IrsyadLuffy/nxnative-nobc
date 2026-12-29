@@ -184,6 +184,8 @@ final class NXGameLibrary: ObservableObject {
         }
         let source = importsURL.appendingPathComponent(game.sourceFilename)
         let keys = keyStore.extractionKeySnapshot()
+        let manifestURL = workspacesURL.appendingPathComponent(game.id, isDirectory: true)
+            .appendingPathComponent("port-package.json")
         isExtracting = true
         extractionProgress = "Preparing extraction…"
         errorMessage = nil
@@ -202,15 +204,13 @@ final class NXGameLibrary: ObservableObject {
                     Task { @MainActor [weak self] in self?.extractionProgress = detail }
                 }
                 try Self.updatePortManifest(
-                    at: workspacesURL.appendingPathComponent(game.id, isDirectory: true)
-                        .appendingPathComponent("port-package.json"),
+                    at: manifestURL,
                     stage: "filesystemAuthentication",
                     state: .succeeded,
                     detail: "Authenticated RomFS extraction completed: " + results.joined(separator: "; ")
                 )
                 try Self.updatePortManifest(
-                    at: workspacesURL.appendingPathComponent(game.id, isDirectory: true)
-                        .appendingPathComponent("port-package.json"),
+                    at: manifestURL,
                     stage: "contentExtraction",
                     state: .succeeded,
                     detail: "Authenticated RomFS content extracted."
@@ -229,8 +229,7 @@ final class NXGameLibrary: ObservableObject {
                 }
             } catch {
                 try? Self.updatePortManifest(
-                    at: workspacesURL.appendingPathComponent(game.id, isDirectory: true)
-                        .appendingPathComponent("port-package.json"),
+                    at: manifestURL,
                     stage: "filesystemAuthentication",
                     state: .failed,
                     detail: error.localizedDescription
