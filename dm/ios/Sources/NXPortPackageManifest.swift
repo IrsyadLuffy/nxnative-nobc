@@ -100,7 +100,7 @@ struct NXPortPackageManifest: Codable, Equatable, Identifiable {
         guard availableLaunchModes.contains(mode) else {
             throw ManifestError.missingRequiredStage(mode.rawValue)
         }
-        for name in ["packageInspection", "filesystemAuthentication", "moduleRewrite", "shaderTranslation", "runtimeAssembly"] {
+        for name in ["packageInspection", "filesystemAuthentication", "contentExtraction", "moduleRewrite", "shaderTranslation", "runtimeAssembly"] {
             guard stages[name]?.state == .succeeded else {
                 throw ManifestError.missingRequiredStage(name)
             }
