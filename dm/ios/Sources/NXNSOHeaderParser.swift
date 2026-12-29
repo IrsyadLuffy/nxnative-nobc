@@ -14,6 +14,7 @@ enum NXNSOHeaderParser {
         var isCompressed: Bool
         var hasHash: Bool
         var usesZstd: Bool
+        var expectedSHA256: Data?
     }
 
     struct Header: Codable, Equatable {
@@ -67,7 +68,9 @@ enum NXNSOHeaderParser {
                 fileSize: compressed ? compressedSize : outputSize,
                 isCompressed: compressed,
                 hasHash: flags & (UInt32(1) << UInt32(index + 3)) != 0,
-                usesZstd: compressed && flags & 0x80 != 0
+                usesZstd: compressed && flags & 0x80 != 0,
+                expectedSHA256: flags & (UInt32(1) << UInt32(index + 3)) != 0
+                    ? data[(0xA0 + index * 0x20)..<(0xC0 + index * 0x20)] : nil
             )
         }
 
