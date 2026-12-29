@@ -8,6 +8,7 @@ on:
       - "dm/ios/Sources/GameLibrary.swift"
       - "dm/ios/Sources/NXNativeModuleInventory.swift"
       - "dm/ios/Sources/NXNSOHeaderParser.swift"
+      - "dm/ios/Sources/NXNROHeaderParser.swift"
       - "dm/ios/Sources/NXLZ4BlockDecoder.swift"
       - "dm/ios/Sources/NXNSOSegmentExtractor.swift"
       - "dm/ios/Sources/NXFileByteSource.swift"
