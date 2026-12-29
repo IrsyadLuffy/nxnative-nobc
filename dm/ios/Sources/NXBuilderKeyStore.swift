@@ -138,9 +138,9 @@ final class NXBuilderKeyStore: ObservableObject {
         }
     }
 
-    /// Extracts each supported authenticated RomFS section into a new child folder
+    /// Extracts each supported authenticated PFS0 or RomFS section into a new child folder
     /// beneath a user-selected directory. Folder names are generated locally, never from package paths.
-    nonisolated static func extractAuthenticatedRomFS(sourceURL: URL, entries: [NXPackageInspector.Entry], parsedKeys: [NXKeyFileParser.ParsedKey], into destinationDirectory: URL, shouldCancel: () -> Bool = { false }, progress: (String, Int, Int, String, UInt64, UInt64) -> Void = { _, _, _, _, _, _ in }) throws -> [String] {
+    nonisolated static func extractAuthenticatedFileSystems(sourceURL: URL, entries: [NXPackageInspector.Entry], parsedKeys: [NXKeyFileParser.ParsedKey], into destinationDirectory: URL, shouldCancel: () -> Bool = { false }, progress: (String, Int, Int, String, UInt64, UInt64) -> Void = { _, _, _, _, _, _ in }) throws -> [String] {
         guard destinationDirectory.isFileURL,
               (try? destinationDirectory.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
             throw NSError(domain: "NXNativeExtraction", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose an existing destination folder."])
@@ -155,7 +155,7 @@ final class NXBuilderKeyStore: ObservableObject {
                 let ticketEntry = try NXPackageInspector.makeByteSource(for: item, parent: parent)
                 return try ticketEntry.read(offset: 0, length: NXTicketMetadataParser.minimumTicketSize)
             }
-        let extractionRoot = destinationDirectory.appendingPathComponent("NXNative-RomFS-" + UUID().uuidString, isDirectory: true)
+        let extractionRoot = destinationDirectory.appendingPathComponent("NXNative-AuthenticatedFS-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: extractionRoot, withIntermediateDirectories: false)
         var completed = false
         defer { if !completed { try? FileManager.default.removeItem(at: extractionRoot) } }
