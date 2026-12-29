@@ -7,6 +7,8 @@ on:
     paths:
       - "dm/ios/Sources/GameLibrary.swift"
       - "dm/ios/Sources/NXPortPackageManifest.swift"
+      - "dm/ios/Sources/NXNativeModuleInventory.swift"
+      - "dm/ios/tests/native_module_inventory/**"
       - "dm/ios/tests/port_package_manifest/**"
       - "dm/ios/Sources/NXPackageInspector.swift"
       - "dm/ios/Sources/NXFileByteSource.swift"
@@ -53,6 +55,11 @@ jobs:
             dm/ios
             .github/workflows
           sparse-checkout-cone-mode: true
+      - name: Run native module inventory tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNativeModuleInventory.swift dm/ios/tests/native_module_inventory/main.swift -o "$RUNNER_TEMP/native-module-inventory-tests"
+          "$RUNNER_TEMP/native-module-inventory-tests"
       - name: Run Port Package manifest tests
         run: |
           set -euo pipefail
