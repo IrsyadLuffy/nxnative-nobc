@@ -59,11 +59,21 @@ enum NXNROHeaderParser {
             UInt32(data[offset]) | (UInt32(data[offset + 1]) << 8)
                 | (UInt32(data[offset + 2]) << 16) | (UInt32(data[offset + 3]) << 24)
         }
-        func segment(_ index: Int) -> Segment {
-            let base = 0x20 + index * 8
-            return Segment(fileOffset: UInt64(u32(base)), memoryOffset: UInt64(u32(base + 4)),
-                           size: UInt64(u32(base + 8)))
+        let textFileOffset = UInt64(u32(0x20)), textSize = UInt64(u32(0x24))
+        let roFileOffset = UInt64(u32(0x28)), roSize = UInt64(u32(0x2c))
+        let dataFileOffset = UInt64(u32(0x30)), dataSize = UInt64(u32(0x34))
+        func alignPage(_ value: UInt64) throws -> UInt64 {
+            let added = value.addingReportingOverflow(0xFFF)
+            guard !added.overflow else { throw ParseError.integerOverflow }
+            return added.partialValue & ~UInt64(0xFFF)
         }
+        let text = Segment(fileOffset: textFileOffset, memoryOffset: 0, size: textSize)
+        let roMemory = try alignPage(textSize)
+        let roEnd = roMemory.addingReportingOverflow(roSize)
+        guard !roEnd.overflow else { throw ParseError.integerOverflow }
+        let dataMemory = try alignPage(roEnd.partialValue)
+        let ro = Segment(fileOffset: roFileOffset, memoryOffset: roMemory, size: roSize)
+        let dataSegment = Segment(fileOffset: dataFileOffset, memoryOffset: dataMemory, size: dataSize)
 
         let declaredSize = UInt64(u32(0x18))
         let actualSize = fileSize ?? UInt64(data.count)
