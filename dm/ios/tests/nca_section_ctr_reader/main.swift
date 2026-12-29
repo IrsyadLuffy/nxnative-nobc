@@ -72,7 +72,30 @@ private func runSectionCTRTests() throws {
         throw SectionCTRTestFailure.assertion
     }
 
-    print("PASS: NCA AES-CTR section reader tests (known-answer, unaligned reads, nonzero section offset, bounds)")
+    // NCA-style section offset vector: 0xC00 / 16 = counter 0xC0.
+    // Keystream blocks are AES-128-ECB(key, upper-IV || 0xC0/0xC1),
+    // independently generated with OpenSSL for this fixed known-answer test.
+    let ncaOffsetPlaintext = hex("00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f")
+    let ncaOffsetStream = hex("90fa826f5ea918061201ea87d0b6f074fdf4c7fa5395473ce27ea8b14f36e16a")
+    let ncaOffsetCiphertext = Data(zip(ncaOffsetPlaintext, ncaOffsetStream).map { $0.0 ^ $0.1 })
+    let ncaOffsetURL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("nxnca-ctr-nca-offset-\\(UUID().uuidString).bin")
+    defer { try? FileManager.default.removeItem(at: ncaOffsetURL) }
+    try ncaOffsetCiphertext.write(to: ncaOffsetURL)
+    let ncaOffsetParent = try NXFileByteSource(url: ncaOffsetURL)
+    let ncaOffsetEntry = try NXPackageEntryByteSource(
+        parent: ncaOffsetParent, offset: 0, size: UInt64(ncaOffsetCiphertext.count)
+    )
+    let ncaOffsetReader = try NXNCASectionCTRReader(
+        entry: ncaOffsetEntry, key: key,
+        upperCounter: 0x0001020304050607, sectionStartOffset: 0xC00
+    )
+    guard try ncaOffsetReader.read(offset: 0, length: 32) == ncaOffsetPlaintext,
+          try ncaOffsetReader.read(offset: 9, length: 17) == ncaOffsetPlaintext.subdata(in: 9..<26) else {
+        throw SectionCTRTestFailure.assertion
+    }
+
+    print("PASS: NCA AES-CTR section reader tests (known-answer, unaligned reads, nonzero section offset, bounds, NCA 0xC00 counter offset)")
 }
 
 do {
