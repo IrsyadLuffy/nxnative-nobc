@@ -106,8 +106,10 @@ enum NXNSOHeaderParser {
                 throw ParseError.segmentTooLarge(name)
             }
             if item.isCompressed {
-                guard item.fileSize <= item.storedSize else { throw ParseError.compressedSizeInvalid(name) }
-                if !item.usesZstd {
+                // LZ4 framing/block overhead can make incompressible input slightly
+                // larger than its decoded segment. Bound expansion only when the
+                // compressed stream is smaller; never require input <= output.
+                if !item.usesZstd && item.fileSize < item.storedSize {
                     let maximum = item.fileSize.multipliedReportingOverflow(by: maximumLZ4ExpansionRatio)
                     guard !maximum.overflow, item.storedSize <= maximum.partialValue else {
                         throw ParseError.compressedSizeInvalid(name)
