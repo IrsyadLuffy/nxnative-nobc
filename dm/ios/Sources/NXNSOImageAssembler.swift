@@ -40,6 +40,8 @@ enum NXNSOImageAssembler {
         case sizeOverflow
         case imageTooLarge
         case invalidSegmentLayout
+        case sourceSizeMismatch
+        case invalidFileLayout
 
         var errorDescription: String? {
             switch self {
@@ -47,8 +49,21 @@ enum NXNSOImageAssembler {
             case .sizeOverflow: return "NSO memory image size arithmetic overflowed."
             case .imageTooLarge: return "NSO memory image exceeds the configured reconstruction limit."
             case .invalidSegmentLayout: return "NSO segments do not form a valid ordered memory image."
+            case .sourceSizeMismatch: return "NSO header file size does not match the current source file."
+            case .invalidFileLayout: return "NSO segment file ranges are invalid or overlap."
             }
         }
+    }
+
+    /// Parses the NSO header from the source and assembles its validated segments.
+    static func parseAndAssemble(
+        from source: NXFileByteSource,
+        to destination: URL,
+        limits: Limits = Limits()
+    ) throws -> Result {
+        let headerBytes = try source.read(offset: 0, length: Int(NXNSOHeaderParser.headerSize))
+        let header = try NXNSOHeaderParser.parse(headerBytes, fileSize: source.fileSize)
+        return try assemble(header: header, from: source, to: destination, limits: limits)
     }
 
     static func assemble(
@@ -62,11 +77,22 @@ enum NXNSOImageAssembler {
             throw AssembleError.invalidDestination
         }
 
+        guard header.fileSize == source.fileSize else { throw AssembleError.sourceSizeMismatch }
+
         let segments: [(String, NXNSOHeaderParser.Segment)] = [
             ("text", header.text), ("rodata", header.roData), ("data", header.data)
         ]
         var previousEnd: UInt64 = 0
+        var previousFileEnd = NXNSOHeaderParser.headerSize
         for (index, (_, segment)) in segments.enumerated() {
+            let fileEnd = segment.fileOffset.addingReportingOverflow(segment.fileSize)
+            guard segment.fileSize > 0, segment.storedSize > 0,
+                  segment.fileOffset >= NXNSOHeaderParser.headerSize,
+                  !fileEnd.overflow, fileEnd.partialValue <= source.fileSize,
+                  segment.fileOffset >= previousFileEnd else {
+                throw AssembleError.invalidFileLayout
+            }
+            previousFileEnd = fileEnd.partialValue
             let end = segment.memoryOffset.addingReportingOverflow(segment.storedSize)
             guard !end.overflow,
                   (index == 0 ? segment.memoryOffset == 0 : segment.memoryOffset >= previousEnd) else {
@@ -101,6 +127,9 @@ enum NXNSOImageAssembler {
                 let extracted = try NXNSOSegmentExtractor.extract(
                     segment: segment, from: source, to: segmentURL, limits: limits.segmentLimits
                 )
+                guard extracted.byteCount == segment.storedSize else {
+                    throw AssembleError.invalidSegmentLayout
+                }
                 try output.seek(toOffset: segment.memoryOffset)
                 let input = try FileHandle(forReadingFrom: segmentURL)
                 do {
