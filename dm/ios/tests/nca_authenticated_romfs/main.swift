@@ -127,7 +127,7 @@ private func runTests() throws {
 
     let treeURL = extractionDirectory.appendingPathComponent("tree", isDirectory: true)
     var progressEvents = 0
-    try fs.extractAll(to: treeURL, chunkSize: 5) { _, _, _, _, _ in progressEvents += 1 }
+    try fs.extractAll(to: treeURL, chunkSize: 5, progress: { _, _, _, _, _ in progressEvents += 1 })
     guard try Data(contentsOf: treeURL.appendingPathComponent("a")) == fixture.fileBytes,
           progressEvents > 0 else {
         throw AuthRomFSTestError.assertion
