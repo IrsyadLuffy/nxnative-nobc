@@ -9,8 +9,9 @@ func put32(_ value: UInt32, _ offset: Int, _ data: inout Data) {
 func fixture() -> Data {
     var d = Data(repeating: 0, count: 0x200)
     d.replaceSubrange(0x10..<0x14, with: Data("NRO0".utf8))
-    put32(0x200, 0x14, &d)
-    put32(0, 0x18, &d)
+    put32(0, 0x14, &d) // NRO format version
+    put32(0x200, 0x18, &d) // Total file size
+    put32(0, 0x1c, &d) // Flags
     put32(0x80, 0x20, &d); put32(0x100, 0x24, &d)
     put32(0x180, 0x28, &d); put32(0x40, 0x2c, &d)
     put32(0x1c0, 0x30, &d); put32(0x20, 0x34, &d)
@@ -23,7 +24,7 @@ func rejects(_ d: Data, _ message: String) {
 }
 
 let d = fixture()
-print("fixture bytes=\(d.count), declared=\(UInt32(d[0x14]) | (UInt32(d[0x15]) << 8) | (UInt32(d[0x16]) << 16) | (UInt32(d[0x17]) << 24))")
+print("fixture bytes=\(d.count), declared=\(UInt32(d[0x18]) | (UInt32(d[0x19]) << 8) | (UInt32(d[0x1a]) << 16) | (UInt32(d[0x1b]) << 24))")
 let h = try NXNROHeaderParser.parse(d)
 expect(h.fileSize == 0x200, "declared file size")
 expect(h.text.fileOffset == 0x80 && h.text.memoryOffset == 0 && h.text.size == 0x100, "text segment")
@@ -33,7 +34,7 @@ expect(h.bssSize == 0x30 && h.moduleName == "testmod", "metadata")
 expect(h.mod0Offset == 0x20, "MOD0 offset")
 
 var badMagic = d; badMagic[0x10] = 0; rejects(badMagic, "bad magic")
-var badSize = d; put32(0x400, 0x14, &badSize); rejects(badSize, "file size beyond EOF")
+var badSize = d; put32(0x400, 0x18, &badSize); rejects(badSize, "file size beyond EOF")
 var badRange = d; put32(0x1f0, 0x30, &badRange); rejects(badRange, "data range beyond file")
 var badMOD0 = d; put32(0x1000, 4, &badMOD0); rejects(badMOD0, "MOD0 outside text")
 print("NRO header parser tests passed.")
