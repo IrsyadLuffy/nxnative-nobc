@@ -40,7 +40,7 @@ enum NXNROHeaderParser {
             switch self {
             case .truncatedHeader: return "NRO header is truncated."
             case .invalidMagic: return "NRO0 magic was not found at offset 0x10."
-            case .invalidFileSize: return "NRO declared file size is invalid."
+            case .invalidFileSize: return "NRO declared file size is invalid (declared size is smaller than the header or larger than the actual file)."
             case .outOfBounds(let name): return "NRO \(name) segment exceeds the file."
             case .invalidSegment(let name): return "NRO \(name) segment metadata is invalid."
             case .overlappingSegments(let name): return "NRO \(name) segment overlaps the previous memory segment."
