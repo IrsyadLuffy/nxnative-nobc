@@ -194,7 +194,7 @@ final class NXGameLibrary: ObservableObject {
                 let report = game.importKind == .extractedDump
                     ? try NXPackageInspector.inspectDirectory(url: source)
                     : try NXPackageInspector.inspect(url: source, format: game.sourceExtension)
-                let results = try NXBuilderKeyStore.extractAuthenticatedFileSystems(
+                let extraction = try NXBuilderKeyStore.extractAuthenticatedFileSystems(
                     sourceURL: source, entries: report.entries, parsedKeys: keys,
                     into: destinationDirectory, shouldCancel: { Task.isCancelled }
                 ) { nca, index, count, path, completed, total in
@@ -207,7 +207,7 @@ final class NXGameLibrary: ObservableObject {
                     at: manifestURL,
                     stage: "filesystemAuthentication",
                     state: .succeeded,
-                    detail: "Authenticated PFS0/RomFS extraction completed: " + results.joined(separator: "; ")
+                    detail: "Authenticated PFS0/RomFS extraction completed: " + extraction.reports.joined(separator: "; ")
                 )
                 try Self.updatePortManifest(
                     at: manifestURL,
@@ -215,7 +215,7 @@ final class NXGameLibrary: ObservableObject {
                     state: .succeeded,
                     detail: "Authenticated PFS0/RomFS content extracted."
                 )
-                let inventory = try NXNativeModuleInventory.scan(directory: destinationDirectory)
+                let inventory = try NXNativeModuleInventory.scan(directory: extraction.directoryURL)
                 let inventoryEncoder = JSONEncoder()
                 inventoryEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
                 let inventoryData = try inventoryEncoder.encode(inventory)
