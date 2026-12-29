@@ -229,7 +229,7 @@ final class NXGameLibrary: ObservableObject {
                     detail: "Scanned \\(inventory.scannedFileCount) files; found \\(inventory.candidateCount) executable-format candidates."
                 )
                 await MainActor.run {
-                    self?.inspectionReports[game.id] = "Authenticated filesystem extraction complete\n" + results.joined(separator: "\n")
+                    self?.inspectionReports[game.id] = "Authenticated filesystem extraction complete\n" + extraction.reports.joined(separator: "\n")
                     self?.isExtracting = false
                     self?.extractionProgress = nil
                     self?.extractionTask = nil
