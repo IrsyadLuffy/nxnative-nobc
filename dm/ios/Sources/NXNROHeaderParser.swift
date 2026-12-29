@@ -75,7 +75,7 @@ enum NXNROHeaderParser {
         let ro = Segment(fileOffset: roFileOffset, memoryOffset: roMemory, size: roSize)
         let dataSegment = Segment(fileOffset: dataFileOffset, memoryOffset: dataMemory, size: dataSize)
 
-        let declaredSize = UInt64(u32(0x14))
+        let declaredSize = UInt64(u32(0x18))
         let actualSize = fileSize ?? UInt64(data.count)
         guard declaredSize >= UInt64(minimumHeaderSize), declaredSize <= actualSize else {
             throw ParseError.invalidFileSize
