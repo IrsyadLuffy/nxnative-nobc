@@ -171,18 +171,36 @@ final class NXBuilderKeyStore: ObservableObject {
             let revision = max(Int(header.keyGeneration) - 1, 0)
             let titleResolver = try tickets.isEmpty ? nil : NXTicketTitleKeyResolver(tickets: tickets, keySet: keySet, revision: revision)
             for section in header.sections {
-                guard let fsHeader = headersByIndex[section.index],
-                      fsHeader.fileSystemType == NXNCAFileSystemHeaderParser.FileSystemType.romFS.rawValue else { continue }
+                guard let fsHeader = headersByIndex[section.index] else { continue }
+                let isRomFS = fsHeader.fileSystemType == NXNCAFileSystemHeaderParser.FileSystemType.romFS.rawValue
+                let isPFS0 = fsHeader.fileSystemType == NXNCAFileSystemHeaderParser.FileSystemType.partitionFS.rawValue
+                guard isRomFS || isPFS0 else { continue }
+
                 let sectionKey: Data? = section.encryptionType == NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue
                     ? try NXNCAContentKeyResolver.resolve(header: header, section: section, keySet: keySet, titleKeyResolver: titleResolver)
                     : nil
-                let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey)
-                let folder = extractionRoot.appendingPathComponent("section-" + String(section.index) + "-" + UUID().uuidString, isDirectory: true)
-                try filesystem.extractAll(to: folder, shouldCancel: shouldCancel) { fileIndex, fileCount, path, completed, total in
-                    progress(item.name, ncaIndex + 1, ncaItems.count, path, completed, total)
+                let folderName = "section-" + String(section.index) + "-" + UUID().uuidString
+                let folder = extractionRoot.appendingPathComponent(folderName, isDirectory: true)
+
+                if isRomFS {
+                    let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(
+                        ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey
+                    )
+                    try filesystem.extractAll(to: folder, shouldCancel: shouldCancel) { fileIndex, fileCount, path, completed, total in
+                        progress(item.name, ncaIndex + 1, ncaItems.count, path, completed, total)
+                    }
+                    if shouldCancel() { throw CancellationError() }
+                    extracted.append("\(item.name) · section \(section.index) · authenticated RomFS · \(filesystem.fileCount) files")
+                } else {
+                    let filesystem = try NXNCASectionAccess.openAuthenticatedPFS0(
+                        ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey
+                    )
+                    try filesystem.extractAll(to: folder, shouldCancel: shouldCancel) { fileIndex, fileCount, path, completed, total in
+                        progress(item.name, ncaIndex + 1, ncaItems.count, path, completed, total)
+                    }
+                    if shouldCancel() { throw CancellationError() }
+                    extracted.append("\(item.name) · section \(section.index) · authenticated PFS0 · \(filesystem.entryCount) files")
                 }
-                if shouldCancel() { throw CancellationError() }
-                extracted.append("\(item.name) · section \(section.index) · \(filesystem.fileCount) files")
             }
         }
         guard !extracted.isEmpty else {
