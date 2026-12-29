@@ -9,6 +9,7 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      - path: Sources/NXPortPackageManifest.swift
       - path: ../../dm/ios/Sources/GameLibrary.swift
       - path: ../../dm/ios/Sources/NXFileByteSource.swift
       - path: ../../dm/ios/Sources/NXPackageEntryByteSource.swift
