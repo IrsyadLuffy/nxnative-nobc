@@ -10,6 +10,7 @@ targets:
       - path: main.swift
       - path: bridge_check.m
       - path: ../../Sources/GameLibrary.swift
+      - path: ../../Sources/NXPortPackageManifest.swift
       - path: ../../Sources/NXFileByteSource.swift
       - path: ../../Sources/NXPackageEntryByteSource.swift
       - path: ../../Sources/NXBuilderKeyStore.swift
