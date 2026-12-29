@@ -28,7 +28,6 @@ enum NXNativeModuleInventory {
     enum InventoryError: LocalizedError {
         case invalidRoot
         case unsafePath(String)
-        case fileTooLarge(String)
 
         var errorDescription: String? {
             switch self {
@@ -40,13 +39,16 @@ enum NXNativeModuleInventory {
     }
 
     static func scan(directory root: URL, maximumHeaderBytes: Int = 0x1000) throws -> Report {
+        guard maximumHeaderBytes >= 4 else { throw InventoryError.invalidRoot }
         var isDirectory: ObjCBool = false
-        guard root.isFileURL, FileManager.default.fileExists(atPath: root.path, isDirectory: &isDirectory),
+        let rootURL = root.standardizedFileURL
+        guard rootURL.isFileURL,
+              FileManager.default.fileExists(atPath: rootURL.path, isDirectory: &isDirectory),
               isDirectory.boolValue else { throw InventoryError.invalidRoot }
 
-        let rootPath = root.standardizedFileURL.path
+        let rootPath = rootURL.path
         guard let enumerator = FileManager.default.enumerator(
-            at: root,
+            at: rootURL,
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey],
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else { throw InventoryError.invalidRoot }
@@ -60,27 +62,31 @@ enum NXNativeModuleInventory {
                 continue
             }
             guard values.isRegularFile == true else { continue }
-            scanned += 1
             let path = url.standardizedFileURL.path
             let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
             guard path.hasPrefix(prefix) else { throw InventoryError.unsafePath(path) }
             let relative = String(path.dropFirst(prefix.count))
-            guard !relative.isEmpty, !relative.split(separator: "/", omittingEmptySubsequences: false).contains(where: { $0 == "." || $0 == ".." || $0.isEmpty }) else {
+            guard !relative.isEmpty,
+                  !relative.split(separator: "/", omittingEmptySubsequences: false)
+                    .contains(where: { $0 == "." || $0 == ".." || $0.isEmpty }) else {
                 throw InventoryError.unsafePath(relative)
             }
             guard let size = values.fileSize, size >= 0 else { continue }
+            scanned += 1
+
+            // Read only the magic bytes needed for format classification. Do not
+            // allocate a fixed 4 KiB buffer for every file in large game dumps.
             let handle = try FileHandle(forReadingFrom: url)
             let header: Data
             do {
-                header = try handle.read(upToCount: maximumHeaderBytes) ?? Data()
+                header = try handle.read(upToCount: min(maximumHeaderBytes, 64)) ?? Data()
                 try handle.close()
             } catch {
                 try? handle.close()
                 throw error
             }
             let format = classify(header)
-            let candidate = format != .unknown
-            if candidate {
+            if format != .unknown {
                 items.append(Item(
                     relativePath: relative,
                     format: format,
@@ -90,7 +96,8 @@ enum NXNativeModuleInventory {
                 ))
             }
         }
-        return Report(scannedFileCount: scanned, candidateCount: items.count, items: items.sorted { $0.relativePath < $1.relativePath })
+        let sorted = items.sorted { $0.relativePath < $1.relativePath }
+        return Report(scannedFileCount: scanned, candidateCount: sorted.count, items: sorted)
     }
 
     static func classify(_ data: Data) -> Format {
