@@ -201,6 +201,20 @@ final class NXGameLibrary: ObservableObject {
                         : "\(nca) · NCA \(index)/\(count) · \(path)"
                     Task { @MainActor [weak self] in self?.extractionProgress = detail }
                 }
+                try Self.updatePortManifest(
+                    at: workspacesURL.appendingPathComponent(game.id, isDirectory: true)
+                        .appendingPathComponent("port-package.json"),
+                    stage: "filesystemAuthentication",
+                    state: .succeeded,
+                    detail: "Authenticated RomFS extraction completed: " + results.joined(separator: "; ")
+                )
+                try Self.updatePortManifest(
+                    at: workspacesURL.appendingPathComponent(game.id, isDirectory: true)
+                        .appendingPathComponent("port-package.json"),
+                    stage: "contentExtraction",
+                    state: .succeeded,
+                    detail: "Authenticated RomFS content extracted."
+                )
                 await MainActor.run {
                     self?.inspectionReports[game.id] = "Authenticated RomFS extraction complete\n" + results.joined(separator: "\n")
                     self?.isExtracting = false
@@ -214,6 +228,13 @@ final class NXGameLibrary: ObservableObject {
                     self?.extractionTask = nil
                 }
             } catch {
+                try? Self.updatePortManifest(
+                    at: workspacesURL.appendingPathComponent(game.id, isDirectory: true)
+                        .appendingPathComponent("port-package.json"),
+                    stage: "filesystemAuthentication",
+                    state: .failed,
+                    detail: error.localizedDescription
+                )
                 await MainActor.run {
                     self?.errorMessage = "RomFS extraction failed: " + error.localizedDescription
                     self?.isExtracting = false
@@ -290,6 +311,7 @@ final class NXGameLibrary: ObservableObject {
             stages: [
                 "packageInspection": .init(),
                 "filesystemAuthentication": .init(),
+                "contentExtraction": .init(),
                 "moduleRewrite": .init(),
                 "shaderTranslation": .init(),
                 "runtimeAssembly": .init()
