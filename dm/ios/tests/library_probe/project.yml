@@ -12,6 +12,7 @@ targets:
       - path: ../../Sources/GameLibrary.swift
       - path: ../../Sources/NXPortPackageManifest.swift
       - path: ../../Sources/NXNativeModuleInventory.swift
+      - path: ../../Sources/NXNSOHeaderParser.swift
       - path: ../../Sources/NXFileByteSource.swift
       - path: ../../Sources/NXPackageEntryByteSource.swift
       - path: ../../Sources/NXBuilderKeyStore.swift
