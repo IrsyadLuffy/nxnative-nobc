@@ -14,6 +14,7 @@ targets:
       - path: ../../Sources/NXNativeModuleInventory.swift
       - path: ../../Sources/NXNSOHeaderParser.swift
       - path: ../../Sources/NXLZ4BlockDecoder.swift
+      - path: ../../Sources/NXNSOSegmentExtractor.swift
       - path: ../../Sources/NXFileByteSource.swift
       - path: ../../Sources/NXPackageEntryByteSource.swift
       - path: ../../Sources/NXBuilderKeyStore.swift
