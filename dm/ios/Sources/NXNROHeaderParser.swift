@@ -80,7 +80,6 @@ enum NXNROHeaderParser {
         guard declaredSize >= UInt64(minimumHeaderSize), declaredSize <= actualSize else {
             throw ParseError.invalidFileSize
         }
-        let text = segment(0), ro = segment(1), dataSegment = segment(2)
         let items = [("text", text), ("rodata", ro), ("data", dataSegment)]
         var memoryEnd: UInt64 = 0
         for (index, (name, item)) in items.enumerated() {
