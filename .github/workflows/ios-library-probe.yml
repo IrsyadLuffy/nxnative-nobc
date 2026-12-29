@@ -9,6 +9,8 @@ on:
       - "dm/ios/Sources/NXPortPackageManifest.swift"
       - "dm/ios/Sources/NXNativeModuleInventory.swift"
       - "dm/ios/Sources/NXNSOHeaderParser.swift"
+      - "dm/ios/Sources/NXNROHeaderParser.swift"
+      - "dm/ios/tests/nro_header_parser/**"
       - "dm/ios/Sources/NXLZ4BlockDecoder.swift"
       - "dm/ios/Sources/NXNSOSegmentExtractor.swift"
       - "dm/ios/tests/nso_segment_extractor/**"
@@ -76,6 +78,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/tests/nso_header_parser/main.swift -o "$RUNNER_TEMP/nso-header-parser-tests"
           "$RUNNER_TEMP/nso-header-parser-tests"
+      - name: Run NRO header parser tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNROHeaderParser.swift dm/ios/tests/nro_header_parser/main.swift -o "$RUNNER_TEMP/nro-header-parser-tests"
+          "$RUNNER_TEMP/nro-header-parser-tests"
       - name: Run native module inventory tests
         run: |
           set -euo pipefail
