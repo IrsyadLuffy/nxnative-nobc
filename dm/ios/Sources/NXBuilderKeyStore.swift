@@ -3,6 +3,10 @@ import SwiftUI
 
 @MainActor
 final class NXBuilderKeyStore: ObservableObject {
+    struct AuthenticatedExtractionResult {
+        let directoryURL: URL
+        let reports: [String]
+    }
     @Published private(set) var keyNames: [String] = []
     @Published private(set) var status = "No key file imported"
     @Published var errorMessage: String?
@@ -140,7 +144,7 @@ final class NXBuilderKeyStore: ObservableObject {
 
     /// Extracts each supported authenticated PFS0 or RomFS section into a new child folder
     /// beneath a user-selected directory. Folder names are generated locally, never from package paths.
-    nonisolated static func extractAuthenticatedFileSystems(sourceURL: URL, entries: [NXPackageInspector.Entry], parsedKeys: [NXKeyFileParser.ParsedKey], into destinationDirectory: URL, shouldCancel: () -> Bool = { false }, progress: (String, Int, Int, String, UInt64, UInt64) -> Void = { _, _, _, _, _, _ in }) throws -> [String] {
+    nonisolated static func extractAuthenticatedFileSystems(sourceURL: URL, entries: [NXPackageInspector.Entry], parsedKeys: [NXKeyFileParser.ParsedKey], into destinationDirectory: URL, shouldCancel: () -> Bool = { false }, progress: (String, Int, Int, String, UInt64, UInt64) -> Void = { _, _, _, _, _, _ in }) throws -> AuthenticatedExtractionResult {
         guard destinationDirectory.isFileURL,
               (try? destinationDirectory.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
             throw NSError(domain: "NXNativeExtraction", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose an existing destination folder."])
@@ -207,7 +211,7 @@ final class NXBuilderKeyStore: ObservableObject {
             throw NSError(domain: "NXNativeExtraction", code: 2, userInfo: [NSLocalizedDescriptionKey: "No supported authenticated PFS0 or RomFS sections were found. Check the imported keys and NCA section formats."])
         }
         completed = true
-        return extracted
+        return AuthenticatedExtractionResult(directoryURL: extractionRoot, reports: extracted)
     }
 
     func clear() {
