@@ -252,6 +252,30 @@ final class NXGameLibrary: ObservableObject {
         ]
         let data = try JSONSerialization.data(withJSONObject: descriptor, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: workspace.appendingPathComponent("workspace.json"), options: .atomic)
+
+        // Keep a versioned port manifest beside the workspace descriptor.
+        // Both the integrated library runtime and standalone IPA exporter use
+        // this single record once their respective stages are complete.
+        let portManifest = NXPortPackageManifest(
+            id: game.id,
+            title: game.title,
+            sourceFormat: game.sourceExtension,
+            contentDirectory: "content",
+            executablePath: "content/main",
+            resourceDirectory: "resources",
+            stages: [
+                "packageInspection": .init(),
+                "filesystemAuthentication": .init(),
+                "moduleRewrite": .init(),
+                "shaderTranslation": .init(),
+                "runtimeAssembly": .init()
+            ],
+            availableLaunchModes: [.library]
+        )
+        try portManifest.encoded().write(
+            to: workspace.appendingPathComponent("port-package.json"),
+            options: .atomic
+        )
     }
 
     private func directorySize(_ url: URL) -> Int64 {
