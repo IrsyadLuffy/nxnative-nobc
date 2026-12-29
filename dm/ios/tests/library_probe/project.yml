@@ -13,6 +13,7 @@ targets:
       - path: ../../Sources/NXPortPackageManifest.swift
       - path: ../../Sources/NXNativeModuleInventory.swift
       - path: ../../Sources/NXNSOHeaderParser.swift
+      - path: ../../Sources/NXNROHeaderParser.swift
       - path: ../../Sources/NXLZ4BlockDecoder.swift
       - path: ../../Sources/NXNSOSegmentExtractor.swift
       - path: ../../Sources/NXFileByteSource.swift
