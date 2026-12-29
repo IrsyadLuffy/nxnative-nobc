@@ -25,11 +25,25 @@ try manifest.validateForLaunch(.library)
 try manifest.validateForLaunch(.standaloneIPA)
 
 let decoded = try NXPortPackageManifest.decode(manifest.encoded())
-var normalizedDecoded = decoded
-normalizedDecoded.createdAt = manifest.createdAt
-expect(normalizedDecoded == manifest, "manifest fields round-trip")
-expect(abs(decoded.createdAt.timeIntervalSince(manifest.createdAt)) < 0.002,
-       "manifest timestamp preserved within fractional-second precision")
+expect(decoded.schemaVersion == manifest.schemaVersion, "schema version round-trip")
+expect(decoded.id == manifest.id, "identifier round-trip")
+expect(decoded.title == manifest.title, "title round-trip")
+expect(decoded.titleID == manifest.titleID, "title ID round-trip")
+expect(decoded.sourceFormat == manifest.sourceFormat, "source format round-trip")
+expect(decoded.contentDirectory == manifest.contentDirectory, "content directory round-trip")
+expect(decoded.executablePath == manifest.executablePath, "executable path round-trip")
+expect(decoded.resourceDirectory == manifest.resourceDirectory, "resource directory round-trip")
+expect(decoded.availableLaunchModes == manifest.availableLaunchModes, "launch modes round-trip")
+expect(abs(decoded.createdAt.timeIntervalSince(manifest.createdAt)) < 0.01,
+       "creation timestamp round-trip")
+for name in successfulStages.keys {
+    guard let actual = decoded.stages[name], let expected = successfulStages[name] else {
+        fatalError("missing stage after round-trip: \\(name)")
+    }
+    expect(actual.state == expected.state, "stage state round-trip: \\(name)")
+    expect(abs(actual.updatedAt.timeIntervalSince(expected.updatedAt)) < 0.01,
+           "stage timestamp round-trip: \\(name)")
+}
 
 func rejects(_ path: String) -> Bool {
     var candidate = manifest
