@@ -7,6 +7,7 @@ on:
       - "builder/ios/**"
       - "dm/ios/Sources/GameLibrary.swift"
       - "dm/ios/Sources/NXNativeModuleInventory.swift"
+      - "dm/ios/Sources/NXNSOHeaderParser.swift"
       - "dm/ios/Sources/NXFileByteSource.swift"
       - "dm/ios/Sources/NXPackageInspector.swift"
       - "dm/ios/Sources/NXKeyFileParser.swift"
