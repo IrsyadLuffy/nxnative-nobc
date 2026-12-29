@@ -28,6 +28,7 @@ enum NXNativeModuleInventory {
     enum InventoryError: LocalizedError {
         case invalidRoot
         case unsafePath(String)
+        case fileTooLarge(String)
 
         var errorDescription: String? {
             switch self {
