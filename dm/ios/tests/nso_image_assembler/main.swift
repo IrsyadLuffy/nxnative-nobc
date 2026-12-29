@@ -62,4 +62,26 @@ do {
 } catch is NXNSOImageAssembler.AssembleError {
     // Expected bounded rejection.
 }
+var mismatchedSizeHeader = header
+mismatchedSizeHeader.fileSize += 1
+do {
+    _ = try NXNSOImageAssembler.assemble(
+        header: mismatchedSizeHeader, from: source, to: root.appendingPathComponent("wrong-source-size.bin")
+    )
+    fatalError("accepted a header whose source file size does not match")
+} catch NXNSOImageAssembler.AssembleError.sourceSizeMismatch {
+    // Expected: stale or mismatched parser metadata must not be trusted.
+}
+
+var overlappingFileHeader = header
+overlappingFileHeader.roData.fileOffset = overlappingFileHeader.text.fileOffset
+do {
+    _ = try NXNSOImageAssembler.assemble(
+        header: overlappingFileHeader, from: source, to: root.appendingPathComponent("overlapping-segments.bin")
+    )
+    fatalError("accepted overlapping NSO file ranges")
+} catch NXNSOImageAssembler.AssembleError.invalidFileLayout {
+    // Expected: source segment ranges must be disjoint and follow the header.
+}
+
 print("NSO memory image assembler tests passed.")
