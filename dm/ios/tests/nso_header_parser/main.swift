@@ -15,6 +15,7 @@ put32(0x100, 0x10, &bytes); put32(0x1000, 0x14, &bytes); put32(0x80, 0x18, &byte
 put32(0x180, 0x20, &bytes); put32(0x2000, 0x24, &bytes); put32(0x40, 0x28, &bytes)
 put32(0x1c0, 0x30, &bytes); put32(0x3000, 0x34, &bytes); put32(0x20, 0x38, &bytes)
 put32(0x300, 0x3c, &bytes)
+put32(0x40, 0x60, &bytes); put32(0x20, 0x64, &bytes); put32(0x10, 0x68, &bytes)
 bytes.replaceSubrange(0x40..<0x48, with: Data("main.nso".utf8))
 
 let header = try NXNSOHeaderParser.parse(bytes, fileSize: 0x200)
@@ -33,7 +34,7 @@ func mustReject(_ data: Data, size: UInt64, _ label: String) {
 mustReject(Data(bytes.prefix(0x80)), size: 0x200, "truncated header")
 var badMagic = bytes; badMagic[0] = 0
 mustReject(badMagic, size: 0x200, "bad magic")
-var badFlags = bytes; put32(0x80, 0x0c, &badFlags)
+var badFlags = bytes; put32(0x40, 0x0c, &badFlags)
 mustReject(badFlags, size: 0x200, "unknown flags")
 var outOfBounds = bytes; put32(0x1f0, 0x10, &outOfBounds)
 mustReject(outOfBounds, size: 0x200, "segment out of bounds")
