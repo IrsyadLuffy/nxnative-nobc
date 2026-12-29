@@ -20,7 +20,7 @@ enum NXNROHeaderParser {
         let roData: Segment
         let data: Segment
         let bssSize: UInt64
-        let moduleName: String
+        let reservedMetadata: Data
         let buildID: String
         let mod0Offset: UInt64?
     }
@@ -105,14 +105,13 @@ enum NXNROHeaderParser {
 
         let bss = UInt64(u32(0x38))
         let buildID = data[0x40..<0x60].map { String(format: "%02x", $0) }.joined()
-        let nameBytes = data[0x60..<0x80].prefix { $0 != 0 }
-        let moduleName = String(decoding: nameBytes, as: UTF8.self)
+        let reservedMetadata = Data(data[0x60..<0x80])
         let mod0Raw = u32(4)
         let mod0: UInt64? = mod0Raw == 0 ? nil : UInt64(mod0Raw)
         if let mod0, mod0 >= text.size { throw ParseError.invalidMOD0 }
 
         return Header(version: u32(0), fileSize: declaredSize, text: text, roData: ro,
-                      data: dataSegment, bssSize: bss, moduleName: moduleName,
+                      data: dataSegment, bssSize: bss, reservedMetadata: reservedMetadata,
                       buildID: buildID, mod0Offset: mod0)
     }
 
