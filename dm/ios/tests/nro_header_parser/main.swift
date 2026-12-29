@@ -22,6 +22,7 @@ func rejects(_ d: Data, _ message: String) {
 }
 
 let d = fixture()
+print("fixture bytes=\\(d.count), declared=\\(UInt32(d[0x18]) | (UInt32(d[0x19]) << 8) | (UInt32(d[0x1a]) << 16) | (UInt32(d[0x1b]) << 24))")
 let h = try NXNROHeaderParser.parse(d)
 expect(h.fileSize == 0x200, "declared file size")
 expect(h.text.fileOffset == 0x80 && h.text.memoryOffset == 0 && h.text.size == 0x100, "text segment")
