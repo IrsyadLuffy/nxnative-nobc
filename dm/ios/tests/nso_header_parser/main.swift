@@ -16,7 +16,6 @@ put32(0x180, 0x20, &bytes); put32(0x2000, 0x24, &bytes); put32(0x40, 0x28, &byte
 put32(0x1c0, 0x30, &bytes); put32(0x3000, 0x34, &bytes); put32(0x20, 0x38, &bytes)
 put32(0x300, 0x3c, &bytes)
 put32(0x40, 0x60, &bytes); put32(0x20, 0x64, &bytes); put32(0x10, 0x68, &bytes)
-bytes.replaceSubrange(0x40..<0x48, with: Data("main.nso".utf8))
 
 let header = try NXNSOHeaderParser.parse(bytes, fileSize: 0x200)
 expect(header.version == 1, "version")
@@ -25,7 +24,7 @@ expect(header.text.fileOffset == 0x100 && header.text.isCompressed, "text segmen
 expect(header.roData.memoryOffset == 0x2000 && header.roData.isCompressed, "rodata segment")
 expect(header.data.storedSize == 0x20 && header.data.isCompressed, "data segment")
 expect(header.bssSize == 0x300, "bss")
-expect(header.moduleName == "main.nso", "module name")
+expect(header.buildID == String(repeating: "00", count: 32), "build ID offset")
 
 func mustReject(_ data: Data, size: UInt64, _ label: String) {
     do { _ = try NXNSOHeaderParser.parse(data, fileSize: size); fatalError("accepted \(label)") }
