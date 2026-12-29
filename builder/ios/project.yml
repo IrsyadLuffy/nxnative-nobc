@@ -10,6 +10,7 @@ targets:
     sources:
       - path: Sources
       - path: ../../dm/ios/Sources/GameLibrary.swift
+      - path: ../../dm/ios/Sources/NXNativeModuleInventory.swift
       - path: ../../dm/ios/Sources/NXFileByteSource.swift
       - path: ../../dm/ios/Sources/NXPackageEntryByteSource.swift
       - path: ../../dm/ios/Sources/NXPackageInspector.swift
