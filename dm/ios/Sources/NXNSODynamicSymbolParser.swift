@@ -56,11 +56,21 @@ enum NXNSODynamicSymbolParser {
             throw SymbolError.malformedHashTable
         }
         let hashPosition = Int(hashOffset)
-        let symbolCount = UInt32(image[hashPosition + 4]) |
-            (UInt32(image[hashPosition + 5]) << 8) |
-            (UInt32(image[hashPosition + 6]) << 16) |
-            (UInt32(image[hashPosition + 7]) << 24)
+        func hashWord(_ offset: Int) -> UInt32 {
+            UInt32(image[offset]) | (UInt32(image[offset + 1]) << 8) |
+            (UInt32(image[offset + 2]) << 16) | (UInt32(image[offset + 3]) << 24)
+        }
+        let bucketCount = UInt64(hashWord(hashPosition))
+        let symbolCount = hashWord(hashPosition + 4)
         guard symbolCount <= maximumSymbols else { throw SymbolError.excessiveSymbolCount }
+        let hashWords = UInt64(2).addingReportingOverflow(bucketCount)
+        guard !hashWords.overflow else { throw SymbolError.malformedHashTable }
+        let fullWords = hashWords.partialValue.addingReportingOverflow(UInt64(symbolCount))
+        guard !fullWords.overflow else { throw SymbolError.malformedHashTable }
+        let hashBytes = fullWords.partialValue.multipliedReportingOverflow(by: 4)
+        guard !hashBytes.overflow, hashBytes.partialValue <= UInt64(image.count) - hashOffset else {
+            throw SymbolError.malformedHashTable
+        }
         let symbolBytes = UInt64(symbolCount) * 24
         guard symtab <= UInt64(image.count), symbolBytes <= UInt64(image.count) - symtab else {
             throw SymbolError.symbolTableOutsideImage
