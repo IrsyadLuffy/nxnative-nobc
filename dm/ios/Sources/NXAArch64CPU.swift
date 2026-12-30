@@ -44,6 +44,11 @@ final class NXAArch64CPU {
     @discardableResult
     func step() throws -> UInt32 {
         guard state.programCounter % 4 == 0 else { throw CPUError.unalignedProgramCounter }
+        do {
+            try memory.validate(at: state.programCounter, count: 4, access: .execute)
+        } catch {
+            throw CPUError.instructionFetchFailed
+        }
         let raw: Data
         do {
             raw = try memory.read(at: state.programCounter, count: 4)
@@ -51,9 +56,10 @@ final class NXAArch64CPU {
             throw CPUError.instructionFetchFailed
         }
         guard raw.count == 4 else { throw CPUError.instructionFetchFailed }
-        let instruction = raw.withUnsafeBytes { bytes -> UInt32 in
-            UInt32(bytes[0]) | (UInt32(bytes[1]) << 8) |
-            (UInt32(bytes[2]) << 16) | (UInt32(bytes[3]) << 24)
+        let instruction = raw.withUnsafeBytes { rawBytes -> UInt32 in
+            let bytes = rawBytes.bindMemory(to: UInt8.self)
+            return UInt32(bytes[0]) | (UInt32(bytes[1]) << 8) |
+                (UInt32(bytes[2]) << 16) | (UInt32(bytes[3]) << 24)
         }
         let pc = state.programCounter
         let nextPC = pc &+ 4
@@ -74,7 +80,10 @@ final class NXAArch64CPU {
                 throw CPUError.unsupportedInstruction(instruction)
             }
             let value = immediate << (halfword * 16)
-            state.registers[destination] = is64Bit ? value : UInt64(UInt32(truncatingIfNeeded: value))
+            // Register 31 is the zero register for MOVZ, never the stack pointer.
+            if destination != 31 {
+                state.registers[destination] = is64Bit ? value : UInt64(UInt32(truncatingIfNeeded: value))
+            }
             state.programCounter = nextPC
         } else if instruction & 0x1F000000 == 0x11000000 { // ADD/SUB immediate, no flags
             let is64Bit = (instruction & 0x80000000) != 0
