@@ -56,19 +56,20 @@ do {
 expect(protectedMemory.mappings().isEmpty, "pipeline failure unmaps the loaded image")
 
 var relrImage = image
-dyn(36, 0x3200, at: 0x1b0, in: &relrImage)
-dyn(35, 8, at: 0x1c0, in: &relrImage)
-dyn(37, 8, at: 0x1d0, in: &relrImage)
+dyn(36, 0x3200, at: 0x1b0, in: &relrImage) // DT_RELR
+dyn(35, 8, at: 0x1c0, in: &relrImage)    // DT_RELRSZ
+dyn(37, 8, at: 0x1d0, in: &relrImage)    // DT_RELRENT
 dyn(0, 0, at: 0x1e0, in: &relrImage)
+put64(0x900, at: 0x3200, in: &relrImage)
+put64(0x44, at: 0x900, in: &relrImage)
 let relrMemory = NXHorizonGuestMemory()
 let relrMapping = try relrMemory.map(at: base, size: 0x4000, permissions: [.read, .write])
 let relrLoad = NXNSOLoader.Result(loadBase: base, entryPoint: base, buildID: "synthetic",
                                   mappings: [relrMapping])
-do {
-    _ = try NXNSORelocationPipeline.apply(image: relrImage, mod0Offset: 0x80,
-                                          loaded: relrLoad, into: relrMemory)
-    fatalError("pipeline accepted unsupported RELR relocations")
-} catch NXNSORelocationPipeline.PipelineError.unsupportedRELR { }
-expect(relrMemory.mappings().isEmpty, "unsupported RELR rolls back image mappings")
-
+let relrResult = try NXNSORelocationPipeline.apply(image: relrImage, mod0Offset: 0x80,
+                                                    loaded: relrLoad, into: relrMemory)
+expect(relrResult.relocationCount == 1, "pipeline applies one RELR relocation")
+let relrValue = try relrMemory.read(at: base + 0x900, count: 8)
+expect(Array(relrValue) == [0x44,0x00,0x00,0x71,0x00,0x00,0x00,0x00],
+       "pipeline applies RELR addend")
 print("NSO relocation pipeline tests passed.")
