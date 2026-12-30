@@ -62,6 +62,19 @@ do {
     try loadStoreCPU.step()
     expect(loadStoreCPU.state.programCounter == 0x4010, "RET uses its encoded source register")
 
+    let branchMemory = NXHorizonGuestMemory()
+    try branchMemory.map(at: 0xA000, size: 0x1000, permissions: [.read, .execute],
+                         initialData: words([0xD2800540, 0xF100A81F, 0x54000040,
+                                             0xD2800021, 0xD2800041]))
+    let branchCPU = NXAArch64CPU(memory: branchMemory, entryPoint: 0xA000)
+    try branchCPU.step()
+    try branchCPU.step()
+    expect(branchCPU.state.zeroFlag, "SUBS sets zero flag when result is zero")
+    try branchCPU.step()
+    expect(branchCPU.state.programCounter == 0xA010, "B.EQ takes branch when Z is set")
+    try branchCPU.step()
+    expect(branchCPU.state.register(1) == 2, "conditional branch skips the fall-through instruction")
+
     let nonExecutableMemory = NXHorizonGuestMemory()
     try nonExecutableMemory.map(at: 0x9000, size: 0x1000, permissions: [.read],
                                 initialData: words([0xD503201F]))
