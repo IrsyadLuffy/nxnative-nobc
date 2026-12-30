@@ -86,4 +86,36 @@ enum NXNSOAArch64RelocationValidator {
         }
         return patches
     }
+    /// Applies a fully validated plan to writable guest memory. Original words are
+    /// captured first; if a later write fails, earlier writes are restored in reverse order.
+    static func apply(_ patches: [Patch], to memory: NXHorizonGuestMemory,
+                      loadBase: UInt64) throws {
+        var writes: [(address: UInt64, original: Data, replacement: Data)] = []
+        writes.reserveCapacity(patches.count)
+        for patch in patches {
+            let address = loadBase.addingReportingOverflow(patch.targetOffset)
+            guard !address.overflow else { throw RelocationError.targetOutsideImage }
+            try memory.validate(at: address.partialValue, count: 8, access: .write)
+            let original = try memory.read(at: address.partialValue, count: 8)
+            var replacement = Data(repeating: 0, count: 8)
+            for index in 0..<8 {
+                replacement[index] = UInt8((patch.value >> UInt64(index * 8)) & 0xff)
+            }
+            writes.append((address.partialValue, original, replacement))
+        }
+
+        var applied: [(address: UInt64, original: Data)] = []
+        do {
+            for write in writes {
+                try memory.write(write.replacement, at: write.address)
+                applied.append((write.address, write.original))
+            }
+        } catch {
+            for previous in applied.reversed() {
+                try? memory.write(previous.original, at: previous.address)
+            }
+            throw RelocationError.memoryWriteFailed
+        }
+    }
+
 }
