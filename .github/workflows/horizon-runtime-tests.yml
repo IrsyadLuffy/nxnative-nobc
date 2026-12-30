@@ -78,7 +78,11 @@ jobs:
           set -euo pipefail
           swiftc \
             dm/ios/Sources/NXNSOHeaderParser.swift \
+            dm/ios/Sources/NXNSOMOD0Parser.swift \
+            dm/ios/Sources/NXNSODynamicTableParser.swift \
+            dm/ios/Sources/NXNSOAArch64RelocationValidator.swift \
             dm/ios/Sources/NXNSOLoader.swift \
+            dm/ios/Sources/NXNSORelocationPipeline.swift \
             dm/ios/Sources/NXHorizonGuestMemory.swift \
             dm/ios/Sources/NXHorizonProcessTable.swift \
             dm/ios/Sources/NXHorizonScheduler.swift \
