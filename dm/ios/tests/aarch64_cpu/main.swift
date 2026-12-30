@@ -90,6 +90,25 @@ do {
     expect(arithmeticCPU.state.register(6) == 9, "EOR shifted-register computes bitwise XOR")
     expect(arithmeticCPU.state.zeroFlag == false, "ANDS updates condition flags from result")
 
+    let indirectBranchMemory = NXHorizonGuestMemory()
+    try indirectBranchMemory.map(at: 0x6000, size: 0x1000, permissions: [.read, .execute],
+                                 initialData: words([0xD63F0040, 0xD61F0060]))
+    let indirectCallCPU = NXAArch64CPU(memory: indirectBranchMemory, entryPoint: 0x6000)
+    try indirectCallCPU.setRegister(2, value: 0x7000)
+    try indirectCallCPU.step()
+    expect(indirectCallCPU.state.programCounter == 0x7000, "BLR branches to the address in Rn")
+    expect(indirectCallCPU.state.register(30) == 0x6004, "BLR stores the sequential return address in X30")
+
+    let indirectBranchCPU = NXAArch64CPU(memory: indirectBranchMemory, entryPoint: 0x6004)
+    try indirectBranchCPU.setRegister(3, value: 0x7100)
+    try indirectBranchCPU.step()
+    expect(indirectBranchCPU.state.programCounter == 0x7100, "BR branches to the address in Rn")
+    expect(indirectBranchCPU.state.register(30) == 0, "BR does not modify the link register")
+
+    let branchZeroCPU = NXAArch64CPU(memory: indirectBranchMemory, entryPoint: 0x6004)
+    try branchZeroCPU.step()
+    expect(branchZeroCPU.state.programCounter == 0, "BR XZR branches to address zero")
+
     let signedLoadMemory = NXHorizonGuestMemory()
     try signedLoadMemory.map(at: 0xD000, size: 0x1000, permissions: [.read, .execute],
                              initialData: words([0x39800020])) // LDRSB X0, [X1]
