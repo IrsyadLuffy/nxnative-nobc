@@ -52,13 +52,23 @@ enum NXNSOLoader {
             (header.data, [.read, .write])
         ]
         var previousEnd: UInt64 = 0
+        var previousMappedEnd: UInt64 = 0
         for (index, item) in segments.enumerated() {
             let end = item.0.memoryOffset.addingReportingOverflow(item.0.storedSize)
             guard !end.overflow,
                   (index == 0 ? item.0.memoryOffset == 0 : item.0.memoryOffset >= previousEnd) else {
                 throw LoadError.invalidSegmentLayout
             }
+            let rounded = end.partialValue.addingReportingOverflow(NXHorizonGuestMemory.pageSize - 1)
+            guard !rounded.overflow else { throw LoadError.addressOverflow }
+            let mappedEnd = (rounded.partialValue / NXHorizonGuestMemory.pageSize) * NXHorizonGuestMemory.pageSize
+            guard index == 0 || item.0.memoryOffset >= previousMappedEnd else {
+                throw LoadError.invalidSegmentLayout
+            }
+            let absoluteEnd = loadBase.addingReportingOverflow(mappedEnd)
+            guard !absoluteEnd.overflow else { throw LoadError.addressOverflow }
             previousEnd = end.partialValue
+            previousMappedEnd = mappedEnd
         }
         let dataEnd = header.data.memoryOffset.addingReportingOverflow(header.data.storedSize)
         guard !dataEnd.overflow else { throw LoadError.addressOverflow }
