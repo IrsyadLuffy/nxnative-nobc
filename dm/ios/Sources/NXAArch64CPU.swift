@@ -247,7 +247,7 @@ final class NXAArch64CPU {
             state.programCounter = nextPC
         } else if instruction & 0xFFFF_FC1F == 0xD65F_0000 { // RET Xn
             let source = Int((instruction >> 5) & 0x1F)
-            state.programCounter = source == 31 ? state.stackPointer : state.registers[source]
+            state.programCounter = source == 31 ? 0 : state.registers[source]
         } else {
             throw CPUError.unsupportedInstruction(instruction)
         }
