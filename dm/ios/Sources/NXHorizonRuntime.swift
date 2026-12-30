@@ -33,6 +33,7 @@ final class NXHorizonRuntime {
         let requestID: UInt64
     }
     private var ipcReplyWaiters: [IPCReplyKey: [ThreadKey]] = [:]
+    private var ipcCommandHandlers: [NXHorizonIPC.Handle: [UInt32: (Data) throws -> NXHorizonIPC.Response]] = [:]
 
     init(
         processTable: NXHorizonProcessTable = NXHorizonProcessTable(),
@@ -303,6 +304,39 @@ final class NXHorizonRuntime {
         _ = try block(caller)
         ipcReplyWaiters[key, default: []].append(caller)
         return nil
+    }
+
+    /// Registers a host-side handler for a command exposed by an owned IPC service port.
+    func registerIPCCommand(
+        _ commandID: UInt32,
+        on port: NXHorizonIPC.Handle,
+        handler: @escaping (Data) throws -> NXHorizonIPC.Response
+    ) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard ipcPortOwners[port] != nil else { throw NXHorizonIPC.IPCError.invalidHandle }
+        guard ipcCommandHandlers[port]?[commandID] == nil else {
+            throw NXHorizonIPC.IPCError.invalidCommand
+        }
+        ipcCommandHandlers[port, default: [:]][commandID] = handler
+    }
+
+    /// Dispatches a received request to its registered host-side command handler and replies.
+    func dispatchIPCRequest(_ request: NXHorizonIPC.Request) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        let port = try ipc.port(for: request.session)
+        guard ipcPortOwners[port] != nil,
+              let handler = ipcCommandHandlers[port]?[request.commandID] else {
+            throw NXHorizonIPC.IPCError.invalidCommand
+        }
+        let response = try handler(request.payload)
+        let encoded = try NXHorizonIPC.encodeResponse(response)
+        try ipc.reply(to: request, payload: encoded)
+        let key = IPCReplyKey(session: request.session, requestID: request.requestID)
+        if let waiter = ipcReplyWaiters.removeValue(forKey: key)?.first {
+            _ = try wake(waiter)
+        }
     }
 
     func closeIPCSession(_ session: NXHorizonIPC.Handle) throws {
