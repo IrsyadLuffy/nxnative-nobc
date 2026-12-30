@@ -102,7 +102,7 @@ final class NXHorizonRuntime {
         _ = try processTable.setThreadState(
             processID: key.processID, threadID: key.threadID, state: .ready
         )
-        return scheduler.scheduleNext()
+        return try scheduleNext()
     }
 
     func createEvent(manualReset: Bool, initiallySignaled: Bool = false) throws -> NXHorizonSynchronization.Handle {
