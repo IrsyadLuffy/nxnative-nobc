@@ -43,7 +43,7 @@ do {
 } catch NXNSOAArch64RelocationValidator.RelocationError.unalignedTarget { }
 
 var outside = image
-put64(0xff8, at: 0x100, in: &outside)
+put64(0x1000, at: 0x100, in: &outside)
 do {
     _ = try NXNSOAArch64RelocationValidator.makePlan(image: outside, table: table, loadBase: 0x1000)
     fatalError("accepted relocation target extending past image")
