@@ -300,6 +300,11 @@ final class NXHorizonRuntime {
 
     /// Removes a thread from all synchronization wait queues before it is terminated.
     private func removeSynchronizationWaiter(_ key: ThreadKey) {
+        for port in Array(ipcWaiters.keys) {
+            let remaining = (ipcWaiters[port] ?? []).filter { $0 != key }
+            if remaining.isEmpty { ipcWaiters.removeValue(forKey: port) }
+            else { ipcWaiters[port] = remaining }
+        }
         for handle in Array(eventWaiters.keys) {
             guard let waiters = eventWaiters[handle] else { continue }
             let remaining = waiters.filter { $0 != key }
@@ -400,6 +405,14 @@ final class NXHorizonRuntime {
             try? ipc.closePort(port)
             ipcPortOwners.removeValue(forKey: port)
             ipcWaiters.removeValue(forKey: port)
+            for (owner, sessions) in ipcProcessSessions {
+                let invalidated = sessions.filter { (try? ipc.port(for: $0)) == nil }
+                if !invalidated.isEmpty {
+                    for session in invalidated { ipcSessionOwners.removeValue(forKey: session) }
+                    ipcProcessSessions[owner]?.subtract(invalidated)
+                    if ipcProcessSessions[owner]?.isEmpty == true { ipcProcessSessions.removeValue(forKey: owner) }
+                }
+            }
         }
         for port in Array(ipcWaiters.keys) {
             let remaining = (ipcWaiters[port] ?? []).filter { $0.processID != processID }
