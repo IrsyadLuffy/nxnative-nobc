@@ -53,6 +53,16 @@ do {
     expect(try runtime.thread(highKey).state == .blocked, "blocked state synchronized to process table")
     expect(try runtime.wake(highKey)?.key == lowKey, "lower-priority current thread remains running")
     expect(try runtime.yield(lowKey)?.key == highKey, "yield dispatches higher-priority awakened thread")
+    let guestEvent = try runtime.createEvent(manualReset: false)
+    expect(try runtime.waitForEvent(guestEvent, from: highKey) == false,
+           "unsignaled guest event blocks the current thread without blocking the host")
+    expect(try runtime.thread(highKey).state == .blocked, "event wait synchronizes guest thread blocked state")
+    expect(try runtime.signalEvent(guestEvent)?.key == lowKey,
+           "event signal wakes the guest waiter and preserves current runner")
+    expect(try runtime.thread(highKey).state == .ready, "event signal makes waiter ready")
+    expect(try runtime.waitForEvent(guestEvent, from: lowKey) == true,
+           "signaled auto-reset event is consumed by immediate wait")
+    expect(try runtime.yield(lowKey)?.key == highKey, "yield dispatches awakened event waiter")
     runtime.registerSupervisorCall(0x1234) { arguments in
         arguments[0] &+ 8
     }
