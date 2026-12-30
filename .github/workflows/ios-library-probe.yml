@@ -101,11 +101,6 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/tests/nso_loader/main.swift -o "$RUNNER_TEMP/nso-loader-tests"
           "$RUNNER_TEMP/nso-loader-tests"
-      - name: Run NSO guest loader tests
-        run: |
-          set -euo pipefail
-          swiftc dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/tests/nso_loader/main.swift -o "$RUNNER_TEMP/nso-loader-tests"
-          "$RUNNER_TEMP/nso-loader-tests"
       - name: Run Horizon guest memory tests
         run: |
           set -euo pipefail
