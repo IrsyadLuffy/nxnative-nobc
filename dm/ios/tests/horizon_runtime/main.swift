@@ -11,7 +11,7 @@ do {
     let p2 = try runtime.createProcess(name: "runtime-b")
     let m1 = try runtime.guestMemory(for: p1.processID)
     let m2 = try runtime.guestMemory(for: p2.processID)
-    try m1.map(at: 0x1000, size: 0x1000, permissions: [.read, .execute], initialData: Data([0x1F, 0x20, 0x03, 0xD5, 0x40, 0x05, 0x80, 0xD2]))
+    try m1.map(at: 0x1000, size: 0x1000, permissions: [.read, .execute], initialData: Data([0x1F, 0x20, 0x03, 0xD5, 0x40, 0x05, 0x80, 0xD2, 0x81, 0x46, 0x02, 0xD4]))
     try m1.map(at: 0x3000, size: 0x1000, permissions: [.read, .write])
     try m2.map(at: 0x1000, size: 0x1000, permissions: [.read, .execute], initialData: Data([0x1F, 0x20, 0x03, 0xD5, 0x40, 0x05, 0x80, 0xD2]))
     try m2.map(at: 0x3000, size: 0x1000, permissions: [.read, .write])
@@ -50,6 +50,13 @@ do {
     expect(try runtime.thread(highKey).state == .blocked, "blocked state synchronized to process table")
     expect(try runtime.wake(highKey)?.key == lowKey, "lower-priority current thread remains running")
     expect(try runtime.yield(lowKey)?.key == highKey, "yield dispatches higher-priority awakened thread")
+    runtime.registerSupervisorCall(0x1234) { arguments in
+        arguments[0] &+ 8
+    }
+    expect(try runtime.execute(highKey, maximumInstructions: 1) == 1,
+           "running thread dispatches a registered SVC within its instruction budget")
+    expect(highCPU.state.registers[0] == 50, "SVC handler return value is written to X0")
+    expect(highCPU.state.programCounter == 0x100C, "SVC return resumes at the next instruction")
     expect(try runtime.thread(lowKey).state == .ready, "yield state synchronized to process table")
     _ = try runtime.terminate(highKey)
     expect(try runtime.thread(highKey).state == .terminated, "termination synchronized to process table")
