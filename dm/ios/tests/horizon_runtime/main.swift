@@ -127,7 +127,7 @@ do {
     expect(try runtime.waitForSemaphore(processExitSemaphore, from: lowKey) == false,
            "process thread can queue on semaphore before process exit")
     try runtime.exitProcess(p1.processID, code: 0)
-    expect(try runtime.releaseSemaphore(processExitSemaphore)?.key == highKey,
+    expect(try runtime.releaseSemaphore(processExitSemaphore) == nil,
            "process exit removes semaphore waiters before a later release")
     expect(runtime.cpuContext(for: lowKey) == nil, "process exit releases all owned CPU contexts")
     expect(try table.process(p1.processID).state == .exited(0), "process exit recorded")
