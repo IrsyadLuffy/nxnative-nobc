@@ -222,6 +222,20 @@ final class NXHorizonRuntime {
         return session
     }
 
+    /// Connects a tracked process to a registered Horizon service by name.
+    func connectIPC(
+        toServiceNamed name: String,
+        from processID: UInt64
+    ) throws -> NXHorizonIPC.Handle {
+        lock.lock()
+        defer { lock.unlock() }
+        guard trackedThreads[processID] != nil else { throw RuntimeError.processHasNoTrackedThreads }
+        let session = try ipc.connect(toServiceNamed: name)
+        ipcSessionOwners[session] = processID
+        ipcProcessSessions[processID, default: []].insert(session)
+        return session
+    }
+
     /// Queues a request and wakes one server thread waiting on the destination port.
     @discardableResult
     func sendIPC(_ payload: Data, over session: NXHorizonIPC.Handle) throws -> UInt64 {
