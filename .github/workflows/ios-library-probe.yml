@@ -126,7 +126,7 @@ jobs:
       - name: Run NSO import resolver tests
         run: |
           set -euo pipefail
-          swiftc dm/ios/Sources/NXNSODynamicSymbolParser.swift dm/ios/Sources/NXNSOImportResolver.swift dm/ios/tests/nso_import_resolver/main.swift -o "$RUNNER_TEMP/nso-import-resolver-tests"
+          swiftc dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/Sources/NXNSODynamicSymbolParser.swift dm/ios/Sources/NXNSOImportResolver.swift dm/ios/tests/nso_import_resolver/main.swift -o "$RUNNER_TEMP/nso-import-resolver-tests"
           "$RUNNER_TEMP/nso-import-resolver-tests"
       - name: Run NSO AArch64 relocation validator tests
         run: |
