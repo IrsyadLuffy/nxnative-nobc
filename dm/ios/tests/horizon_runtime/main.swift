@@ -131,6 +131,60 @@ do {
            "process exit removes semaphore waiters before a later release")
     expect(runtime.cpuContext(for: lowKey) == nil, "process exit releases all owned CPU contexts")
     expect(try table.process(p1.processID).state == .exited(0), "process exit recorded")
+
+    let serverProcess = try runtime.createProcess(name: "ipc-server")
+    let clientProcess = try runtime.createProcess(name: "ipc-client")
+    let serverMemory = try runtime.guestMemory(for: serverProcess.processID)
+    let clientMemory = try runtime.guestMemory(for: clientProcess.processID)
+    try serverMemory.map(at: 0x1000, size: 0x1000, permissions: [.read, .execute])
+    try serverMemory.map(at: 0x3000, size: 0x1000, permissions: [.read, .write])
+    try clientMemory.map(at: 0x1000, size: 0x1000, permissions: [.read, .execute])
+    try clientMemory.map(at: 0x3000, size: 0x1000, permissions: [.read, .write])
+    let serverThread = try runtime.createThread(
+        in: serverProcess.processID, entryPoint: 0x1000, stackTop: 0x4000, priority: 1
+    )
+    let clientThread = try runtime.createThread(
+        in: clientProcess.processID, entryPoint: 0x1000, stackTop: 0x4000, priority: 4
+    )
+    let serverKey = NXHorizonRuntime.ThreadKey(
+        processID: serverProcess.processID, threadID: serverThread.threadID
+    )
+    let clientKey = NXHorizonRuntime.ThreadKey(
+        processID: clientProcess.processID, threadID: clientThread.threadID
+    )
+    expect(try runtime.scheduleNext()?.key == serverKey, "IPC server is initially dispatched")
+    let port = try runtime.createIPCPort(
+        name: "sm:test", maximumSessions: 2, ownedBy: serverProcess.processID
+    )
+    let session = try runtime.connectIPC(to: port, from: clientProcess.processID)
+    expect(try runtime.receiveIPCRequest(on: port, from: serverKey) == nil,
+           "server blocks when its IPC request queue is empty")
+    expect(try runtime.thread(serverKey).state == .blocked,
+           "empty IPC receive marks the server thread blocked")
+    expect(try runtime.thread(clientKey).state == .running,
+           "blocking IPC receive dispatches the client")
+    let ipcRequestID = try runtime.sendIPC(Data([0xA, 0xB]), over: session)
+    expect(try runtime.thread(serverKey).state == .running,
+           "client send wakes and dispatches the higher-priority IPC server")
+    guard let ipcRequest = try runtime.receiveIPCRequest(on: port, from: serverKey) else {
+        expect(false, "server receives queued IPC request after wake")
+        throw NXHorizonIPC.IPCError.requestNotFound
+    }
+    expect(ipcRequest.requestID == ipcRequestID && ipcRequest.payload == Data([0xA, 0xB]),
+           "IPC request preserves request ID and payload through runtime routing")
+    try runtime.replyIPC(to: ipcRequest, payload: Data([0xC]))
+    expect(try runtime.receiveIPCReply(for: ipcRequestID, on: session) == Data([0xC]),
+           "IPC reply returns to the originating client session")
+    try runtime.exitProcess(clientProcess.processID, code: 0)
+    do {
+        _ = try runtime.sendIPC(Data([0xD]), over: session)
+        expect(false, "client process exit closes its IPC sessions")
+    } catch NXHorizonIPC.IPCError.invalidHandle {}
+    try runtime.exitProcess(serverProcess.processID, code: 0)
+    do {
+        _ = try runtime.connectIPC(to: port, from: serverProcess.processID)
+        expect(false, "server process exit closes its owned IPC port")
+    } catch NXHorizonRuntime.RuntimeError.processHasNoTrackedThreads {}
     print("Horizon runtime integration tests passed")
 } catch {
     fputs("FAIL: unexpected error: \(error)\n", stderr)
