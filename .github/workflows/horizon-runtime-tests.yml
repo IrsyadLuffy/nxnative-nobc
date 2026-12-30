@@ -5,7 +5,7 @@ on:
   push:
     branches: [on-device-builder]
     paths:
-      - "dm/ios/Sources/NXHorizonRuntime.swift"
+      - "dm/ios/Sources/NXNSOLoader.swift"\n      - "dm/ios/tests/nso_loader/**"\n      - "dm/ios/Sources/NXHorizonRuntime.swift"
       - "dm/ios/Sources/NXHorizonIPC.swift"
       - "dm/ios/tests/horizon_ipc/**"
       - "dm/ios/Sources/NXHorizonSynchronization.swift"
