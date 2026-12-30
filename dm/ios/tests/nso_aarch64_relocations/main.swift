@@ -53,7 +53,7 @@ var overflow = image
 put64(UInt64(Int64.max), at: 0x110, in: &overflow)
 do {
     _ = try NXNSOAArch64RelocationValidator.makePlan(image: overflow,
-        table: .init(offset: 0x100, byteCount: 24, entrySize: 24), loadBase: 1)
+        table: .init(offset: 0x100, byteCount: 24, entrySize: 24), loadBase: UInt64.max)
     fatalError("accepted overflowing relocation result")
 } catch NXNSOAArch64RelocationValidator.RelocationError.valueOverflow { }
 
