@@ -93,8 +93,8 @@ do {
     let multiplyDivideMemory = NXHorizonGuestMemory()
     try multiplyDivideMemory.map(at: 0xF000, size: 0x1000, permissions: [.read, .execute],
                                  initialData: words([
-                                    0x9B010C03, // MADD X3, X0, X1, X2
-                                    0x9B018C04, // MSUB X4, X0, X1, X2
+                                    0x9B010803, // MADD X3, X0, X1, X2
+                                    0x9B018804, // MSUB X4, X0, X1, X2
                                     0x9AC10805, // UDIV X5, X0, X1
                                     0x9AC10CE6  // SDIV X6, X7, X1
                                  ]))
