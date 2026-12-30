@@ -106,6 +106,16 @@ final class NXHorizonSynchronization {
         return handle
     }
 
+    /// Attempts to acquire one semaphore token without blocking the host thread.
+    func tryWaitForSemaphore(_ handle: Handle) throws -> Bool {
+        let semaphore = try semaphoreFor(handle)
+        semaphore.condition.lock()
+        defer { semaphore.condition.unlock() }
+        guard semaphore.count > 0 else { return false }
+        semaphore.count -= 1
+        return true
+    }
+
     @discardableResult
     func waitForSemaphore(_ handle: Handle, timeout: TimeInterval? = nil) throws -> Bool {
         let semaphore = try semaphoreFor(handle)
