@@ -18,6 +18,8 @@ on:
   pull_request:
     paths:
       - "dm/ios/Sources/NXHorizonRuntime.swift"
+      - "dm/ios/Sources/NXHorizonIPC.swift"
+      - "dm/ios/tests/horizon_ipc/**"
       - "dm/ios/Sources/NXHorizonProcessTable.swift"
       - "dm/ios/Sources/NXHorizonScheduler.swift"
       - "dm/ios/Sources/NXHorizonGuestMemory.swift"
@@ -45,6 +47,7 @@ jobs:
             dm/ios/Sources/NXHorizonScheduler.swift \
             dm/ios/Sources/NXHorizonSynchronization.swift \
             dm/ios/Sources/NXAArch64CPU.swift \
+            dm/ios/Sources/NXHorizonIPC.swift \
             dm/ios/Sources/NXHorizonRuntime.swift \
             dm/ios/tests/horizon_runtime/main.swift \
             -o "$RUNNER_TEMP/horizon-runtime-tests"
