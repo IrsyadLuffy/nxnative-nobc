@@ -176,8 +176,20 @@ do {
     }
     expect(ipcRequest.requestID == ipcRequestID && ipcRequest.payload == Data([0xA, 0xB]),
            "IPC request preserves request ID and payload through runtime routing")
+    expect(try runtime.yield(serverKey)?.key == clientKey,
+           "server yields after receiving the request so the client can wait for its reply")
+    expect(try runtime.receiveIPCReply(for: ipcRequestID, on: session, from: clientKey) == nil,
+           "client blocks while its IPC reply is pending")
+    expect(try runtime.thread(clientKey).state == .blocked,
+           "pending IPC reply wait blocks the client guest thread")
+    expect(try runtime.thread(serverKey).state == .running,
+           "blocking client reply wait dispatches the server")
     try runtime.replyIPC(to: ipcRequest, payload: Data([0xC]))
-    expect(try runtime.receiveIPCReply(for: ipcRequestID, on: session) == Data([0xC]),
+    expect(try runtime.thread(clientKey).state == .ready,
+           "server reply wakes the blocked client guest thread")
+    expect(try runtime.yield(serverKey)?.key == clientKey,
+           "server yields to the awakened client")
+    expect(try runtime.receiveIPCReply(for: ipcRequestID, on: session, from: clientKey) == Data([0xC]),
            "IPC reply returns to the originating client session")
     try runtime.exitProcess(clientProcess.processID, code: 0)
     do {
