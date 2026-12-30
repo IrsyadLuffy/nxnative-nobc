@@ -117,7 +117,7 @@ jobs:
       - name: Run Horizon runtime integration tests
         run: |
           set -euo pipefail
-          swiftc dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXHorizonProcessTable.swift dm/ios/Sources/NXHorizonScheduler.swift dm/ios/Sources/NXHorizonSynchronization.swift dm/ios/Sources/NXAArch64CPU.swift dm/ios/Sources/NXHorizonRuntime.swift dm/ios/tests/horizon_runtime/main.swift -o "$RUNNER_TEMP/horizon-runtime-tests"
+          swiftc dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXHorizonProcessTable.swift dm/ios/Sources/NXHorizonScheduler.swift dm/ios/Sources/NXHorizonSynchronization.swift dm/ios/Sources/NXAArch64CPU.swift dm/ios/Sources/NXHorizonIPC.swift dm/ios/Sources/NXHorizonRuntime.swift dm/ios/tests/horizon_runtime/main.swift -o "$RUNNER_TEMP/horizon-runtime-tests"
           "$RUNNER_TEMP/horizon-runtime-tests"
           swiftc dm/ios/Sources/NXHorizonIPC.swift dm/ios/tests/horizon_ipc/main.swift -o "$RUNNER_TEMP/horizon-ipc-tests"
           "$RUNNER_TEMP/horizon-ipc-tests"
