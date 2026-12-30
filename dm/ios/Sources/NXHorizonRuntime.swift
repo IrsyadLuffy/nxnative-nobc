@@ -19,6 +19,8 @@ final class NXHorizonRuntime {
     private var trackedThreads: [UInt64: Set<UInt64>] = [:]
     private var cpuContexts: [ThreadKey: NXAArch64CPU] = [:]
     private var supervisorCallHandlers: [UInt16: ([UInt64]) throws -> UInt64] = [:]
+    let synchronization = NXHorizonSynchronization()
+    private var eventWaiters: [NXHorizonSynchronization.Handle: [ThreadKey]] = [:]
 
     init(
         processTable: NXHorizonProcessTable = NXHorizonProcessTable(),
@@ -100,6 +102,41 @@ final class NXHorizonRuntime {
             processID: key.processID, threadID: key.threadID, state: .ready
         )
         return scheduler.scheduleNext()
+    }
+
+    func createEvent(manualReset: Bool, initiallySignaled: Bool = false) throws -> NXHorizonSynchronization.Handle {
+        try synchronization.createEvent(manualReset: manualReset, initiallySignaled: initiallySignaled)
+    }
+
+    /// Blocks the guest thread when an event is not signaled; never blocks the host runner thread.
+    @discardableResult
+    func waitForEvent(_ handle: NXHorizonSynchronization.Handle, from key: ThreadKey) throws -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if try synchronization.tryWaitForEvent(handle) { return true }
+        _ = try block(key)
+        eventWaiters[handle, default: []].append(key)
+        return false
+    }
+
+    /// Signals an event and makes eligible guest waiters runnable.
+    @discardableResult
+    func signalEvent(_ handle: NXHorizonSynchronization.Handle) throws -> NXHorizonScheduler.ThreadSnapshot? {
+        lock.lock()
+        defer { lock.unlock() }
+        try synchronization.signalEvent(handle)
+        guard let waiters = eventWaiters[handle], !waiters.isEmpty else { return scheduler.scheduleNext() }
+        let manualReset = try synchronization.eventUsesManualReset(handle)
+        let waking = manualReset ? waiters : Array(waiters.prefix(1))
+        eventWaiters[handle] = manualReset ? [] : Array(waiters.dropFirst())
+        for key in waking {
+            _ = try wake(key)
+        }
+        return scheduler.scheduleNext()
+    }
+
+    func resetEvent(_ handle: NXHorizonSynchronization.Handle) throws {
+        try synchronization.resetEvent(handle)
     }
 
     /// Updates scheduler and process-table priority metadata atomically from the runtime's perspective.
