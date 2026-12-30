@@ -4,7 +4,7 @@ import Foundation
 /// Thread states are scheduler metadata only; this type does not execute host threads.
 final class NXHorizonProcessTable {
     enum ProcessState: Equatable { case created, running, exited(Int32) }
-    enum ThreadState: Equatable { case ready, running, terminated }
+    enum ThreadState: Equatable { case ready, running, blocked, terminated }
 
     enum ProcessError: LocalizedError, Equatable {
         case invalidName
@@ -162,6 +162,24 @@ final class NXHorizonProcessTable {
         process.state = .running
         processes[processID] = process
         return started
+    }
+
+    func setThreadState(processID: UInt64, threadID: UInt64, state: ThreadState) throws -> ThreadInfo {
+        lock.lock()
+        defer { lock.unlock() }
+        guard var process = processes[processID] else { throw ProcessError.processNotFound }
+        if case .exited = process.state { throw ProcessError.processAlreadyExited }
+        guard let existing = process.threads[threadID] else { throw ProcessError.threadNotFound }
+        guard existing.state != .terminated else { throw ProcessError.processAlreadyExited }
+        let updated = ThreadInfo(
+            threadID: existing.threadID, processID: existing.processID,
+            entryPoint: existing.entryPoint, stackTop: existing.stackTop,
+            priority: existing.priority, state: state
+        )
+        process.threads[threadID] = updated
+        if state == .running { process.state = .running }
+        processes[processID] = process
+        return updated
     }
 
     func terminateThread(processID: UInt64, threadID: UInt64) throws {
