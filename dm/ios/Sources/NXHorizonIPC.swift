@@ -146,6 +146,15 @@ final class NXHorizonIPC {
         ports[portHandle] = port
     }
 
+    func hasPendingRequest(_ requestID: UInt64, on sessionHandle: Handle) throws -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let session = sessions[sessionHandle], !session.closed else {
+            throw IPCError.invalidHandle
+        }
+        return session.pendingRequests.contains(requestID) || session.replies[requestID] != nil
+    }
+
     func port(for sessionHandle: Handle) throws -> Handle {
         lock.lock()
         defer { lock.unlock() }
