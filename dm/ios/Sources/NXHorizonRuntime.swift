@@ -405,12 +405,15 @@ final class NXHorizonRuntime {
             try? ipc.closePort(port)
             ipcPortOwners.removeValue(forKey: port)
             ipcWaiters.removeValue(forKey: port)
-            for (owner, sessions) in ipcProcessSessions {
+            for owner in Array(ipcProcessSessions.keys) {
+                let sessions = ipcProcessSessions[owner] ?? []
                 let invalidated = sessions.filter { (try? ipc.port(for: $0)) == nil }
                 if !invalidated.isEmpty {
                     for session in invalidated { ipcSessionOwners.removeValue(forKey: session) }
                     ipcProcessSessions[owner]?.subtract(invalidated)
-                    if ipcProcessSessions[owner]?.isEmpty == true { ipcProcessSessions.removeValue(forKey: owner) }
+                    if ipcProcessSessions[owner]?.isEmpty == true {
+                        ipcProcessSessions.removeValue(forKey: owner)
+                    }
                 }
             }
         }
