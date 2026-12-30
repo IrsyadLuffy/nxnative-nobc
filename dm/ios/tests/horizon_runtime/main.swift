@@ -176,6 +176,7 @@ do {
     }
     expect(ipcRequest.requestID == ipcRequestID && ipcRequest.payload == Data([0xA, 0xB]),
            "IPC request preserves request ID and payload through runtime routing")
+    try runtime.setThreadPriority(serverKey, priority: 8)
     expect(try runtime.yield(serverKey)?.key == clientKey,
            "server yields after receiving the request so the client can wait for its reply")
     expect(try runtime.receiveIPCReply(for: ipcRequestID, on: session, from: clientKey) == nil,
