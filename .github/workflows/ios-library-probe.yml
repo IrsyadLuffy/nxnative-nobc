@@ -13,7 +13,9 @@ on:
       - "dm/ios/tests/nro_header_parser/**"
       - "dm/ios/Sources/NXLZ4BlockDecoder.swift"
       - "dm/ios/Sources/NXNSOSegmentExtractor.swift"
-      - "dm/ios/Sources/NXNSOImageAssembler.swift"\n      - "dm/ios/Sources/NXNSOLoader.swift"\n      - "dm/ios/tests/nso_loader/**"
+      - "dm/ios/Sources/NXNSOImageAssembler.swift"
+      - "dm/ios/Sources/NXNSOLoader.swift"
+      - "dm/ios/tests/nso_loader/**"
       - "dm/ios/Sources/NXHorizonGuestMemory.swift"
       - "dm/ios/Sources/NXHorizonProcessTable.swift"
       - "dm/ios/Sources/NXHorizonSynchronization.swift"
@@ -94,7 +96,12 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXLZ4BlockDecoder.swift dm/ios/Sources/NXNSOSegmentExtractor.swift dm/ios/Sources/NXNSOImageAssembler.swift dm/ios/tests/nso_image_assembler/main.swift -o "$RUNNER_TEMP/nso-image-assembler-tests"
           "$RUNNER_TEMP/nso-image-assembler-tests"
-      - name: Run NSO guest loader tests\n        run: |\n          set -euo pipefail\n          swiftc dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/tests/nso_loader/main.swift -o "$RUNNER_TEMP/nso-loader-tests"\n          "$RUNNER_TEMP/nso-loader-tests"\n      - name: Run NSO guest loader tests
+      - name: Run NSO guest loader tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/tests/nso_loader/main.swift -o "$RUNNER_TEMP/nso-loader-tests"
+          "$RUNNER_TEMP/nso-loader-tests"
+      - name: Run NSO guest loader tests
         run: |
           set -euo pipefail
           swiftc dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/tests/nso_loader/main.swift -o "$RUNNER_TEMP/nso-loader-tests"
