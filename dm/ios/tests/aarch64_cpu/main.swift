@@ -133,6 +133,18 @@ do {
                "SVC exception preserves the faulting instruction PC for dispatch")
     }
 
+    let tlsMemory = NXHorizonGuestMemory()
+    try tlsMemory.map(at: 0x13000, size: 0x1000, permissions: [.read, .execute],
+                      initialData: words([0xD51BD040, 0xD53BD041])) // MSR TPIDR_EL0,X0; MRS X1,TPIDR_EL0
+    let tlsCPU = NXAArch64CPU(memory: tlsMemory, entryPoint: 0x13000)
+    try tlsCPU.setRegister(0, value: 0xABCDEF00)
+    try tlsCPU.step()
+    expect(tlsCPU.state.threadPointerEL0 == 0xABCDEF00, "MSR writes TPIDR_EL0")
+    try tlsCPU.step()
+    expect(tlsCPU.state.register(1) == 0xABCDEF00, "MRS reads TPIDR_EL0")
+    let secondTLSCPU = NXAArch64CPU(memory: tlsMemory, entryPoint: 0x13000)
+    expect(secondTLSCPU.state.threadPointerEL0 == 0, "new CPU context has isolated thread pointer")
+
     let indirectBranchMemory = NXHorizonGuestMemory()
     try indirectBranchMemory.map(at: 0x6000, size: 0x1000, permissions: [.read, .execute],
                                  initialData: words([0xD63F0040, 0xD61F0060]))
