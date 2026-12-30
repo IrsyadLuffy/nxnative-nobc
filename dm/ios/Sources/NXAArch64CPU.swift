@@ -215,10 +215,14 @@ final class NXAArch64CPU {
             }
             if destination != 31 { state.registers[destination] = result }
             state.programCounter = nextPC
-        } else if instruction & 0x3B000000 == 0x39000000 { // LDR/STR unsigned immediate (W/X)
+        } else if instruction & 0x3B000000 == 0x39000000 { // LDR/STR unsigned immediate
+            // This implementation supports only unsigned LDR and STR (opc 01/00).
+            // Signed loads use distinct extension semantics and must trap until implemented.
+            let opc = Int((instruction >> 22) & 0x3)
+            guard opc <= 1 else { throw CPUError.unsupportedInstruction(instruction) }
             let size = Int((instruction >> 30) & 0x3)
             let byteCount = 1 << size
-            let isLoad = (instruction & (1 << 22)) != 0
+            let isLoad = opc == 1
             let target = Int(instruction & 0x1F)
             let base = Int((instruction >> 5) & 0x1F)
             let baseAddress = base == 31 ? state.stackPointer : state.registers[base]
