@@ -57,7 +57,8 @@ final class NXHorizonRuntime {
     }
 
     /// Builds the first guest thread for a mapped NSO image.
-    /// NSO relocation, import resolution and TLS are not performed by this bootstrap.
+    /// Supported RELA relocations are applied before stack/thread creation.
+    /// Import resolution, RELR and TLS remain unsupported.
     func bootstrapNSOProcess(
         name: String,
         header: NXNSOHeaderParser.Header,
@@ -79,6 +80,10 @@ final class NXHorizonRuntime {
             let memory = try guestMemory(for: process.processID)
             let image = try NXNSOLoader.load(
                 header: header, imageURL: imageURL, at: loadBase, into: memory
+            )
+            let reconstructedImage = try Data(contentsOf: imageURL, options: .mappedIfSafe)
+            _ = try NXNSORelocationPipeline.applyNSO(
+                image: reconstructedImage, loaded: image, into: memory
             )
             let stack = try memory.map(
                 at: stackBase, size: stackSize, permissions: [.read, .write]
