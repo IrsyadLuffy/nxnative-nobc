@@ -66,8 +66,10 @@ do {
            "a second wait blocks because the auto-reset signal was consumed")
     expect(try runtime.signalEvent(guestEvent)?.key == highKey,
            "a second signal wakes the newly blocked waiter")
-    expect(try runtime.yield(highKey)?.key == lowKey,
-           "yield dispatches the waiter awakened by the second signal")
+    expect(try runtime.thread(highKey).state == .running,
+           "higher-priority current thread remains running after the second signal")
+    expect(try runtime.thread(lowKey).state == .ready,
+           "second signal makes the lower-priority waiter ready")
     runtime.registerSupervisorCall(0x1234) { arguments in
         arguments[0] &+ 8
     }
