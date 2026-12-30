@@ -20,6 +20,8 @@ final class NXHorizonIPC {
         case identifierExhausted
         case requestNotFound
         case sessionClosed
+        case duplicateServiceName
+        case serviceNotFound
     }
 
     private struct Port {
@@ -40,6 +42,7 @@ final class NXHorizonIPC {
     private let lock = NSLock()
     private var ports: [Handle: Port] = [:]
     private var sessions: [Handle: Session] = [:]
+    private var services: [String: Handle] = [:]
     private var nextHandle: Handle = 1
     private var nextRequestID: UInt64 = 1
     private let maximumQueuedRequests: Int
@@ -52,9 +55,27 @@ final class NXHorizonIPC {
         guard !name.isEmpty, maximumSessions > 0 else { throw IPCError.invalidConfiguration }
         lock.lock()
         defer { lock.unlock() }
+        guard !services.keys.contains(name) else { throw IPCError.duplicateServiceName }
         let handle = try allocateHandle()
         ports[handle] = Port(name: name, maximumSessions: maximumSessions)
+        services[name] = handle
         return handle
+    }
+
+    /// Resolves a registered service name to its port handle.
+    func servicePort(named name: String) throws -> Handle {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let handle = services[name], let port = ports[handle], !port.closed else {
+            throw IPCError.serviceNotFound
+        }
+        return handle
+    }
+
+    /// Connects to a service by its registered name.
+    func connect(toServiceNamed name: String) throws -> Handle {
+        let port = try servicePort(named: name)
+        return try connect(to: port)
     }
 
     func connect(to portHandle: Handle) throws -> Handle {
@@ -143,6 +164,7 @@ final class NXHorizonIPC {
         for sessionHandle in port.sessions { sessions.removeValue(forKey: sessionHandle) }
         port.sessions.removeAll()
         port.requests.removeAll()
+        services.removeValue(forKey: port.name)
         ports[portHandle] = port
     }
 
