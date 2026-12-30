@@ -7,7 +7,7 @@ func put64(_ value: UInt64, at offset: Int, in data: inout Data) {
 }
 var image = Data(repeating: 0, count: 0x1000)
 put64(0x800, at: 0x100, in: &image)
-put64(0x8000_0000_0000_0007, at: 0x108, in: &image) // bits 1, 2, 3 => +0, +8, +16
+put64(0x8000_0000_0000_0003, at: 0x108, in: &image) // bits 1 and 2 => +0 and +8
 put64(0x10, at: 0x800, in: &image)
 put64(0x20, at: 0x808, in: &image)
 put64(0x30, at: 0x810, in: &image)
