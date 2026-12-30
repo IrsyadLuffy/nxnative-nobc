@@ -7,6 +7,56 @@ func expect(_ value: Bool, _ message: String) {
 let table = NXHorizonProcessTable(firstProcessID: 0x500, maximumThreadsPerProcess: 4)
 let runtime = NXHorizonRuntime(processTable: table, scheduler: NXHorizonScheduler(priorityRange: 0...10))
 do {
+    // End-to-end NSO process bootstrap: mapped image, writable stack, thread and CPU context.
+    let bootstrapTable = NXHorizonProcessTable(priorityRange: 0...10)
+    let bootstrapRuntime = NXHorizonRuntime(
+        processTable: bootstrapTable, scheduler: NXHorizonScheduler(priorityRange: 0...10)
+    )
+    let fixtureRoot = FileManager.default.temporaryDirectory
+        .appendingPathComponent("nso-bootstrap-\\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: fixtureRoot, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: fixtureRoot) }
+    var fixture = Data(repeating: 0, count: 0x2022)
+    fixture.replaceSubrange(0..<4, with: Data([0x1F, 0x20, 0x03, 0xD5])) // NOP
+    fixture.replaceSubrange(0x1000..<0x1003, with: Data([0x11, 0x22, 0x33]))
+    fixture.replaceSubrange(0x2000..<0x2002, with: Data([0x44, 0x55]))
+    let fixtureURL = fixtureRoot.appendingPathComponent("main.nso.mem")
+    try fixture.write(to: fixtureURL)
+    func fixtureSegment(_ offset: UInt64, _ size: UInt64) -> NXNSOHeaderParser.Segment {
+        NXNSOHeaderParser.Segment(
+            fileOffset: 0, memoryOffset: offset, storedSize: size, fileSize: size,
+            isCompressed: false, hasHash: false, usesZstd: false, expectedSHA256: nil
+        )
+    }
+    let fixtureHeader = NXNSOHeaderParser.Header(
+        version: 1, flags: 0,
+        text: fixtureSegment(0, 4), roData: fixtureSegment(0x1000, 3),
+        data: fixtureSegment(0x2000, 2), bssSize: 0x20,
+        buildID: String(repeating: "cd", count: 32), fileSize: 0x2022
+    )
+    let boot = try bootstrapRuntime.bootstrapNSOProcess(
+        name: "bootstrap-test", header: fixtureHeader, imageURL: fixtureURL,
+        loadBase: 0x100000, stackBase: 0x80000000,
+        stackSize: 0x4000, priority: 3
+    )
+    expect(boot.process.threadCount == 0, "bootstrap returns the created process snapshot")
+    expect(boot.thread.entryPoint == 0x100000 && boot.image.entryPoint == 0x100000,
+           "initial thread entry matches the loaded NSO text entry")
+    expect(boot.cpu.state.programCounter == 0x100000,
+           "attached CPU starts at the NSO entry point")
+    expect(boot.cpu.state.stackPointer == 0x80004000,
+           "attached CPU starts at the top of its writable guest stack")
+    expect(try bootstrapRuntime.guestMemory(for: boot.process.processID)
+        .validate(at: 0x80003FFF, count: 1, access: .write) == (),
+        "bootstrap maps a writable guest stack")
+    expect(try bootstrapRuntime.scheduleNext()?.key == boot.key,
+           "bootstrapped initial thread is registered with the scheduler")
+    expect(try bootstrapRuntime.execute(boot.key, maximumInstructions: 1) == 1,
+           "bootstrapped guest CPU executes its first instruction")
+    expect(boot.cpu.state.programCounter == 0x100004,
+           "initial guest instruction advances the CPU program counter")
+    try bootstrapRuntime.exitProcess(boot.process.processID, code: 0)
+
     let p1 = try runtime.createProcess(name: "runtime-a")
     let p2 = try runtime.createProcess(name: "runtime-b")
     let m1 = try runtime.guestMemory(for: p1.processID)
