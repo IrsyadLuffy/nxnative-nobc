@@ -44,7 +44,7 @@ do {
     fatalError("accepted excessive symbol count")
 } catch NXNSODynamicSymbolParser.SymbolError.excessiveSymbolCount { }
 var badName = image
-put32(31, at: 0x530, in: &badName)
+put32(32, at: 0x530, in: &badName)
 do {
     _ = try NXNSODynamicSymbolParser.parse(badName, metadata: metadata)
     fatalError("accepted invalid string offset")
