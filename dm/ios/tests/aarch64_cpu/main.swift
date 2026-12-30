@@ -90,6 +90,37 @@ do {
     expect(arithmeticCPU.state.register(6) == 9, "EOR shifted-register computes bitwise XOR")
     expect(arithmeticCPU.state.zeroFlag == false, "ANDS updates condition flags from result")
 
+    let multiplyDivideMemory = NXHorizonGuestMemory()
+    try multiplyDivideMemory.map(at: 0xF000, size: 0x1000, permissions: [.read, .execute],
+                                 initialData: words([
+                                    0x9B010C03, // MADD X3, X0, X1, X2
+                                    0x9B018C04, // MSUB X4, X0, X1, X2
+                                    0x9AC10805, // UDIV X5, X0, X1
+                                    0x9AC10CE6  // SDIV X6, X7, X1
+                                 ]))
+    let multiplyDivideCPU = NXAArch64CPU(memory: multiplyDivideMemory, entryPoint: 0xF000)
+    try multiplyDivideCPU.setRegister(0, value: 20)
+    try multiplyDivideCPU.setRegister(1, value: 3)
+    try multiplyDivideCPU.setRegister(2, value: 7)
+    try multiplyDivideCPU.setRegister(7, value: UInt64(bitPattern: -20))
+    try multiplyDivideCPU.step()
+    expect(multiplyDivideCPU.state.register(3) == 67, "MADD computes product plus accumulator")
+    try multiplyDivideCPU.step()
+    expect(multiplyDivideCPU.state.register(4) == UInt64(bitPattern: -53), "MSUB computes accumulator minus product")
+    try multiplyDivideCPU.step()
+    expect(multiplyDivideCPU.state.register(5) == 6, "UDIV computes unsigned quotient")
+    try multiplyDivideCPU.step()
+    expect(multiplyDivideCPU.state.register(6) == UInt64(bitPattern: -6), "SDIV computes signed quotient")
+
+    let divideZeroMemory = NXHorizonGuestMemory()
+    try divideZeroMemory.map(at: 0x11000, size: 0x1000, permissions: [.read, .execute],
+                             initialData: words([0x9AC10805]))
+    let divideZeroCPU = NXAArch64CPU(memory: divideZeroMemory, entryPoint: 0x11000)
+    try divideZeroCPU.setRegister(0, value: 99)
+    try divideZeroCPU.setRegister(1, value: 0)
+    try divideZeroCPU.step()
+    expect(divideZeroCPU.state.register(5) == 0, "UDIV by zero produces zero")
+
     let indirectBranchMemory = NXHorizonGuestMemory()
     try indirectBranchMemory.map(at: 0x6000, size: 0x1000, permissions: [.read, .execute],
                                  initialData: words([0xD63F0040, 0xD61F0060]))
