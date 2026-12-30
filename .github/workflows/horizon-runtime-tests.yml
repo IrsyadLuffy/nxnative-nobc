@@ -12,6 +12,8 @@ on:
       - "dm/ios/Sources/NXNSOImportResolver.swift"
       - "dm/ios/Sources/NXNSORelocationPipeline.swift"
       - "dm/ios/Sources/NXNSORELRDecoder.swift"
+      - "dm/ios/Sources/NXNSODynamicSymbolParser.swift"
+      - "dm/ios/Sources/NXNSOImportResolver.swift"
       - "dm/ios/tests/nso_relr_decoder/**"
       - "dm/ios/tests/nso_symbol_relocations/**"
       - "dm/ios/tests/nso_import_resolver/**"
@@ -79,7 +81,7 @@ jobs:
       - name: Run NSO RELR decoder tests
         run: |
           set -euo pipefail
-          swiftc dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/Sources/NXNSOAArch64RelocationValidator.swift dm/ios/Sources/NXNSORELRDecoder.swift dm/ios/tests/nso_relr_decoder/main.swift -o "$RUNNER_TEMP/nso-relr-tests"
+          swiftc dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/Sources/NXNSODynamicSymbolParser.swift dm/ios/Sources/NXNSOImportResolver.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOAArch64RelocationValidator.swift dm/ios/Sources/NXNSORELRDecoder.swift dm/ios/tests/nso_relr_decoder/main.swift -o "$RUNNER_TEMP/nso-relr-tests"
           "$RUNNER_TEMP/nso-relr-tests"
       - name: Run NSO symbol relocation tests
         run: |
@@ -94,7 +96,7 @@ jobs:
       - name: Run NSO relocation pipeline tests
         run: |
           set -euo pipefail
-          swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/Sources/NXNSOAArch64RelocationValidator.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/Sources/NXNSORelocationPipeline.swift dm/ios/tests/nso_relocation_pipeline/main.swift -o "$RUNNER_TEMP/nso-relocation-pipeline-tests"
+          swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/Sources/NXNSODynamicSymbolParser.swift dm/ios/Sources/NXNSOImportResolver.swift dm/ios/Sources/NXNSOAArch64RelocationValidator.swift dm/ios/Sources/NXNSORELRDecoder.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/Sources/NXNSORelocationPipeline.swift dm/ios/tests/nso_relocation_pipeline/main.swift -o "$RUNNER_TEMP/nso-relocation-pipeline-tests"
           "$RUNNER_TEMP/nso-relocation-pipeline-tests"
       - name: Run NSO guest loader tests
         run: |
