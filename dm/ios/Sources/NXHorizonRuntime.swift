@@ -28,6 +28,11 @@ final class NXHorizonRuntime {
     private var ipcProcessPorts: [UInt64: Set<NXHorizonIPC.Handle>] = [:]
     private var ipcProcessSessions: [UInt64: Set<NXHorizonIPC.Handle>] = [:]
     private var ipcWaiters: [NXHorizonIPC.Handle: [ThreadKey]] = [:]
+    private struct IPCReplyKey: Hashable {
+        let session: NXHorizonIPC.Handle
+        let requestID: UInt64
+    }
+    private var ipcReplyWaiters: [IPCReplyKey: [ThreadKey]] = [:]
 
     init(
         processTable: NXHorizonProcessTable = NXHorizonProcessTable(),
@@ -247,10 +252,15 @@ final class NXHorizonRuntime {
         return nil
     }
 
+    /// Completes a request and wakes the guest client if it is blocked waiting for this reply.
     func replyIPC(to request: NXHorizonIPC.Request, payload: Data) throws {
         lock.lock()
         defer { lock.unlock() }
         try ipc.reply(to: request, payload: payload)
+        let key = IPCReplyKey(session: request.session, requestID: request.requestID)
+        if let waiter = ipcReplyWaiters.removeValue(forKey: key)?.first {
+            _ = try wake(waiter)
+        }
     }
 
     func receiveIPCReply(
@@ -260,7 +270,15 @@ final class NXHorizonRuntime {
         lock.lock()
         defer { lock.unlock() }
         guard ipcSessionOwners[session] != nil else { throw NXHorizonIPC.IPCError.invalidHandle }
-        return try ipc.receiveReply(for: requestID, on: session)
+        if let reply = try ipc.receiveReply(for: requestID, on: session) { return reply }
+        guard try ipc.hasPendingRequest(requestID, on: session) else {
+            throw NXHorizonIPC.IPCError.requestNotFound
+        }
+        let key = IPCReplyKey(session: session, requestID: requestID)
+        guard let caller = scheduler.currentThread()?.key else { throw RuntimeError.threadNotRunning }
+        _ = try block(caller)
+        ipcReplyWaiters[key, default: []].append(caller)
+        return nil
     }
 
     func closeIPCSession(_ session: NXHorizonIPC.Handle) throws {
@@ -270,6 +288,9 @@ final class NXHorizonRuntime {
         if let owner = ipcSessionOwners.removeValue(forKey: session) {
             ipcProcessSessions[owner]?.remove(session)
             if ipcProcessSessions[owner]?.isEmpty == true { ipcProcessSessions.removeValue(forKey: owner) }
+        }
+        for key in Array(ipcReplyWaiters.keys) where key.session == session {
+            ipcReplyWaiters.removeValue(forKey: key)
         }
     }
 
@@ -304,6 +325,11 @@ final class NXHorizonRuntime {
             let remaining = (ipcWaiters[port] ?? []).filter { $0 != key }
             if remaining.isEmpty { ipcWaiters.removeValue(forKey: port) }
             else { ipcWaiters[port] = remaining }
+        }
+        for replyKey in Array(ipcReplyWaiters.keys) {
+            let remaining = (ipcReplyWaiters[replyKey] ?? []).filter { $0 != key }
+            if remaining.isEmpty { ipcReplyWaiters.removeValue(forKey: replyKey) }
+            else { ipcReplyWaiters[replyKey] = remaining }
         }
         for handle in Array(eventWaiters.keys) {
             guard let waiters = eventWaiters[handle] else { continue }
@@ -400,6 +426,9 @@ final class NXHorizonRuntime {
         for session in ipcProcessSessions.removeValue(forKey: processID) ?? [] {
             try? ipc.closeSession(session)
             ipcSessionOwners.removeValue(forKey: session)
+            for key in Array(ipcReplyWaiters.keys) where key.session == session {
+                ipcReplyWaiters.removeValue(forKey: key)
+            }
         }
         for port in ipcProcessPorts.removeValue(forKey: processID) ?? [] {
             try? ipc.closePort(port)
