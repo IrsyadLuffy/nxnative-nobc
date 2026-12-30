@@ -48,8 +48,8 @@ do {
         expect(false, "port enforces maximum session count")
     } catch NXHorizonIPC.IPCError.sessionLimitReached {}
 
-    let firstID = try ipc.send(Data([1, 2, 3]), over: clientA)
-    let secondID = try ipc.send(Data([4, 5]), over: clientB)
+    let firstID = try ipc.send(commandID: 0x10, payload: Data([1, 2, 3]), over: clientA)
+    let secondID = try ipc.send(commandID: 0x20, payload: Data([4, 5]), over: clientB)
     do {
         _ = try ipc.send(Data([6]), over: clientA)
         expect(false, "port request queue is bounded")
@@ -64,9 +64,9 @@ do {
         expect(false, "server receives second request")
         throw NXHorizonIPC.IPCError.requestNotFound
     }
-    expect(first.requestID == firstID && first.session == clientA && first.payload == Data([1, 2, 3]),
+    expect(first.requestID == firstID && first.session == clientA && first.commandID == 0x10 && first.payload == Data([1, 2, 3]),
            "first request preserves session, identifier and payload")
-    expect(second.requestID == secondID && second.session == clientB && second.payload == Data([4, 5]),
+    expect(second.requestID == secondID && second.session == clientB && second.commandID == 0x20 && second.payload == Data([4, 5]),
            "second request preserves FIFO order and payload")
 
     try ipc.reply(to: second, payload: Data([9, 8]))
