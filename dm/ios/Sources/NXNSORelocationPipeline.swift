@@ -23,9 +23,10 @@ enum NXNSORelocationPipeline {
 
     /// Reads the standard NSO text-prefix MOD0 pointer and applies supported RELA relocations.
     static func applyNSO(image: Data, loaded: NXNSOLoader.Result,
+                         exports: [String: UInt64] = [:],
                          into memory: NXHorizonGuestMemory) throws -> Result {
         let mod0 = try NXNSOMOD0Parser.parseNSO(image)
-        return try apply(image: image, mod0Offset: mod0.mod0Offset, loaded: loaded, into: memory)
+        return try apply(image: image, mod0Offset: mod0.mod0Offset, loaded: loaded, exports: exports, into: memory)
     }
 
     /// Applies a symbol-based RELA table using an explicit export map.
@@ -54,7 +55,7 @@ enum NXNSORelocationPipeline {
     }
 
     static func apply(image: Data, mod0Offset: UInt64,
-                      loaded: NXNSOLoader.Result,
+                      loaded: NXNSOLoader.Result, exports: [String: UInt64] = [:],
                       into memory: NXHorizonGuestMemory) throws -> Result {
         do {
             let mod0 = try NXNSOMOD0Parser.parse(image, mod0Offset: mod0Offset)
@@ -75,10 +76,20 @@ enum NXNSORelocationPipeline {
                 tables.append(plt)
             }
 
+            let hasSymbols = dynamic.symbolTableOffset != nil ||
+                dynamic.symbolEntrySize != nil || dynamic.stringTableOffset != nil ||
+                dynamic.stringTableSize != nil
+            let symbols = hasSymbols
+                ? try NXNSODynamicSymbolParser.parse(image, metadata: dynamic)
+                : []
+            let imports = hasSymbols
+                ? try NXNSOImportResolver.resolve(symbols, exports: exports)
+                : []
             var allPatches: [NXNSOAArch64RelocationValidator.Patch] = []
             for table in tables {
-                allPatches.append(contentsOf: try NXNSOAArch64RelocationValidator.makePlan(
-                    image: image, table: table, loadBase: loaded.loadBase
+                allPatches.append(contentsOf: try NXNSOAArch64RelocationValidator.makeCombinedPlan(
+                    image: image, table: table, loadBase: loaded.loadBase,
+                    symbols: symbols, resolvedImports: imports
                 ))
             }
             try NXNSOAArch64RelocationValidator.apply(allPatches, to: memory, loadBase: loaded.loadBase)
