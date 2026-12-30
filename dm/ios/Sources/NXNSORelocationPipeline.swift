@@ -1,0 +1,61 @@
+import Foundation
+
+/// Coordinates bounded MOD0/dynamic metadata parsing with RELA application.
+/// The caller supplies the reconstructed image and the already mapped NSO result.
+/// Unsupported relocation formats or invalid targets cause all NSO mappings to be removed.
+enum NXNSORelocationPipeline {
+    struct Result {
+        let metadata: NXNSODynamicTableParser.Metadata
+        let relocationCount: Int
+    }
+
+    enum PipelineError: LocalizedError {
+        case unsupportedRELR
+        case overlappingRelocationTables
+
+        var errorDescription: String? {
+            switch self {
+            case .unsupportedRELR: return "RELR relocations are present but not yet implemented."
+            case .overlappingRelocationTables: return "RELA and PLT relocation tables overlap."
+            }
+        }
+    }
+
+    static func apply(image: Data, mod0Offset: UInt64,
+                      loaded: NXNSOLoader.Result,
+                      into memory: NXHorizonGuestMemory) throws -> Result {
+        do {
+            let mod0 = try NXNSOMOD0Parser.parse(image, mod0Offset: mod0Offset)
+            let dynamic = try NXNSODynamicTableParser.parse(image, mod0: mod0)
+            guard dynamic.relr == nil else { throw PipelineError.unsupportedRELR }
+
+            var tables: [NXNSODynamicTableParser.Table] = []
+            if let rela = dynamic.rela { tables.append(rela) }
+            if let plt = dynamic.jumpRelocations {
+                if let rela = dynamic.rela {
+                    let aEnd = rela.offset.addingReportingOverflow(rela.byteCount)
+                    let bEnd = plt.offset.addingReportingOverflow(plt.byteCount)
+                    guard !aEnd.overflow, !bEnd.overflow,
+                          aEnd.partialValue <= plt.offset || bEnd.partialValue <= rela.offset else {
+                        throw PipelineError.overlappingRelocationTables
+                    }
+                }
+                tables.append(plt)
+            }
+
+            var allPatches: [NXNSOAArch64RelocationValidator.Patch] = []
+            for table in tables {
+                allPatches.append(contentsOf: try NXNSOAArch64RelocationValidator.makePlan(
+                    image: image, table: table, loadBase: loaded.loadBase
+                ))
+            }
+            try NXNSOAArch64RelocationValidator.apply(allPatches, to: memory, loadBase: loaded.loadBase)
+            return Result(metadata: dynamic, relocationCount: allPatches.count)
+        } catch {
+            for mapping in loaded.mappings.reversed() {
+                try? memory.unmap(at: mapping.baseAddress)
+            }
+            throw error
+        }
+    }
+}
