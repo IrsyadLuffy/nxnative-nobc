@@ -7,6 +7,7 @@ func put64(_ value: UInt64, at offset: Int, in data: inout Data) {
 }
 var image = Data(repeating: 0, count: 0x1000)
 let table = NXNSODynamicTableParser.Table(offset: 0x100, byteCount: 96, entrySize: 24)
+let symbolTable = NXNSODynamicTableParser.Table(offset: 0x100, byteCount: 72, entrySize: 24)
 let types: [UInt32] = [
     NXNSOAArch64RelocationValidator.absolute64Type,
     NXNSOAArch64RelocationValidator.globDatType,
@@ -31,7 +32,7 @@ let imports = [
     NXNSOImportResolver.ResolvedImport(symbolIndex: 3, name: "importB", address: 0x71003000)
 ]
 let plan = try NXNSOAArch64RelocationValidator.makeSymbolPlan(
-    image: image, table: table, loadBase: 0x71000000, symbols: symbols, resolvedImports: imports
+    image: image, table: symbolTable, loadBase: 0x71000000, symbols: symbols, resolvedImports: imports
 )
 expect(plan == [
     .init(targetOffset: 0x800, value: 0x71000510),
@@ -46,7 +47,7 @@ expect(combined.count == 4 && combined[3].value == 0x71000040,
        "mixed RELATIVE and symbol-based RELA table is planned together")
 do {
     _ = try NXNSOAArch64RelocationValidator.makeSymbolPlan(
-        image: image, table: table, loadBase: 0x71000000, symbols: symbols,
+        image: image, table: symbolTable, loadBase: 0x71000000, symbols: symbols,
         resolvedImports: [imports[0]]
     )
     fatalError("accepted unresolved symbol relocation")
@@ -68,7 +69,8 @@ let appliedBytes = try memory.read(at: base + 0x800, count: 32)
 expect(Array(appliedBytes) == [
     0x10,0x05,0x00,0x71,0x00,0x00,0x00,0x00,
     0x00,0x20,0x00,0x71,0x00,0x00,0x00,0x00,
-    0x00,0x30,0x00,0x71,0x00,0x00,0x00,0x00
+    0x00,0x30,0x00,0x71,0x00,0x00,0x00,0x00,
+    0x40,0x00,0x00,0x71,0x00,0x00,0x00,0x00
 ], "pipeline writes resolved symbol values")
 
 let failedMemory = NXHorizonGuestMemory()
