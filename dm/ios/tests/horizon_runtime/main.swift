@@ -166,7 +166,7 @@ do {
            "empty IPC receive marks the server thread blocked")
     expect(try runtime.thread(clientKey).state == .running,
            "blocking IPC receive dispatches the client")
-    let ipcRequestID = try runtime.ipc.send(commandID: 0x31, payload: Data([0xA, 0xB]), over: session)
+    let ipcRequestID = try runtime.sendIPC(commandID: 0x31, payload: Data([0xA, 0xB]), over: session)
     expect(try runtime.thread(serverKey).state == .ready,
            "client send wakes the higher-priority IPC server without preempting the running client")
     expect(try runtime.thread(clientKey).state == .running,
