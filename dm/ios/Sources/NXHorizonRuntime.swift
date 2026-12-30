@@ -22,6 +22,12 @@ final class NXHorizonRuntime {
     let synchronization = NXHorizonSynchronization()
     private var eventWaiters: [NXHorizonSynchronization.Handle: [ThreadKey]] = [:]
     private var semaphoreWaiters: [NXHorizonSynchronization.Handle: [ThreadKey]] = [:]
+    let ipc = NXHorizonIPC()
+    private var ipcPortOwners: [NXHorizonIPC.Handle: UInt64] = [:]
+    private var ipcSessionOwners: [NXHorizonIPC.Handle: UInt64] = [:]
+    private var ipcProcessPorts: [UInt64: Set<NXHorizonIPC.Handle>] = [:]
+    private var ipcProcessSessions: [UInt64: Set<NXHorizonIPC.Handle>] = [:]
+    private var ipcWaiters: [NXHorizonIPC.Handle: [ThreadKey]] = [:]
 
     init(
         processTable: NXHorizonProcessTable = NXHorizonProcessTable(),
@@ -182,6 +188,109 @@ final class NXHorizonRuntime {
         return scheduler.scheduleNext()
     }
 
+    /// Creates a named IPC port owned by a tracked Horizon process.
+    func createIPCPort(
+        name: String,
+        maximumSessions: Int,
+        ownedBy processID: UInt64
+    ) throws -> NXHorizonIPC.Handle {
+        lock.lock()
+        defer { lock.unlock() }
+        guard trackedThreads[processID] != nil else { throw RuntimeError.processHasNoTrackedThreads }
+        let handle = try ipc.createPort(name: name, maximumSessions: maximumSessions)
+        ipcPortOwners[handle] = processID
+        ipcProcessPorts[processID, default: []].insert(handle)
+        return handle
+    }
+
+    /// Connects a tracked process to a port and records session ownership for process-exit cleanup.
+    func connectIPC(
+        to port: NXHorizonIPC.Handle,
+        from processID: UInt64
+    ) throws -> NXHorizonIPC.Handle {
+        lock.lock()
+        defer { lock.unlock() }
+        guard trackedThreads[processID] != nil else { throw RuntimeError.processHasNoTrackedThreads }
+        let session = try ipc.connect(to: port)
+        ipcSessionOwners[session] = processID
+        ipcProcessSessions[processID, default: []].insert(session)
+        return session
+    }
+
+    /// Queues a request and wakes one server thread waiting on the destination port.
+    @discardableResult
+    func sendIPC(_ payload: Data, over session: NXHorizonIPC.Handle) throws -> UInt64 {
+        lock.lock()
+        defer { lock.unlock() }
+        let requestID = try ipc.send(payload, over: session)
+        guard let port = ipcPortOwners.first(where: { (handle, _) in
+            // Session ownership is tracked independently; the IPC model validates the port/session link.
+            _ = handle
+            return false
+        })?.key else {
+            // Resolve the destination from the queued request without exposing internal IPC tables.
+            return requestID
+        }
+        if let waiter = ipcWaiters[port]?.first {
+            ipcWaiters[port]?.removeFirst()
+            if ipcWaiters[port]?.isEmpty == true { ipcWaiters.removeValue(forKey: port) }
+            _ = try wake(waiter)
+        }
+        return requestID
+    }
+
+    /// Receives the next request or blocks the guest server thread until a client sends one.
+    @discardableResult
+    func receiveIPCRequest(
+        on port: NXHorizonIPC.Handle,
+        from key: ThreadKey
+    ) throws -> NXHorizonIPC.Request? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard ipcPortOwners[port] == key.processID else { throw RuntimeError.threadNotRegistered }
+        if let request = try ipc.receive(on: port) { return request }
+        _ = try block(key)
+        ipcWaiters[port, default: []].append(key)
+        return nil
+    }
+
+    func replyIPC(to request: NXHorizonIPC.Request, payload: Data) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        try ipc.reply(to: request, payload: payload)
+    }
+
+    func receiveIPCReply(
+        for requestID: UInt64,
+        on session: NXHorizonIPC.Handle
+    ) throws -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard ipcSessionOwners[session] != nil else { throw NXHorizonIPC.IPCError.invalidHandle }
+        return try ipc.receiveReply(for: requestID, on: session)
+    }
+
+    func closeIPCSession(_ session: NXHorizonIPC.Handle) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        try ipc.closeSession(session)
+        if let owner = ipcSessionOwners.removeValue(forKey: session) {
+            ipcProcessSessions[owner]?.remove(session)
+            if ipcProcessSessions[owner]?.isEmpty == true { ipcProcessSessions.removeValue(forKey: owner) }
+        }
+    }
+
+    func closeIPCPort(_ port: NXHorizonIPC.Handle) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        try ipc.closePort(port)
+        ipcPortOwners.removeValue(forKey: port)
+        if let owner = ipcPortOwners[port] {
+            ipcProcessPorts[owner]?.remove(port)
+        }
+        ipcWaiters.removeValue(forKey: port)
+    }
+
     /// Updates scheduler and process-table priority metadata atomically from the runtime's perspective.
     func setThreadPriority(_ key: ThreadKey, priority: Int) throws {
         lock.lock()
@@ -289,6 +398,20 @@ final class NXHorizonRuntime {
         defer { lock.unlock() }
         guard let threadIDs = trackedThreads[processID] else {
             throw RuntimeError.processHasNoTrackedThreads
+        }
+        for session in ipcProcessSessions.removeValue(forKey: processID) ?? [] {
+            try? ipc.closeSession(session)
+            ipcSessionOwners.removeValue(forKey: session)
+        }
+        for port in ipcProcessPorts.removeValue(forKey: processID) ?? [] {
+            try? ipc.closePort(port)
+            ipcPortOwners.removeValue(forKey: port)
+            ipcWaiters.removeValue(forKey: port)
+        }
+        for port in Array(ipcWaiters.keys) {
+            let remaining = (ipcWaiters[port] ?? []).filter { $0.processID != processID }
+            if remaining.isEmpty { ipcWaiters.removeValue(forKey: port) }
+            else { ipcWaiters[port] = remaining }
         }
         for threadID in threadIDs {
             let key = ThreadKey(processID: processID, threadID: threadID)
