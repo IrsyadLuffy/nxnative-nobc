@@ -28,6 +28,31 @@ enum NXNSORelocationPipeline {
         return try apply(image: image, mod0Offset: mod0.mod0Offset, loaded: loaded, into: memory)
     }
 
+    /// Applies a symbol-based RELA table using an explicit export map.
+    /// All entries are planned before guest memory is modified; failures unmap the image.
+    static func applySymbolRelocations(
+        image: Data, table: NXNSODynamicTableParser.Table,
+        symbols: [NXNSODynamicSymbolParser.Symbol], exports: [String: UInt64],
+        loaded: NXNSOLoader.Result, into memory: NXHorizonGuestMemory
+    ) throws -> Int {
+        do {
+            let imports = try NXNSOImportResolver.resolve(symbols, exports: exports)
+            let patches = try NXNSOAArch64RelocationValidator.makeSymbolPlan(
+                image: image, table: table, loadBase: loaded.loadBase,
+                symbols: symbols, resolvedImports: imports
+            )
+            try NXNSOAArch64RelocationValidator.apply(
+                patches, to: memory, loadBase: loaded.loadBase
+            )
+            return patches.count
+        } catch {
+            for mapping in loaded.mappings.reversed() {
+                try? memory.unmap(at: mapping.baseAddress)
+            }
+            throw error
+        }
+    }
+
     static func apply(image: Data, mod0Offset: UInt64,
                       loaded: NXNSOLoader.Result,
                       into memory: NXHorizonGuestMemory) throws -> Result {
