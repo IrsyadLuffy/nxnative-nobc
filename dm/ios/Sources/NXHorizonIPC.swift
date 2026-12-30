@@ -8,6 +8,7 @@ final class NXHorizonIPC {
     struct Request: Equatable {
         let session: Handle
         let requestID: UInt64
+        let commandID: UInt32
         let payload: Data
     }
 
@@ -159,6 +160,11 @@ final class NXHorizonIPC {
 
     @discardableResult
     func send(_ payload: Data, over sessionHandle: Handle) throws -> UInt64 {
+        try send(commandID: 0, payload: payload, over: sessionHandle)
+    }
+
+    /// Sends a command-tagged request so a service can dispatch it by command identifier.
+    func send(commandID: UInt32, payload: Data, over sessionHandle: Handle) throws -> UInt64 {
         lock.lock()
         defer { lock.unlock() }
         guard let session = sessions[sessionHandle] else { throw IPCError.invalidHandle }
@@ -168,7 +174,8 @@ final class NXHorizonIPC {
         guard nextRequestID < UInt64.max else { throw IPCError.identifierExhausted }
         let requestID = nextRequestID
         nextRequestID += 1
-        port.requests.append(Request(session: sessionHandle, requestID: requestID, payload: payload))
+        port.requests.append(Request(session: sessionHandle, requestID: requestID,
+                                     commandID: commandID, payload: payload))
         ports[session.port] = port
         var updatedSession = session
         updatedSession.pendingRequests.insert(requestID)
