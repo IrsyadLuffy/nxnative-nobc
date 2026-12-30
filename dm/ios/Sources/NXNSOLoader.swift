@@ -69,8 +69,8 @@ enum NXNSOLoader {
             throw LoadError.imageTooLarge
         }
         let fileValues = try imageURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
-        guard fileValues.isRegularFile == true,
-              UInt64(fileValues.fileSize ?? -1) == imageSize else {
+        guard let fileSize = fileValues.fileSize, fileSize >= 0,
+              fileValues.isRegularFile == true, UInt64(fileSize) == imageSize else {
             throw LoadError.invalidImageFile
         }
         let image = try Data(contentsOf: imageURL, options: .mappedIfSafe)
