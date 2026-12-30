@@ -223,14 +223,7 @@ final class NXHorizonRuntime {
         lock.lock()
         defer { lock.unlock() }
         let requestID = try ipc.send(payload, over: session)
-        guard let port = ipcPortOwners.first(where: { (handle, _) in
-            // Session ownership is tracked independently; the IPC model validates the port/session link.
-            _ = handle
-            return false
-        })?.key else {
-            // Resolve the destination from the queued request without exposing internal IPC tables.
-            return requestID
-        }
+        let port = try ipc.port(for: session)
         if let waiter = ipcWaiters[port]?.first {
             ipcWaiters[port]?.removeFirst()
             if ipcWaiters[port]?.isEmpty == true { ipcWaiters.removeValue(forKey: port) }
@@ -284,9 +277,9 @@ final class NXHorizonRuntime {
         lock.lock()
         defer { lock.unlock() }
         try ipc.closePort(port)
-        ipcPortOwners.removeValue(forKey: port)
-        if let owner = ipcPortOwners[port] {
+        if let owner = ipcPortOwners.removeValue(forKey: port) {
             ipcProcessPorts[owner]?.remove(port)
+            if ipcProcessPorts[owner]?.isEmpty == true { ipcProcessPorts.removeValue(forKey: owner) }
         }
         ipcWaiters.removeValue(forKey: port)
     }
