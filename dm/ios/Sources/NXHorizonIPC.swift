@@ -33,6 +33,7 @@ final class NXHorizonIPC {
     private struct Session {
         let port: Handle
         var replies: [UInt64: Data] = [:]
+        var pendingRequests: Set<UInt64> = []
         var closed = false
     }
 
@@ -82,6 +83,9 @@ final class NXHorizonIPC {
         nextRequestID += 1
         port.requests.append(Request(session: sessionHandle, requestID: requestID, payload: payload))
         ports[session.port] = port
+        var updatedSession = session
+        updatedSession.pendingRequests.insert(requestID)
+        sessions[sessionHandle] = updatedSession
         return requestID
     }
 
@@ -101,8 +105,8 @@ final class NXHorizonIPC {
         defer { lock.unlock() }
         guard var session = sessions[request.session] else { throw IPCError.invalidHandle }
         guard !session.closed else { throw IPCError.sessionClosed }
-        guard session.port == (ports[session.port] == nil ? 0 : session.port) else {
-            throw IPCError.invalidHandle
+        guard session.pendingRequests.remove(request.requestID) != nil else {
+            throw IPCError.requestNotFound
         }
         session.replies[request.requestID] = payload
         sessions[request.session] = session
