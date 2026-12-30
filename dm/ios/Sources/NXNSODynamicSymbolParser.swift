@@ -8,6 +8,7 @@ enum NXNSODynamicSymbolParser {
         let name: String
         let binding: UInt8
         let type: UInt8
+        let value: UInt64
         let isUndefined: Bool
     }
 
@@ -90,6 +91,7 @@ enum NXNSODynamicSymbolParser {
             let position = Int(symtab) + Int(index) * 24
             let nameOffset = u32(position)
             let info = image[position + 4]
+            let value = UInt64(u32(position + 8)) | (UInt64(u32(position + 12)) << 32)
             let sectionIndex = u16(position + 6)
             guard UInt64(nameOffset) < strsz else { throw SymbolError.invalidStringOffset }
             let nameStart = stringStart + Int(nameOffset)
@@ -100,7 +102,7 @@ enum NXNSODynamicSymbolParser {
                 throw SymbolError.invalidUTF8
             }
             result.append(Symbol(index: index, name: name, binding: info >> 4,
-                                 type: info & 0x0f, isUndefined: sectionIndex == 0))
+                                 type: info & 0x0f, value: value, isUndefined: sectionIndex == 0))
         }
         return result
     }
