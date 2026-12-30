@@ -21,6 +21,13 @@ enum NXNSORelocationPipeline {
         }
     }
 
+    /// Reads the standard NSO text-prefix MOD0 pointer and applies supported RELA relocations.
+    static func applyNSO(image: Data, loaded: NXNSOLoader.Result,
+                         into memory: NXHorizonGuestMemory) throws -> Result {
+        let mod0 = try NXNSOMOD0Parser.parseNSO(image)
+        return try apply(image: image, mod0Offset: mod0.mod0Offset, loaded: loaded, into: memory)
+    }
+
     static func apply(image: Data, mod0Offset: UInt64,
                       loaded: NXNSOLoader.Result,
                       into memory: NXHorizonGuestMemory) throws -> Result {
