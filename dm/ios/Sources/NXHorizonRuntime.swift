@@ -154,10 +154,24 @@ final class NXHorizonRuntime {
         }
     }
 
+    /// Removes a thread from every event wait queue before its scheduler record is terminated.
+    private func removeEventWaiter(_ key: ThreadKey) {
+        for handle in Array(eventWaiters.keys) {
+            guard let waiters = eventWaiters[handle] else { continue }
+            let remaining = waiters.filter { $0 != key }
+            if remaining.isEmpty {
+                eventWaiters.removeValue(forKey: handle)
+            } else {
+                eventWaiters[handle] = remaining
+            }
+        }
+    }
+
     @discardableResult
     func terminate(_ key: ThreadKey) throws -> NXHorizonScheduler.ThreadSnapshot? {
         lock.lock()
         defer { lock.unlock() }
+        removeEventWaiter(key)
         try scheduler.terminate(key)
         try processTable.terminateThread(processID: key.processID, threadID: key.threadID)
         cpuContexts.removeValue(forKey: key)
@@ -227,6 +241,7 @@ final class NXHorizonRuntime {
         }
         for threadID in threadIDs {
             let key = ThreadKey(processID: processID, threadID: threadID)
+            removeEventWaiter(key)
             if let snapshot = try? scheduler.thread(key), snapshot.state != .terminated {
                 try scheduler.terminate(key)
             }
