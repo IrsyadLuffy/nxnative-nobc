@@ -10,6 +10,7 @@ final class NXHorizonRuntime {
         case processHasNoTrackedThreads
         case threadNotRunning
         case cpuContextNotAttached
+        case unhandledSupervisorCall(UInt16)
     }
 
     private let lock = NSRecursiveLock()
@@ -17,6 +18,7 @@ final class NXHorizonRuntime {
     let scheduler: NXHorizonScheduler
     private var trackedThreads: [UInt64: Set<UInt64>] = [:]
     private var cpuContexts: [ThreadKey: NXAArch64CPU] = [:]
+    private var supervisorCallHandlers: [UInt16: ([UInt64]) throws -> UInt64] = [:]
 
     init(
         processTable: NXHorizonProcessTable = NXHorizonProcessTable(),
@@ -133,6 +135,14 @@ final class NXHorizonRuntime {
     }
 
     /// Executes a bounded instruction slice only while the selected Horizon thread is running.
+    /// Registers a host-side handler for one guest SVC immediate value.
+    func registerSupervisorCall(_ immediate: UInt16, handler: @escaping ([UInt64]) throws -> UInt64) {
+        lock.lock()
+        defer { lock.unlock() }
+        supervisorCallHandlers[immediate] = handler
+    }
+
+    /// Executes a bounded slice and dispatches registered SVCs between guest instructions.
     @discardableResult
     func execute(_ key: ThreadKey, maximumInstructions: UInt64) throws -> UInt64 {
         lock.lock()
@@ -140,7 +150,21 @@ final class NXHorizonRuntime {
         let thread = try processTable.thread(processID: key.processID, threadID: key.threadID)
         guard thread.state == .running else { throw RuntimeError.threadNotRunning }
         guard let cpu = cpuContexts[key] else { throw RuntimeError.cpuContextNotAttached }
-        return try cpu.run(maximumInstructions: maximumInstructions)
+        var executed: UInt64 = 0
+        while executed < maximumInstructions {
+            do {
+                _ = try cpu.step()
+            } catch NXAArch64CPU.CPUError.supervisorCall(let immediate, let pc) {
+                guard let handler = supervisorCallHandlers[immediate] else {
+                    throw RuntimeError.unhandledSupervisorCall(immediate)
+                }
+                let arguments = Array(cpu.state.registers.prefix(8))
+                let returnValue = try handler(arguments)
+                try cpu.completeSupervisorCall(at: pc, returnValue: returnValue)
+            }
+            executed += 1
+        }
+        return executed
     }
 
     func exitProcess(_ processID: UInt64, code: Int32) throws {
