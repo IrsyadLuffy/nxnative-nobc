@@ -39,6 +39,9 @@ do {
         expect(false, "ready thread cannot execute")
     } catch NXHorizonRuntime.RuntimeError.threadNotRunning {}
     expect(try runtime.thread(highKey).state == .running, "process table reflects selected running thread")
+    try runtime.setThreadPriority(lowKey, priority: 1)
+    expect(try runtime.thread(lowKey).priority == 1, "runtime priority update reaches process table")
+    expect(try runtime.scheduler.thread(lowKey).priority == 1, "runtime priority update reaches scheduler")
     expect(try runtime.thread(lowKey).state == .ready, "unselected thread remains ready")
     expect(try runtime.block(highKey)?.key == lowKey, "blocking current thread dispatches next")
     do {
