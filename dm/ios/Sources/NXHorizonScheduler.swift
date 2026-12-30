@@ -27,7 +27,7 @@ final class NXHorizonScheduler {
 
     private struct Record {
         let key: ThreadKey
-        let priority: Int
+        var priority: Int
         var state: ThreadState
         var readyOrder: UInt64
     }
@@ -113,6 +113,15 @@ final class NXHorizonScheduler {
         record.state = .terminated
         records[key] = record
         if current == key { current = nil }
+    }
+
+    func setPriority(_ key: ThreadKey, priority: Int) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard priorityRange.contains(priority) else { throw SchedulerError.invalidPriority }
+        guard var record = records[key] else { throw SchedulerError.threadNotFound }
+        record.priority = priority
+        records[key] = record
     }
 
     func thread(_ key: ThreadKey) throws -> ThreadSnapshot {
