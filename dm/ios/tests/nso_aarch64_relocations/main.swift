@@ -50,7 +50,7 @@ do {
 } catch NXNSOAArch64RelocationValidator.RelocationError.targetOutsideImage { }
 
 var overflow = image
-put64(UInt64.max, at: 0x110, in: &overflow)
+put64(UInt64(Int64.max), at: 0x110, in: &overflow)
 do {
     _ = try NXNSOAArch64RelocationValidator.makePlan(image: overflow,
         table: .init(offset: 0x100, byteCount: 24, entrySize: 24), loadBase: 1)
