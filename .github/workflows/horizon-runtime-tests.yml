@@ -7,6 +7,8 @@ on:
     paths:
       - "dm/ios/Sources/NXNSOLoader.swift"
       - "dm/ios/Sources/NXNSOMOD0Parser.swift"
+      - "dm/ios/Sources/NXNSODynamicTableParser.swift"
+      - "dm/ios/tests/nso_dynamic_table_parser/**"
       - "dm/ios/tests/nso_mod0_parser/**"
       - "dm/ios/tests/nso_loader/**"
       - "dm/ios/Sources/NXHorizonRuntime.swift"
@@ -47,6 +49,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/tests/nso_mod0_parser/main.swift -o "$RUNNER_TEMP/nso-mod0-parser-tests"
           "$RUNNER_TEMP/nso-mod0-parser-tests"
+      - name: Run NSO dynamic table parser tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/tests/nso_dynamic_table_parser/main.swift -o "$RUNNER_TEMP/nso-dynamic-table-parser-tests"
+          "$RUNNER_TEMP/nso-dynamic-table-parser-tests"
       - name: Run NSO guest loader tests
         run: |
           set -euo pipefail
