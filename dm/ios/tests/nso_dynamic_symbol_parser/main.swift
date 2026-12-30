@@ -49,4 +49,10 @@ do {
     _ = try NXNSODynamicSymbolParser.parse(badName, metadata: metadata)
     fatalError("accepted invalid string offset")
 } catch NXNSODynamicSymbolParser.SymbolError.invalidStringOffset { }
+var truncatedHash = image
+put32(0xffff_ffff, at: 0x300, in: &truncatedHash)
+do {
+    _ = try NXNSODynamicSymbolParser.parse(truncatedHash, metadata: metadata)
+    fatalError("accepted truncated SysV hash table")
+} catch NXNSODynamicSymbolParser.SymbolError.malformedHashTable { }
 print("NSO dynamic symbol parser tests passed.")
