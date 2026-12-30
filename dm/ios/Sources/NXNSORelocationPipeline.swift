@@ -38,7 +38,7 @@ enum NXNSORelocationPipeline {
     ) throws -> Int {
         do {
             let imports = try NXNSOImportResolver.resolve(symbols, exports: exports)
-            let patches = try NXNSOAArch64RelocationValidator.makeSymbolPlan(
+            let patches = try NXNSOAArch64RelocationValidator.makeCombinedPlan(
                 image: image, table: table, loadBase: loaded.loadBase,
                 symbols: symbols, resolvedImports: imports
             )
