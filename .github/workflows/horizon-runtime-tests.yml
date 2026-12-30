@@ -49,6 +49,8 @@ jobs:
         run: |
           set -euo pipefail
           swiftc \
+            dm/ios/Sources/NXNSOHeaderParser.swift \
+            dm/ios/Sources/NXNSOLoader.swift \
             dm/ios/Sources/NXHorizonGuestMemory.swift \
             dm/ios/Sources/NXHorizonProcessTable.swift \
             dm/ios/Sources/NXHorizonScheduler.swift \
