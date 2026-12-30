@@ -18,6 +18,10 @@ enum NXNSODynamicTableParser {
         case relrsz = 35
         case relr = 36
         case relrent = 37
+        case strtab = 5
+        case symtab = 6
+        case strsz = 10
+        case syment = 11
     }
 
     struct Table: Equatable {
@@ -33,6 +37,10 @@ enum NXNSODynamicTableParser {
         let rela: Table?
         let relr: Table?
         let jumpRelocations: Table?
+        let symbolTableOffset: UInt64?
+        let symbolEntrySize: UInt64?
+        let stringTableOffset: UInt64?
+        let stringTableSize: UInt64?
     }
 
     enum ParseError: LocalizedError {
@@ -156,7 +164,27 @@ enum NXNSODynamicTableParser {
         let plt = try checkedTable(name: "PLT RELA", offset: pltOffset, size: pltSize,
                                    entrySize: relaEntrySize, imageSize: imageSize,
                                    maximumBytes: limits.maximumRelocationBytes)
+        let symbolFields = [tags[Tag.symtab.rawValue], tags[Tag.syment.rawValue],
+                            tags[Tag.strtab.rawValue], tags[Tag.strsz.rawValue]]
+        if symbolFields.contains(where: { $0 != nil }) {
+            guard let symtab = tags[Tag.symtab.rawValue],
+                  let syment = tags[Tag.syment.rawValue],
+                  let strtab = tags[Tag.strtab.rawValue],
+                  let strsz = tags[Tag.strsz.rawValue] else {
+                throw ParseError.invalidTablePair("dynamic symbols")
+            }
+            guard syment == 24 else { throw ParseError.invalidEntrySize("dynamic symbols") }
+            let strEnd = strtab.addingReportingOverflow(strsz)
+            guard !strEnd.overflow, strEnd.partialValue <= imageSize else {
+                throw ParseError.tableOutsideImage("dynamic strings")
+            }
+            guard symtab < imageSize else { throw ParseError.tableOutsideImage("dynamic symbols") }
+        }
         return Metadata(dynamicOffset: mod0.dynamicOffset, dynamicEntryCount: count,
-                        rela: rela, relr: relr, jumpRelocations: plt)
+                        rela: rela, relr: relr, jumpRelocations: plt,
+                        symbolTableOffset: tags[Tag.symtab.rawValue],
+                        symbolEntrySize: tags[Tag.syment.rawValue],
+                        stringTableOffset: tags[Tag.strtab.rawValue],
+                        stringTableSize: tags[Tag.strsz.rawValue])
     }
 }
