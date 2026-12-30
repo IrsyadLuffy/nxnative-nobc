@@ -63,8 +63,8 @@ let appliedCount = try NXNSORelocationPipeline.applySymbolRelocations(
     exports: ["importA": 0x71002000, "importB": 0x71003000],
     loaded: loaded, into: memory
 )
-expect(appliedCount == 3, "pipeline applies all symbol relocations")
-let appliedBytes = try memory.read(at: base + 0x800, count: 24)
+expect(appliedCount == 4, "pipeline applies mixed relative and symbol relocations")
+let appliedBytes = try memory.read(at: base + 0x800, count: 32)
 expect(Array(appliedBytes) == [
     0x10,0x05,0x00,0x71,0x00,0x00,0x00,0x00,
     0x00,0x20,0x00,0x71,0x00,0x00,0x00,0x00,
