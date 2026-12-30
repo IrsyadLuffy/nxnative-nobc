@@ -46,4 +46,36 @@ do {
 } catch NXNSOImportResolver.ResolverError.unresolvedSymbols(let names) {
     expect(names == ["importB"], "unresolved symbol is identified")
 }
+let base: UInt64 = 0x71000000
+let memory = NXHorizonGuestMemory()
+let mapping = try memory.map(at: base, size: 0x1000, permissions: [.read, .write])
+let loaded = NXNSOLoader.Result(loadBase: base, entryPoint: base, buildID: "symbols",
+                                mappings: [mapping])
+let appliedCount = try NXNSORelocationPipeline.applySymbolRelocations(
+    image: image, table: table, symbols: symbols,
+    exports: ["importA": 0x71002000, "importB": 0x71003000],
+    loaded: loaded, into: memory
+)
+expect(appliedCount == 3, "pipeline applies all symbol relocations")
+let appliedBytes = try memory.read(at: base + 0x800, count: 24)
+expect(Array(appliedBytes) == [
+    0x10,0x05,0x00,0x71,0x00,0x00,0x00,0x00,
+    0x00,0x20,0x00,0x71,0x00,0x00,0x00,0x00,
+    0x00,0x30,0x00,0x71,0x00,0x00,0x00,0x00
+], "pipeline writes resolved symbol values")
+
+let failedMemory = NXHorizonGuestMemory()
+let failedMapping = try failedMemory.map(at: base, size: 0x1000, permissions: [.read, .write])
+let failedLoad = NXNSOLoader.Result(loadBase: base, entryPoint: base, buildID: "symbols",
+                                    mappings: [failedMapping])
+do {
+    _ = try NXNSORelocationPipeline.applySymbolRelocations(
+        image: image, table: table, symbols: symbols,
+        exports: ["importA": 0x71002000], loaded: failedLoad, into: failedMemory
+    )
+    fatalError("accepted unresolved import in integrated pipeline")
+} catch NXNSOImportResolver.ResolverError.unresolvedSymbols(let names) {
+    expect(names == ["importB"], "pipeline reports unresolved symbol")
+}
+expect(failedMemory.mappings().isEmpty, "failed symbol relocation rolls back mappings")
 print("NSO symbol relocation tests passed.")
