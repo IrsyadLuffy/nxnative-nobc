@@ -102,6 +102,14 @@ final class NXHorizonRuntime {
         return scheduler.scheduleNext()
     }
 
+    /// Updates scheduler and process-table priority metadata atomically from the runtime's perspective.
+    func setThreadPriority(_ key: ThreadKey, priority: Int) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        _ = try processTable.setThreadPriority(processID: key.processID, threadID: key.threadID, priority: priority)
+        try scheduler.setPriority(key, priority: priority)
+    }
+
     @discardableResult
     func terminate(_ key: ThreadKey) throws -> NXHorizonScheduler.ThreadSnapshot? {
         lock.lock()
