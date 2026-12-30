@@ -18,6 +18,7 @@ enum NXNSOAArch64RelocationValidator {
         case unalignedTarget
         case targetOutsideImage
         case valueOverflow
+        case memoryWriteFailed
 
         var errorDescription: String? {
             switch self {
@@ -28,6 +29,7 @@ enum NXNSOAArch64RelocationValidator {
             case .unalignedTarget: return "AArch64 relocation target is not 8-byte aligned."
             case .targetOutsideImage: return "AArch64 relocation target is outside the image."
             case .valueOverflow: return "AArch64 relative relocation result overflows the address space."
+            case .memoryWriteFailed: return "AArch64 relocation writes failed and rollback was attempted."
             }
         }
     }
