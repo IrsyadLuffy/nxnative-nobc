@@ -164,8 +164,12 @@ do {
     expect(try runtime.thread(clientKey).state == .running,
            "blocking IPC receive dispatches the client")
     let ipcRequestID = try runtime.sendIPC(Data([0xA, 0xB]), over: session)
-    expect(try runtime.thread(serverKey).state == .running,
-           "client send wakes and dispatches the higher-priority IPC server")
+    expect(try runtime.thread(serverKey).state == .ready,
+           "client send wakes the higher-priority IPC server without preempting the running client")
+    expect(try runtime.thread(clientKey).state == .running,
+           "client remains running until it yields after sending")
+    expect(try runtime.yield(clientKey)?.key == serverKey,
+           "client yield dispatches the awakened higher-priority IPC server")
     guard let ipcRequest = try runtime.receiveIPCRequest(on: port, from: serverKey) else {
         expect(false, "server receives queued IPC request after wake")
         throw NXHorizonIPC.IPCError.requestNotFound
