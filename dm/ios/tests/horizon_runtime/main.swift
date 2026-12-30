@@ -85,6 +85,27 @@ do {
            "initial guest instruction advances the CPU program counter")
     try bootstrapRuntime.exitProcess(boot.process.processID, code: 0)
 
+    // Unsupported relocation must abort bootstrap and remove the unstarted process.
+    var unsupportedFixture = fixture
+    for index in 0..<8 { unsupportedFixture[0x2808 + index] = UInt8(index == 0 ? 1 : 0) }
+    let unsupportedURL = fixtureRoot.appendingPathComponent("unsupported-relocation.nso.mem")
+    try unsupportedFixture.write(to: unsupportedURL)
+    let failedRelocationTable = NXHorizonProcessTable(firstProcessID: 0x880, priorityRange: 0...10)
+    let failedRelocationRuntime = NXHorizonRuntime(
+        processTable: failedRelocationTable, scheduler: NXHorizonScheduler(priorityRange: 0...10)
+    )
+    do {
+        _ = try failedRelocationRuntime.bootstrapNSOProcess(
+            name: "bootstrap-relocation-rollback", header: fixtureHeader, imageURL: unsupportedURL,
+            loadBase: 0x300000, stackBase: 0x81000000, stackSize: 0x4000, priority: 3
+        )
+        expect(false, "bootstrap rejects an unsupported NSO relocation")
+    } catch NXNSOAArch64RelocationValidator.RelocationError.unsupportedType(1) {}
+    do {
+        _ = try failedRelocationTable.process(0x880)
+        expect(false, "failed relocation bootstrap removes its process record")
+    } catch NXHorizonProcessTable.ProcessError.processNotFound {}
+
     // A stack/image overlap must roll back the partially built process completely.
     let rollbackTable = NXHorizonProcessTable(firstProcessID: 0x900, priorityRange: 0...10)
     let rollbackRuntime = NXHorizonRuntime(
