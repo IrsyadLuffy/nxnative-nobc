@@ -6,6 +6,22 @@ func expect(_ value: Bool, _ message: String) {
 
 let ipc = NXHorizonIPC(maximumQueuedRequests: 2)
 do {
+    let command = NXHorizonIPC.Command(commandID: 0x1234, payload: Data([0xAA, 0xBB]))
+    let encodedCommand = try NXHorizonIPC.encode(command)
+    expect(try NXHorizonIPC.decodeCommand(encodedCommand) == command,
+           "service command envelope round-trips command ID and payload")
+    do {
+        _ = try NXHorizonIPC.decodeCommand(Data([1, 2, 3]))
+        expect(false, "truncated service command envelope is rejected")
+    } catch NXHorizonIPC.IPCError.malformedMessage {}
+    let response = NXHorizonIPC.Response(resultCode: -7, payload: Data([0xCC]))
+    let encodedResponse = try NXHorizonIPC.encode(response)
+    expect(try NXHorizonIPC.decodeResponse(encodedResponse) == response,
+           "service response envelope round-trips result code and payload")
+    do {
+        _ = try NXHorizonIPC.decodeResponse(Data([0, 0, 0, 0, 2, 0, 0, 0, 1]))
+        expect(false, "response payload length mismatch is rejected")
+    } catch NXHorizonIPC.IPCError.malformedMessage {}
     let port = try ipc.createPort(name: "sm:test", maximumSessions: 2)
     expect(try ipc.servicePort(named: "sm:test") == port,
            "service registry resolves a registered port by name")
