@@ -90,6 +90,15 @@ do {
     expect(arithmeticCPU.state.register(6) == 9, "EOR shifted-register computes bitwise XOR")
     expect(arithmeticCPU.state.zeroFlag == false, "ANDS updates condition flags from result")
 
+    let retZeroMemory = NXHorizonGuestMemory()
+    try retZeroMemory.map(at: 0xC000, size: 0x1000, permissions: [.read, .execute],
+                          initialData: words([0xD65F03E0]))
+    let retZeroCPU = NXAArch64CPU(memory: retZeroMemory, entryPoint: 0xC000,
+                                  stackPointer: 0xD000)
+    try retZeroCPU.step()
+    expect(retZeroCPU.state.programCounter == 0,
+           "RET XZR branches to zero rather than using SP")
+
     let nonExecutableMemory = NXHorizonGuestMemory()
     try nonExecutableMemory.map(at: 0x9000, size: 0x1000, permissions: [.read],
                                 initialData: words([0xD503201F]))
