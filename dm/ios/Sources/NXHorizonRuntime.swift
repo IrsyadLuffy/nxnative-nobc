@@ -239,9 +239,18 @@ final class NXHorizonRuntime {
     /// Queues a request and wakes one server thread waiting on the destination port.
     @discardableResult
     func sendIPC(_ payload: Data, over session: NXHorizonIPC.Handle) throws -> UInt64 {
+        try sendIPC(commandID: 0, payload: payload, over: session)
+    }
+
+    @discardableResult
+    func sendIPC(
+        commandID: UInt32,
+        payload: Data,
+        over session: NXHorizonIPC.Handle
+    ) throws -> UInt64 {
         lock.lock()
         defer { lock.unlock() }
-        let requestID = try ipc.send(payload, over: session)
+        let requestID = try ipc.send(commandID: commandID, payload: payload, over: session)
         let port = try ipc.port(for: session)
         if let waiter = ipcWaiters[port]?.first {
             ipcWaiters[port]?.removeFirst()
