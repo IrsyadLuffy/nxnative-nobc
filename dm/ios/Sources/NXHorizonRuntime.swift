@@ -91,7 +91,7 @@ final class NXHorizonRuntime {
             let key = ThreadKey(processID: process.processID, threadID: thread.threadID)
             let cpu = try attachCPU(to: key)
             return NSOProcessBootstrap(
-                process: process, thread: thread, key: key,
+                process: try processTable.process(process.processID), thread: thread, key: key,
                 image: image, stack: stack, cpu: cpu
             )
         } catch {
