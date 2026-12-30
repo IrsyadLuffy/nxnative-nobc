@@ -6,6 +6,7 @@ final class NXAArch64CPU {
     struct State: Equatable {
         var registers: [UInt64] = Array(repeating: 0, count: 31)
         var stackPointer: UInt64 = 0
+        var threadPointerEL0: UInt64 = 0
         var programCounter: UInt64 = 0
         var instructionCount: UInt64 = 0
         var negativeFlag = false
@@ -40,7 +41,7 @@ final class NXAArch64CPU {
         self.state = initial
     }
 
-    func setRegister(_ index: Int, value: UInt64) throws {
+    func setThreadPointerEL0(_ value: UInt64) { state.threadPointerEL0 = value }\n\n    func setRegister(_ index: Int, value: UInt64) throws {
         guard (0..<31).contains(index) else { throw CPUError.invalidRegister }
         state.registers[index] = value
     }
@@ -308,6 +309,13 @@ final class NXAArch64CPU {
             } catch {
                 throw CPUError.invalidAddress
             }
+            state.programCounter = nextPC
+        } else if instruction == 0xD53BD040 { // MRS X0, TPIDR_EL0 (fixed Rt=0)
+            state.registers[0] = state.threadPointerEL0
+            state.programCounter = nextPC
+        } else if instruction & 0xFFFF_FFE0 == 0xD51B_D040 { // MSR TPIDR_EL0, Xt
+            let source = Int(instruction & 0x1F)
+            state.threadPointerEL0 = source == 31 ? 0 : state.registers[source]
             state.programCounter = nextPC
         } else if instruction & 0xFFE0001F == 0xD4000001 { // SVC #imm16
             let immediate = UInt16((instruction >> 5) & 0xFFFF)
