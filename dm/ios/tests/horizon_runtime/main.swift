@@ -15,23 +15,51 @@ do {
     try m1.map(at: 0x3000, size: 0x1000, permissions: [.read, .write])
     try m2.map(at: 0x1000, size: 0x1000, permissions: [.read, .execute])
     try m2.map(at: 0x3000, size: 0x1000, permissions: [.read, .write])
+    let program = Data([0x1F, 0x20, 0x03, 0xD5, 0x40, 0x05, 0x80, 0xD2])
+    try m1.write(program, at: 0x1000)
+    try m2.write(program, at: 0x1000)
 
     let low = try runtime.createThread(in: p1.processID, entryPoint: 0x1000, stackTop: 0x4000, priority: 7)
     let high = try runtime.createThread(in: p2.processID, entryPoint: 0x1000, stackTop: 0x4000, priority: 2)
     let lowKey = NXHorizonRuntime.ThreadKey(processID: p1.processID, threadID: low.threadID)
     let highKey = NXHorizonRuntime.ThreadKey(processID: p2.processID, threadID: high.threadID)
 
+    let lowCPU = try runtime.attachCPU(to: lowKey)
+    let highCPU = try runtime.attachCPU(to: highKey)
+    expect(lowCPU !== highCPU, "each Horizon thread owns a distinct CPU context")
+    try lowCPU.setRegister(1, value: 0x1111)
+    try highCPU.setRegister(1, value: 0x2222)
+    expect(lowCPU.state.registers[1] == 0x1111 && highCPU.state.registers[1] == 0x2222,
+           "per-thread architectural registers are isolated")
+    expect(runtime.cpuContext(for: lowKey) === lowCPU, "runtime retains attached CPU context")
+
     expect(try runtime.scheduleNext()?.key == highKey, "runtime dispatches highest-priority thread")
+    expect(try runtime.execute(highKey, maximumInstructions: 2) == 2,
+           "running thread executes a bounded instruction slice")
+    expect(highCPU.state.registers[0] == 42, "guest MOVZ updates the dispatched thread CPU state")
+    do {
+        _ = try runtime.execute(lowKey, maximumInstructions: 1)
+        expect(false, "ready thread cannot execute")
+    } catch NXHorizonRuntime.RuntimeError.threadNotRunning {}
     expect(try runtime.thread(highKey).state == .running, "process table reflects selected running thread")
     expect(try runtime.thread(lowKey).state == .ready, "unselected thread remains ready")
     expect(try runtime.block(highKey)?.key == lowKey, "blocking current thread dispatches next")
+    do {
+        _ = try runtime.execute(highKey, maximumInstructions: 1)
+        expect(false, "blocked thread cannot execute")
+    } catch NXHorizonRuntime.RuntimeError.threadNotRunning {}
+    expect(try runtime.execute(lowKey, maximumInstructions: 1) == 1,
+           "newly dispatched thread can execute its own context")
     expect(try runtime.thread(highKey).state == .blocked, "blocked state synchronized to process table")
     expect(try runtime.wake(highKey)?.key == lowKey, "lower-priority current thread remains running")
     expect(try runtime.yield(lowKey)?.key == highKey, "yield dispatches higher-priority awakened thread")
     expect(try runtime.thread(lowKey).state == .ready, "yield state synchronized to process table")
     _ = try runtime.terminate(highKey)
     expect(try runtime.thread(highKey).state == .terminated, "termination synchronized to process table")
+    expect(runtime.cpuContext(for: highKey) == nil, "termination releases the thread CPU context")
+    _ = try runtime.attachCPU(to: lowKey)
     try runtime.exitProcess(p1.processID, code: 0)
+    expect(runtime.cpuContext(for: lowKey) == nil, "process exit releases all owned CPU contexts")
     expect(try table.process(p1.processID).state == .exited(0), "process exit recorded")
     print("Horizon runtime integration tests passed")
 } catch {
