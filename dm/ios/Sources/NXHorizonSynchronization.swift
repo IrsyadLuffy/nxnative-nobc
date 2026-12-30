@@ -47,6 +47,20 @@ final class NXHorizonSynchronization {
         return handle
     }
 
+    /// Attempts an event wait without blocking the host thread.
+    func tryWaitForEvent(_ handle: Handle) throws -> Bool {
+        let event = try eventFor(handle)
+        event.condition.lock()
+        defer { event.condition.unlock() }
+        guard event.signaled else { return false }
+        if !event.manualReset { event.signaled = false }
+        return true
+    }
+
+    func eventUsesManualReset(_ handle: Handle) throws -> Bool {
+        try eventFor(handle).manualReset
+    }
+
     func signalEvent(_ handle: Handle) throws {
         let event = try eventFor(handle)
         event.condition.lock()
