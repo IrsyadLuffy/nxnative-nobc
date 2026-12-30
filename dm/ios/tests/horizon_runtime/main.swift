@@ -157,13 +157,16 @@ do {
         name: "sm:test", maximumSessions: 2, ownedBy: serverProcess.processID
     )
     let session = try runtime.connectIPC(to: port, from: clientProcess.processID)
+    try runtime.registerIPCCommand(0x31, on: port) { payload in
+        NXHorizonIPC.Response(resultCode: 0, payload: Data(payload.map { $0 &+ 1 }))
+    }
     expect(try runtime.receiveIPCRequest(on: port, from: serverKey) == nil,
            "server blocks when its IPC request queue is empty")
     expect(try runtime.thread(serverKey).state == .blocked,
            "empty IPC receive marks the server thread blocked")
     expect(try runtime.thread(clientKey).state == .running,
            "blocking IPC receive dispatches the client")
-    let ipcRequestID = try runtime.sendIPC(Data([0xA, 0xB]), over: session)
+    let ipcRequestID = try runtime.ipc.send(commandID: 0x31, payload: Data([0xA, 0xB]), over: session)
     expect(try runtime.thread(serverKey).state == .ready,
            "client send wakes the higher-priority IPC server without preempting the running client")
     expect(try runtime.thread(clientKey).state == .running,
@@ -185,13 +188,15 @@ do {
            "pending IPC reply wait blocks the client guest thread")
     expect(try runtime.thread(serverKey).state == .running,
            "blocking client reply wait dispatches the server")
-    try runtime.replyIPC(to: ipcRequest, payload: Data([0xC]))
+    try runtime.dispatchIPCRequest(ipcRequest)
     expect(try runtime.thread(clientKey).state == .ready,
            "server reply wakes the blocked client guest thread")
     expect(try runtime.yield(serverKey)?.key == clientKey,
            "server yields to the awakened client")
-    expect(try runtime.receiveIPCReply(for: ipcRequestID, on: session, from: clientKey) == Data([0xC]),
-           "IPC reply returns to the originating client session")
+    let encodedServiceReply = try runtime.receiveIPCReply(for: ipcRequestID, on: session, from: clientKey)
+    expect(encodedServiceReply.flatMap { try? NXHorizonIPC.decodeResponse($0) } ==
+           NXHorizonIPC.Response(resultCode: 0, payload: Data([0xB, 0xC])),
+           "registered IPC command handler returns a structured service response")
     try runtime.exitProcess(clientProcess.processID, code: 0)
     do {
         _ = try runtime.sendIPC(Data([0xD]), over: session)
