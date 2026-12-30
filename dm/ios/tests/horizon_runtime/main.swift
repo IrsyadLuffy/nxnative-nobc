@@ -100,6 +100,18 @@ do {
     expect(try runtime.yield(lowKey)?.key == highKey,
            "yield dispatches the semaphore waiter")
 
+    let multiWaitSemaphore = try runtime.createSemaphore(initialCount: 0, maximumCount: 2)
+    expect(try runtime.waitForSemaphore(multiWaitSemaphore, from: highKey) == false,
+           "first guest thread queues on multi-waiter semaphore")
+    expect(try runtime.waitForSemaphore(multiWaitSemaphore, from: lowKey) == false,
+           "second guest thread queues on multi-waiter semaphore")
+    expect(try runtime.releaseSemaphore(multiWaitSemaphore, count: 2)?.key == highKey,
+           "releasing two tokens wakes the FIFO waiters and dispatches highest priority")
+    expect(try runtime.thread(highKey).state == .running,
+           "first FIFO semaphore waiter is dispatched")
+    expect(try runtime.thread(lowKey).state == .ready,
+           "second FIFO semaphore waiter is made ready")
+
     let abandonedSemaphore = try runtime.createSemaphore(initialCount: 0, maximumCount: 1)
     expect(try runtime.waitForSemaphore(abandonedSemaphore, from: highKey) == false,
            "thread can block on semaphore before termination")
@@ -111,7 +123,12 @@ do {
     expect(try runtime.thread(highKey).state == .terminated, "termination synchronized to process table")
     expect(runtime.cpuContext(for: highKey) == nil, "termination releases the thread CPU context")
     _ = try runtime.attachCPU(to: lowKey)
+    let processExitSemaphore = try runtime.createSemaphore(initialCount: 0, maximumCount: 1)
+    expect(try runtime.waitForSemaphore(processExitSemaphore, from: lowKey) == false,
+           "process thread can queue on semaphore before process exit")
     try runtime.exitProcess(p1.processID, code: 0)
+    expect(try runtime.releaseSemaphore(processExitSemaphore)?.key == highKey,
+           "process exit removes semaphore waiters before a later release")
     expect(runtime.cpuContext(for: lowKey) == nil, "process exit releases all owned CPU contexts")
     expect(try table.process(p1.processID).state == .exited(0), "process exit recorded")
     print("Horizon runtime integration tests passed")
