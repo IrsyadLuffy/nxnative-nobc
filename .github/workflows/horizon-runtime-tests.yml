@@ -1,0 +1,47 @@
+name: Horizon runtime CPU integration tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [on-device-builder]
+    paths:
+      - "dm/ios/Sources/NXHorizonRuntime.swift"
+      - "dm/ios/Sources/NXHorizonProcessTable.swift"
+      - "dm/ios/Sources/NXHorizonScheduler.swift"
+      - "dm/ios/Sources/NXHorizonGuestMemory.swift"
+      - "dm/ios/Sources/NXAArch64CPU.swift"
+      - "dm/ios/tests/horizon_runtime/**"
+      - ".github/workflows/horizon-runtime-tests.yml"
+  pull_request:
+    paths:
+      - "dm/ios/Sources/NXHorizonRuntime.swift"
+      - "dm/ios/Sources/NXHorizonProcessTable.swift"
+      - "dm/ios/Sources/NXHorizonScheduler.swift"
+      - "dm/ios/Sources/NXHorizonGuestMemory.swift"
+      - "dm/ios/Sources/NXAArch64CPU.swift"
+      - "dm/ios/tests/horizon_runtime/**"
+      - ".github/workflows/horizon-runtime-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  horizon-runtime:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile Horizon runtime and CPU integration tests
+        run: |
+          set -euo pipefail
+          swiftc \
+            dm/ios/Sources/NXHorizonGuestMemory.swift \
+            dm/ios/Sources/NXHorizonProcessTable.swift \
+            dm/ios/Sources/NXHorizonScheduler.swift \
+            dm/ios/Sources/NXAArch64CPU.swift \
+            dm/ios/Sources/NXHorizonRuntime.swift \
+            dm/ios/tests/horizon_runtime/main.swift \
+            -o "$RUNNER_TEMP/horizon-runtime-tests"
+          "$RUNNER_TEMP/horizon-runtime-tests"
