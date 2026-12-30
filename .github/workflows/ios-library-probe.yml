@@ -18,6 +18,8 @@ on:
       - "dm/ios/Sources/NXHorizonProcessTable.swift"
       - "dm/ios/Sources/NXHorizonSynchronization.swift"
       - "dm/ios/Sources/NXHorizonScheduler.swift"
+      - "dm/ios/Sources/NXHorizonRuntime.swift"
+      - "dm/ios/tests/horizon_runtime/**"
       - "dm/ios/tests/horizon_scheduler/**"
       - "dm/ios/tests/horizon_synchronization/**"
       - "dm/ios/tests/horizon_process_table/**"
@@ -108,6 +110,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXHorizonScheduler.swift dm/ios/tests/horizon_scheduler/main.swift -o "$RUNNER_TEMP/horizon-scheduler-tests"
           "$RUNNER_TEMP/horizon-scheduler-tests"
+      - name: Run Horizon runtime integration tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXHorizonProcessTable.swift dm/ios/Sources/NXHorizonScheduler.swift dm/ios/Sources/NXHorizonRuntime.swift dm/ios/tests/horizon_runtime/main.swift -o "$RUNNER_TEMP/horizon-runtime-tests"
+          "$RUNNER_TEMP/horizon-runtime-tests"
       - name: Run NSO header parser tests
         run: |
           set -euo pipefail
