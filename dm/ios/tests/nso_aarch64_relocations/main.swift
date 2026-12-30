@@ -57,4 +57,24 @@ do {
     fatalError("accepted overflowing relocation result")
 } catch NXNSOAArch64RelocationValidator.RelocationError.valueOverflow { }
 
+let memory = NXHorizonGuestMemory()
+try memory.map(at: 0x7100_0000, size: 0x1000, permissions: [.read, .write])
+try memory.write(Data(repeating: 0xaa, count: 16), at: 0x7100_0800)
+try NXNSOAArch64RelocationValidator.apply(plan, to: memory, loadBase: 0x7100_0000)
+let relocatedBytes = try memory.read(at: 0x7100_0800, count: 16)
+expect(Array(relocatedBytes.prefix(8)) == [0x34,0x12,0x00,0x71,0x00,0x00,0x00,0x00],
+       "first relative relocation is written little-endian")
+expect(Array(relocatedBytes.suffix(8)) == [0xe0,0xff,0xff,0x70,0x00,0x00,0x00,0x00],
+       "negative addend relocation is written little-endian")
+
+let protectedMemory = NXHorizonGuestMemory()
+try protectedMemory.map(at: 0x7200_0000, size: 0x1000, permissions: [.read, .write])
+try protectedMemory.protect(at: 0x7200_0000, permissions: [.read])
+do {
+    try NXNSOAArch64RelocationValidator.apply(plan, to: protectedMemory, loadBase: 0x7200_0000)
+    fatalError("applied relocation to read-only guest memory")
+} catch NXHorizonGuestMemory.MemoryError.permissionDenied { }
+expect(try protectedMemory.read(at: 0x7200_0800, count: 8) == Data(repeating: 0, count: 8),
+       "preflight failure leaves all guest bytes unchanged")
+
 print("NSO AArch64 relocation validator tests passed.")
