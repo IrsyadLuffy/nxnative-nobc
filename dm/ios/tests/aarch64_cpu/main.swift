@@ -75,6 +75,21 @@ do {
     try branchCPU.step()
     expect(branchCPU.state.register(1) == 2, "conditional branch skips the fall-through instruction")
 
+    let arithmeticMemory = NXHorizonGuestMemory()
+    try arithmeticMemory.map(at: 0xB000, size: 0x1000, permissions: [.read, .execute],
+                             initialData: words([0xD28000E0, 0xD2800061,
+                                                 0x8B010002, 0xEB010043,
+                                                 0x8A010044, 0xAA010045,
+                                                 0xCA010046, 0xEA01005F]))
+    let arithmeticCPU = NXAArch64CPU(memory: arithmeticMemory, entryPoint: 0xB000)
+    for _ in 0..<8 { try arithmeticCPU.step() }
+    expect(arithmeticCPU.state.register(2) == 10, "ADD shifted-register computes sum")
+    expect(arithmeticCPU.state.register(3) == 7, "SUBS shifted-register computes difference")
+    expect(arithmeticCPU.state.register(4) == 2, "AND shifted-register computes bitwise AND")
+    expect(arithmeticCPU.state.register(5) == 7, "ORR shifted-register computes bitwise OR")
+    expect(arithmeticCPU.state.register(6) == 5, "EOR shifted-register computes bitwise XOR")
+    expect(arithmeticCPU.state.zeroFlag == false, "ANDS updates condition flags from result")
+
     let nonExecutableMemory = NXHorizonGuestMemory()
     try nonExecutableMemory.map(at: 0x9000, size: 0x1000, permissions: [.read],
                                 initialData: words([0xD503201F]))
