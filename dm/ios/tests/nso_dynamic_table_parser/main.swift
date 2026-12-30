@@ -34,9 +34,11 @@ expect(parsed.jumpRelocations == .init(offset: 0x3200, byteCount: 24, entrySize:
 
 var noTerminator = image
 dyn(1, 1, at: 0x210, in: &noTerminator)
+var boundedLimits = NXNSODynamicTableParser.Limits()
+boundedLimits.maximumDynamicEntries = 10
 do {
-    _ = try NXNSODynamicTableParser.parse(noTerminator, mod0: mod0)
-    fatalError("accepted dynamic table without DT_NULL")
+    _ = try NXNSODynamicTableParser.parse(noTerminator, mod0: mod0, limits: boundedLimits)
+    fatalError("accepted dynamic table without DT_NULL within the configured entry bound")
 } catch NXNSODynamicTableParser.ParseError.unterminatedDynamicTable { }
 
 var duplicate = image
