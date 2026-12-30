@@ -331,7 +331,7 @@ final class NXHorizonRuntime {
             throw NXHorizonIPC.IPCError.invalidCommand
         }
         let response = try handler(request.payload)
-        let encoded = try NXHorizonIPC.encodeResponse(response)
+        let encoded = try NXHorizonIPC.encode(response)
         try ipc.reply(to: request, payload: encoded)
         let key = IPCReplyKey(session: request.session, requestID: request.requestID)
         if let waiter = ipcReplyWaiters.removeValue(forKey: key)?.first {
