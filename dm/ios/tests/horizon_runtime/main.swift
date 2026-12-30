@@ -83,9 +83,31 @@ do {
            "thread can block on a second event before termination")
     expect(try runtime.thread(highKey).state == .blocked,
            "event waiter is blocked before termination cleanup")
-    _ = try runtime.terminate(highKey)
     expect(try runtime.signalEvent(abandonedEvent)?.key == lowKey,
            "signaling an event after its waiter terminates does not wake a dead thread")
+    expect(try runtime.yield(lowKey)?.key == highKey,
+           "yield dispatches the thread awakened from the abandoned event")
+
+    let guestSemaphore = try runtime.createSemaphore(initialCount: 0, maximumCount: 3)
+    expect(try runtime.waitForSemaphore(guestSemaphore, from: highKey) == false,
+           "empty guest semaphore blocks without blocking the host")
+    expect(try runtime.thread(highKey).state == .blocked,
+           "semaphore wait marks guest thread blocked")
+    expect(try runtime.releaseSemaphore(guestSemaphore)?.key == lowKey,
+           "semaphore release wakes waiter and preserves current runner")
+    expect(try runtime.thread(highKey).state == .ready,
+           "semaphore release makes guest waiter ready")
+    expect(try runtime.yield(lowKey)?.key == highKey,
+           "yield dispatches the semaphore waiter")
+
+    let abandonedSemaphore = try runtime.createSemaphore(initialCount: 0, maximumCount: 1)
+    expect(try runtime.waitForSemaphore(abandonedSemaphore, from: highKey) == false,
+           "thread can block on semaphore before termination")
+    expect(try runtime.thread(highKey).state == .blocked,
+           "semaphore waiter is blocked before termination cleanup")
+    _ = try runtime.terminate(highKey)
+    expect(try runtime.releaseSemaphore(abandonedSemaphore)?.key == lowKey,
+           "releasing semaphore after waiter termination does not wake a dead thread")
     expect(try runtime.thread(highKey).state == .terminated, "termination synchronized to process table")
     expect(runtime.cpuContext(for: highKey) == nil, "termination releases the thread CPU context")
     _ = try runtime.attachCPU(to: lowKey)
