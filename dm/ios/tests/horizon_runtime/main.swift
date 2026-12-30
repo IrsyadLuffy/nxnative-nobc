@@ -16,8 +16,32 @@ do {
         .appendingPathComponent("nso-bootstrap-\\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: fixtureRoot, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: fixtureRoot) }
-    var fixture = Data(repeating: 0, count: 0x2022)
+    var fixture = Data(repeating: 0, count: 0x3020)
     fixture.replaceSubrange(0..<4, with: Data([0x1F, 0x20, 0x03, 0xD5])) // NOP
+    func put32(_ value: UInt32, at offset: Int) {
+        for index in 0..<4 { fixture[offset + index] = UInt8((value >> UInt32(index * 8)) & 0xff) }
+    }
+    func put64(_ value: UInt64, at offset: Int) {
+        for index in 0..<8 { fixture[offset + index] = UInt8((value >> UInt64(index * 8)) & 0xff) }
+    }
+    // NSO text+4 -> MOD0 at 0x80; dynamic table at 0x180.
+    put32(0x80, at: 4)
+    put32(NXNSOMOD0Parser.magic, at: 0x80)
+    put32(0x100, at: 0x84)
+    put32(0x2F80, at: 0x88) // BSS start: 0x3000
+    put32(0x2FA0, at: 0x8C) // BSS end: 0x3020
+    put32(0, at: 0x90)
+    put32(0, at: 0x94)
+    put32(0, at: 0x98)
+    // DT_RELA / DT_RELASZ / DT_RELAENT / DT_NULL
+    put64(7, at: 0x180); put64(0x2800, at: 0x188)
+    put64(8, at: 0x190); put64(24, at: 0x198)
+    put64(9, at: 0x1A0); put64(24, at: 0x1A8)
+    put64(0, at: 0x1B0); put64(0, at: 0x1B8)
+    // One R_AARCH64_RELATIVE relocation: *(base+0x2010) = base + 0x1234.
+    put64(0x2010, at: 0x2800)
+    put64(UInt64(NXNSOAArch64RelocationValidator.relativeType), at: 0x2808)
+    put64(0x1234, at: 0x2810)
     fixture.replaceSubrange(0x1000..<0x1003, with: Data([0x11, 0x22, 0x33]))
     fixture.replaceSubrange(0x2000..<0x2002, with: Data([0x44, 0x55]))
     let fixtureURL = fixtureRoot.appendingPathComponent("main.nso.mem")
@@ -31,8 +55,8 @@ do {
     let fixtureHeader = NXNSOHeaderParser.Header(
         version: 1, flags: 0,
         text: fixtureSegment(0, 4), roData: fixtureSegment(0x1000, 3),
-        data: fixtureSegment(0x2000, 2), bssSize: 0x20,
-        buildID: String(repeating: "cd", count: 32), fileSize: 0x2022
+        data: fixtureSegment(0x2000, 0x1000), bssSize: 0x20,
+        buildID: String(repeating: "cd", count: 32), fileSize: 0x3020
     )
     let boot = try bootstrapRuntime.bootstrapNSOProcess(
         name: "bootstrap-test", header: fixtureHeader, imageURL: fixtureURL,
@@ -44,6 +68,10 @@ do {
            "initial thread entry matches the loaded NSO text entry")
     expect(boot.cpu.state.programCounter == 0x100000,
            "attached CPU starts at the NSO entry point")
+    let relocatedWord = try bootstrapRuntime.guestMemory(for: boot.process.processID)
+        .read(at: 0x102010, count: 8)
+    expect(Array(relocatedWord) == [0x34, 0x12, 0x10, 0x00, 0x01, 0x00, 0x00, 0x00],
+           "NSO bootstrap applies RELA relocation before creating the initial thread")
     expect(boot.cpu.state.stackPointer == 0x80004000,
            "attached CPU starts at the top of its writable guest stack")
     try bootstrapRuntime.guestMemory(for: boot.process.processID)
