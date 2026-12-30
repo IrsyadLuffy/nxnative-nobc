@@ -132,6 +132,7 @@ final class NXHorizonRuntime {
         for key in waking {
             _ = try wake(key)
         }
+        if !manualReset { _ = try synchronization.tryWaitForEvent(handle) }
         return scheduler.scheduleNext()
     }
 
