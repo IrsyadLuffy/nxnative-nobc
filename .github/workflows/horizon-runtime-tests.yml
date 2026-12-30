@@ -38,6 +38,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Run NSO guest loader tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/tests/nso_loader/main.swift -o "$RUNNER_TEMP/nso-loader-tests"
+          "$RUNNER_TEMP/nso-loader-tests"
       - name: Compile Horizon runtime and CPU integration tests
         run: |
           set -euo pipefail
