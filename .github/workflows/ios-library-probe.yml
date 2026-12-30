@@ -13,7 +13,9 @@ on:
       - "dm/ios/tests/nro_header_parser/**"
       - "dm/ios/Sources/NXLZ4BlockDecoder.swift"
       - "dm/ios/Sources/NXNSOSegmentExtractor.swift"
-      - "dm/ios/Sources/NXNSOImageAssembler.swift"\n      - "dm/ios/Sources/NXNSOMOD0Parser.swift"\n      - "dm/ios/tests/nso_mod0_parser/**"
+      - "dm/ios/Sources/NXNSOImageAssembler.swift"
+      - "dm/ios/Sources/NXNSOMOD0Parser.swift"
+      - "dm/ios/tests/nso_mod0_parser/**"
       - "dm/ios/Sources/NXNSOLoader.swift"
       - "dm/ios/tests/nso_loader/**"
       - "dm/ios/Sources/NXHorizonGuestMemory.swift"
@@ -96,7 +98,12 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXLZ4BlockDecoder.swift dm/ios/Sources/NXNSOSegmentExtractor.swift dm/ios/Sources/NXNSOImageAssembler.swift dm/ios/tests/nso_image_assembler/main.swift -o "$RUNNER_TEMP/nso-image-assembler-tests"
           "$RUNNER_TEMP/nso-image-assembler-tests"
-      - name: Run NSO MOD0 metadata parser tests\n        run: |\n          set -euo pipefail\n          swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/tests/nso_mod0_parser/main.swift -o "$RUNNER_TEMP/nso-mod0-parser-tests"\n          "$RUNNER_TEMP/nso-mod0-parser-tests"\n      - name: Run NSO guest loader tests
+      - name: Run NSO MOD0 metadata parser tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/tests/nso_mod0_parser/main.swift -o "$RUNNER_TEMP/nso-mod0-parser-tests"
+          "$RUNNER_TEMP/nso-mod0-parser-tests"
+      - name: Run NSO guest loader tests
         run: |
           set -euo pipefail
           swiftc dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/tests/nso_loader/main.swift -o "$RUNNER_TEMP/nso-loader-tests"
