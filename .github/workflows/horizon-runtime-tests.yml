@@ -6,6 +6,7 @@ on:
     branches: [on-device-builder]
     paths:
       - "dm/ios/Sources/NXHorizonRuntime.swift"
+      - "dm/ios/Sources/NXHorizonSynchronization.swift"
       - "dm/ios/Sources/NXHorizonProcessTable.swift"
       - "dm/ios/Sources/NXHorizonScheduler.swift"
       - "dm/ios/Sources/NXHorizonGuestMemory.swift"
@@ -40,6 +41,7 @@ jobs:
             dm/ios/Sources/NXHorizonGuestMemory.swift \
             dm/ios/Sources/NXHorizonProcessTable.swift \
             dm/ios/Sources/NXHorizonScheduler.swift \
+            dm/ios/Sources/NXHorizonSynchronization.swift \
             dm/ios/Sources/NXAArch64CPU.swift \
             dm/ios/Sources/NXHorizonRuntime.swift \
             dm/ios/tests/horizon_runtime/main.swift \
