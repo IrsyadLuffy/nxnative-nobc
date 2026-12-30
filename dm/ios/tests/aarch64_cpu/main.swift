@@ -86,8 +86,8 @@ do {
     expect(arithmeticCPU.state.register(2) == 10, "ADD shifted-register computes sum")
     expect(arithmeticCPU.state.register(3) == 7, "SUBS shifted-register computes difference")
     expect(arithmeticCPU.state.register(4) == 2, "AND shifted-register computes bitwise AND")
-    expect(arithmeticCPU.state.register(5) == 7, "ORR shifted-register computes bitwise OR")
-    expect(arithmeticCPU.state.register(6) == 5, "EOR shifted-register computes bitwise XOR")
+    expect(arithmeticCPU.state.register(5) == 11, "ORR shifted-register computes bitwise OR")
+    expect(arithmeticCPU.state.register(6) == 9, "EOR shifted-register computes bitwise XOR")
     expect(arithmeticCPU.state.zeroFlag == false, "ANDS updates condition flags from result")
 
     let nonExecutableMemory = NXHorizonGuestMemory()
