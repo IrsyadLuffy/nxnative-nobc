@@ -1,7 +1,7 @@
 import Foundation
 
 func expect(_ value: Bool, _ message: String) {
-    if !value { fputs("FAIL: \\(message)\\n", stderr); exit(1) }
+    if !value { fputs("FAIL: \(message)\\n", stderr); exit(1) }
 }
 
 let ipc = NXHorizonIPC(maximumQueuedRequests: 2)
@@ -69,6 +69,6 @@ do {
     } catch NXHorizonIPC.IPCError.invalidHandle {}
     print("Horizon IPC tests passed")
 } catch {
-    fputs("FAIL: unexpected error: \\(error)\\n", stderr)
+    fputs("FAIL: unexpected error: \(error)\\n", stderr)
     exit(1)
 }
