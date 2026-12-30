@@ -57,6 +57,24 @@ do {
            "initial guest instruction advances the CPU program counter")
     try bootstrapRuntime.exitProcess(boot.process.processID, code: 0)
 
+    // A stack/image overlap must roll back the partially built process completely.
+    let rollbackTable = NXHorizonProcessTable(firstProcessID: 0x900, priorityRange: 0...10)
+    let rollbackRuntime = NXHorizonRuntime(
+        processTable: rollbackTable, scheduler: NXHorizonScheduler(priorityRange: 0...10)
+    )
+    do {
+        _ = try rollbackRuntime.bootstrapNSOProcess(
+            name: "bootstrap-rollback", header: fixtureHeader, imageURL: fixtureURL,
+            loadBase: 0x200000, stackBase: 0x200000,
+            stackSize: 0x4000, priority: 3
+        )
+        expect(false, "bootstrap rejects a stack mapping that overlaps the NSO text")
+    } catch NXHorizonGuestMemory.MemoryError.overlappingMapping {}
+    do {
+        _ = try rollbackTable.process(0x900)
+        expect(false, "failed bootstrap removes its unstarted process record")
+    } catch NXHorizonProcessTable.ProcessError.processNotFound {}
+
     let p1 = try runtime.createProcess(name: "runtime-a")
     let p2 = try runtime.createProcess(name: "runtime-b")
     let m1 = try runtime.guestMemory(for: p1.processID)
