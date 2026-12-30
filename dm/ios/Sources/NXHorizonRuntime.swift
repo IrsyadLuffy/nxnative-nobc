@@ -165,14 +165,19 @@ final class NXHorizonRuntime {
         guard let waiters = semaphoreWaiters[handle], !waiters.isEmpty else {
             return scheduler.scheduleNext()
         }
-        let waking = Array(waiters.prefix(count))
-        semaphoreWaiters[handle] = Array(waiters.dropFirst(waking.count))
-        for key in waking {
-            if try synchronization.tryWaitForSemaphore(handle) {
-                _ = try wake(key)
-            } else {
-                break
-            }
+        var woken: [ThreadKey] = []
+        for key in waiters {
+            guard woken.count < count else { break }
+            guard try synchronization.tryWaitForSemaphore(handle) else { break }
+            _ = try wake(key)
+            woken.append(key)
+        }
+        let wokenSet = Set(woken)
+        let remaining = waiters.filter { !wokenSet.contains($0) }
+        if remaining.isEmpty {
+            semaphoreWaiters.removeValue(forKey: handle)
+        } else {
+            semaphoreWaiters[handle] = remaining
         }
         return scheduler.scheduleNext()
     }
