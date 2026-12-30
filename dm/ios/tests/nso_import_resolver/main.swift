@@ -3,8 +3,8 @@ func expect(_ value: Bool, _ message: String) {
     if !value { fputs("FAIL: \(message)\n", stderr); exit(1) }
 }
 let symbols = [
-    NXNSODynamicSymbolParser.Symbol(index: 0, name: "", binding: 0, type: 0, isUndefined: true),
-    NXNSODynamicSymbolParser.Symbol(index: 1, name: "svcSendSyncRequest", binding: 1, type: 2, isUndefined: true),
+    NXNSODynamicSymbolParser.Symbol(index: 0, name: "", binding: 0, type: 0, value: 0, isUndefined: true),
+    NXNSODynamicSymbolParser.Symbol(index: 1, name: "svcSendSyncRequest", binding: 1, type: 2, value: 0, isUndefined: true),
     NXNSODynamicSymbolParser.Symbol(index: 2, name: "svcCloseHandle", binding: 1, type: 2, isUndefined: true),
     NXNSODynamicSymbolParser.Symbol(index: 3, name: "localFunction", binding: 1, type: 2, isUndefined: false)
 ]
