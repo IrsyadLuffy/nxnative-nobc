@@ -100,8 +100,39 @@ final class NXAArch64CPU {
             if destination == 31 { state.stackPointer = value }
             else { state.registers[destination] = value }
             state.programCounter = nextPC
-        } else if instruction == 0xD65F03C0 { // RET X30
-            state.programCounter = state.registers[30]
+        } else if instruction & 0x3B000000 == 0x39000000 { // LDR/STR unsigned immediate (W/X)
+            let size = Int((instruction >> 30) & 0x3)
+            let byteCount = 1 << size
+            let isLoad = (instruction & (1 << 22)) != 0
+            let target = Int(instruction & 0x1F)
+            let base = Int((instruction >> 5) & 0x1F)
+            let baseAddress = base == 31 ? state.stackPointer : state.registers[base]
+            let offset = UInt64((instruction >> 10) & 0xFFF) << size
+            let address = baseAddress.addingReportingOverflow(offset)
+            guard !address.overflow else { throw CPUError.invalidAddress }
+            do {
+                if isLoad {
+                    let bytes = try memory.read(at: address.partialValue, count: byteCount)
+                    var value: UInt64 = 0
+                    for (index, byte) in bytes.enumerated() {
+                        value |= UInt64(byte) << (index * 8)
+                    }
+                    if target != 31 { state.registers[target] = value }
+                } else {
+                    let value = target == 31 ? 0 : state.registers[target]
+                    var bytes = Data()
+                    for index in 0..<byteCount {
+                        bytes.append(UInt8(truncatingIfNeeded: value >> (index * 8)))
+                    }
+                    try memory.write(bytes, at: address.partialValue)
+                }
+            } catch {
+                throw CPUError.invalidAddress
+            }
+            state.programCounter = nextPC
+        } else if instruction & 0xFFFF_FC1F == 0xD65F_0000 { // RET Xn
+            let source = Int((instruction >> 5) & 0x1F)
+            state.programCounter = source == 31 ? state.stackPointer : state.registers[source]
         } else {
             throw CPUError.unsupportedInstruction(instruction)
         }
