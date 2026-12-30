@@ -62,7 +62,12 @@ do {
     expect(try runtime.thread(highKey).state == .ready, "event signal makes waiter ready")
     expect(try runtime.waitForEvent(guestEvent, from: lowKey) == false,
            "auto-reset event signal is consumed by the awakened waiter")
-    expect(try runtime.yield(lowKey)?.key == highKey, "yield dispatches awakened event waiter")
+    expect(try runtime.thread(lowKey).state == .blocked,
+           "a second wait blocks because the auto-reset signal was consumed")
+    expect(try runtime.signalEvent(guestEvent)?.key == highKey,
+           "a second signal wakes the newly blocked waiter")
+    expect(try runtime.yield(highKey)?.key == lowKey,
+           "yield dispatches the waiter awakened by the second signal")
     runtime.registerSupervisorCall(0x1234) { arguments in
         arguments[0] &+ 8
     }
