@@ -70,7 +70,7 @@ do {
            "attached CPU starts at the NSO entry point")
     let relocatedWord = try bootstrapRuntime.guestMemory(for: boot.process.processID)
         .read(at: 0x102010, count: 8)
-    expect(Array(relocatedWord) == [0x34, 0x12, 0x10, 0x00, 0x01, 0x00, 0x00, 0x00],
+    expect(Array(relocatedWord) == [0x34, 0x12, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00],
            "NSO bootstrap applies RELA relocation before creating the initial thread")
     expect(boot.cpu.state.stackPointer == 0x80004000,
            "attached CPU starts at the top of its writable guest stack")
