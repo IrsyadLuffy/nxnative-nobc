@@ -7,6 +7,23 @@ func expect(_ value: Bool, _ message: String) {
 let ipc = NXHorizonIPC(maximumQueuedRequests: 2)
 do {
     let port = try ipc.createPort(name: "sm:test", maximumSessions: 2)
+    expect(try ipc.servicePort(named: "sm:test") == port,
+           "service registry resolves a registered port by name")
+    do {
+        _ = try ipc.createPort(name: "sm:test", maximumSessions: 1)
+        expect(false, "duplicate service names are rejected")
+    } catch NXHorizonIPC.IPCError.duplicateServiceName {}
+    let namedPort = try ipc.createPort(name: "fsp-srv", maximumSessions: 1)
+    let namedClient = try ipc.connect(toServiceNamed: "fsp-srv")
+    expect(try ipc.port(for: namedClient) == namedPort,
+           "clients connect to a service by its registered name")
+    try ipc.closeSession(namedClient)
+    try ipc.closePort(namedPort)
+    do {
+        _ = try ipc.servicePort(named: "fsp-srv")
+        expect(false, "closed services are removed from name discovery")
+    } catch NXHorizonIPC.IPCError.serviceNotFound {}
+
     let clientA = try ipc.connect(to: port)
     let clientB = try ipc.connect(to: port)
 
