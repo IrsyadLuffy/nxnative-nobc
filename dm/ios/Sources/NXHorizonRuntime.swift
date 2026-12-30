@@ -265,7 +265,8 @@ final class NXHorizonRuntime {
 
     func receiveIPCReply(
         for requestID: UInt64,
-        on session: NXHorizonIPC.Handle
+        on session: NXHorizonIPC.Handle,
+        from caller: ThreadKey
     ) throws -> Data? {
         lock.lock()
         defer { lock.unlock() }
@@ -275,7 +276,7 @@ final class NXHorizonRuntime {
             throw NXHorizonIPC.IPCError.requestNotFound
         }
         let key = IPCReplyKey(session: session, requestID: requestID)
-        guard let caller = scheduler.currentThread()?.key else { throw RuntimeError.threadNotRunning }
+        guard caller.processID == ipcSessionOwners[session] else { throw RuntimeError.threadNotRegistered }
         _ = try block(caller)
         ipcReplyWaiters[key, default: []].append(caller)
         return nil
