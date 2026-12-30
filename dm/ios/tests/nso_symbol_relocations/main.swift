@@ -6,16 +6,17 @@ func put64(_ value: UInt64, at offset: Int, in data: inout Data) {
     for i in 0..<8 { data[offset+i] = UInt8((value >> UInt64(i*8)) & 0xff) }
 }
 var image = Data(repeating: 0, count: 0x1000)
-let table = NXNSODynamicTableParser.Table(offset: 0x100, byteCount: 72, entrySize: 24)
+let table = NXNSODynamicTableParser.Table(offset: 0x100, byteCount: 96, entrySize: 24)
 let types: [UInt32] = [
     NXNSOAArch64RelocationValidator.absolute64Type,
     NXNSOAArch64RelocationValidator.globDatType,
-    NXNSOAArch64RelocationValidator.jumpSlotType
+    NXNSOAArch64RelocationValidator.jumpSlotType,
+    NXNSOAArch64RelocationValidator.relativeType
 ]
-for i in 0..<3 {
+for i in 0..<4 {
     put64(UInt64(0x800 + i*8), at: 0x100 + i*24, in: &image)
-    put64((UInt64(i+1) << 32) | UInt64(types[i]), at: 0x108 + i*24, in: &image)
-    put64(i == 0 ? 0x10 : 0, at: 0x110 + i*24, in: &image)
+    put64((i == 3 ? 0 : UInt64(i+1) << 32) | UInt64(types[i]), at: 0x108 + i*24, in: &image)
+    put64(i == 0 ? 0x10 : (i == 3 ? 0x40 : 0), at: 0x110 + i*24, in: &image)
 }
 let symbols = [
     NXNSODynamicSymbolParser.Symbol(index: 1, name: "local", binding: 1, type: 1,
@@ -37,6 +38,12 @@ expect(plan == [
     .init(targetOffset: 0x808, value: 0x71002000),
     .init(targetOffset: 0x810, value: 0x71003000)
 ], "ABS64, GLOB_DAT and JUMP_SLOT produce expected values")
+let combined = try NXNSOAArch64RelocationValidator.makeCombinedPlan(
+    image: image, table: table, loadBase: 0x71000000,
+    symbols: symbols, resolvedImports: imports
+)
+expect(combined.count == 4 && combined[3].value == 0x71000040,
+       "mixed RELATIVE and symbol-based RELA table is planned together")
 do {
     _ = try NXNSOAArch64RelocationValidator.makeSymbolPlan(
         image: image, table: table, loadBase: 0x71000000, symbols: symbols,
