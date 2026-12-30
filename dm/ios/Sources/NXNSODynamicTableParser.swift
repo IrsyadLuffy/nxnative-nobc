@@ -18,6 +18,7 @@ enum NXNSODynamicTableParser {
         case relrsz = 35
         case relr = 36
         case relrent = 37
+        case hash = 4
         case strtab = 5
         case symtab = 6
         case strsz = 10
@@ -41,6 +42,7 @@ enum NXNSODynamicTableParser {
         let symbolEntrySize: UInt64?
         let stringTableOffset: UInt64?
         let stringTableSize: UInt64?
+        let sysvHashOffset: UInt64?
     }
 
     enum ParseError: LocalizedError {
@@ -185,6 +187,7 @@ enum NXNSODynamicTableParser {
                         symbolTableOffset: tags[Tag.symtab.rawValue],
                         symbolEntrySize: tags[Tag.syment.rawValue],
                         stringTableOffset: tags[Tag.strtab.rawValue],
-                        stringTableSize: tags[Tag.strsz.rawValue])
+                        stringTableSize: tags[Tag.strsz.rawValue],
+                        sysvHashOffset: tags[Tag.hash.rawValue])
     }
 }
