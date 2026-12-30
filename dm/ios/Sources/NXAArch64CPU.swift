@@ -120,6 +120,101 @@ final class NXAArch64CPU {
             if destination != 31 { state.registers[destination] = value }
             else if !setFlags { state.stackPointer = value }
             state.programCounter = nextPC
+        } else if instruction & 0x1F200000 == 0x0B000000 { // ADD/SUB shifted register
+            let is64Bit = (instruction & 0x80000000) != 0
+            let subtract = (instruction & 0x40000000) != 0
+            let setFlags = (instruction & 0x20000000) != 0
+            let destination = Int(instruction & 0x1F)
+            let source = Int((instruction >> 5) & 0x1F)
+            let operandRegister = Int((instruction >> 16) & 0x1F)
+            let shiftType = Int((instruction >> 22) & 0x3)
+            let shiftAmount = Int((instruction >> 10) & 0x3F)
+            let width = is64Bit ? 64 : 32
+            guard shiftAmount < width, shiftType != 3 else {
+                throw CPUError.unsupportedInstruction(instruction)
+            }
+            let mask: UInt64 = is64Bit ? UInt64.max : 0xFFFF_FFFF
+            let left = (source == 31 ? 0 : state.registers[source]) & mask
+            let rawRight = (operandRegister == 31 ? 0 : state.registers[operandRegister]) & mask
+            let right: UInt64
+            switch shiftType {
+            case 0: right = (rawRight << shiftAmount) & mask
+            case 1: right = rawRight >> shiftAmount
+            case 2:
+                if is64Bit {
+                    right = UInt64(bitPattern: Int64(bitPattern: rawRight) >> shiftAmount)
+                } else {
+                    right = UInt64(UInt32(bitPattern: Int32(bitPattern: UInt32(truncatingIfNeeded: rawRight)) >> shiftAmount))
+                }
+            default: throw CPUError.unsupportedInstruction(instruction)
+            }
+            let result: UInt64
+            if subtract { result = (left &- right) & mask }
+            else { result = (left &+ right) & mask }
+            if setFlags {
+                let signBit: UInt64 = is64Bit ? (1 << 63) : (1 << 31)
+                state.negativeFlag = (result & signBit) != 0
+                state.zeroFlag = result == 0
+                if subtract {
+                    state.carryFlag = left >= right
+                    state.overflowFlag = ((left ^ right) & (left ^ result) & signBit) != 0
+                } else {
+                    let sum = left.addingReportingOverflow(right)
+                    state.carryFlag = sum.overflow || sum.partialValue > mask
+                    state.overflowFlag = ((~(left ^ right)) & (left ^ result) & signBit) != 0
+                }
+            }
+            if destination == 31 {
+                if !setFlags { state.stackPointer = result }
+            } else {
+                state.registers[destination] = result
+            }
+            state.programCounter = nextPC
+        } else if instruction & 0x1F000000 == 0x0A000000 { // AND/ORR/EOR/ANDS shifted register
+            let is64Bit = (instruction & 0x80000000) != 0
+            let operation = Int((instruction >> 29) & 0x3)
+            let invert = (instruction & (1 << 21)) != 0
+            let destination = Int(instruction & 0x1F)
+            let source = Int((instruction >> 5) & 0x1F)
+            let operandRegister = Int((instruction >> 16) & 0x1F)
+            let shiftType = Int((instruction >> 22) & 0x3)
+            let shiftAmount = Int((instruction >> 10) & 0x3F)
+            let width = is64Bit ? 64 : 32
+            guard shiftAmount < width else { throw CPUError.unsupportedInstruction(instruction) }
+            let mask: UInt64 = is64Bit ? UInt64.max : 0xFFFF_FFFF
+            let left = (source == 31 ? 0 : state.registers[source]) & mask
+            let rawRight = (operandRegister == 31 ? 0 : state.registers[operandRegister]) & mask
+            var right: UInt64
+            switch shiftType {
+            case 0: right = (rawRight << shiftAmount) & mask
+            case 1: right = rawRight >> shiftAmount
+            case 2:
+                if is64Bit {
+                    right = UInt64(bitPattern: Int64(bitPattern: rawRight) >> shiftAmount)
+                } else {
+                    right = UInt64(UInt32(bitPattern: Int32(bitPattern: UInt32(truncatingIfNeeded: rawRight)) >> shiftAmount))
+                }
+            case 3: right = rotateRight(rawRight, by: shiftAmount, width: width)
+            default: throw CPUError.unsupportedInstruction(instruction)
+            }
+            if invert { right = (~right) & mask }
+            let result: UInt64
+            switch operation {
+            case 0: result = left & right
+            case 1: result = left | right
+            case 2: result = left ^ right
+            case 3: result = left & right
+            default: throw CPUError.unsupportedInstruction(instruction)
+            }
+            if operation == 3 {
+                let signBit: UInt64 = is64Bit ? (1 << 63) : (1 << 31)
+                state.negativeFlag = (result & signBit) != 0
+                state.zeroFlag = result == 0
+                state.carryFlag = false
+                state.overflowFlag = false
+            }
+            if destination != 31 { state.registers[destination] = result }
+            state.programCounter = nextPC
         } else if instruction & 0x3B000000 == 0x39000000 { // LDR/STR unsigned immediate (W/X)
             let size = Int((instruction >> 30) & 0x3)
             let byteCount = 1 << size
@@ -170,6 +265,13 @@ final class NXAArch64CPU {
             executed += 1
         }
         return executed
+    }
+
+    private func rotateRight(_ value: UInt64, by amount: Int, width: Int) -> UInt64 {
+        guard amount != 0 else { return value }
+        let mask: UInt64 = width == 64 ? UInt64.max : 0xFFFF_FFFF
+        let normalized = amount % width
+        return ((value >> normalized) | (value << (width - normalized))) & mask
     }
 
     private func conditionHolds(_ condition: Int) -> Bool {
