@@ -47,6 +47,63 @@ final class NXHorizonRuntime {
         try processTable.createProcess(name: name, memoryLimit: memoryLimit)
     }
 
+    struct NSOProcessBootstrap {
+        let process: NXHorizonProcessTable.ProcessInfo
+        let thread: NXHorizonProcessTable.ThreadInfo
+        let key: ThreadKey
+        let image: NXNSOLoader.Result
+        let stack: NXHorizonGuestMemory.MappingInfo
+        let cpu: NXAArch64CPU
+    }
+
+    /// Builds the first guest thread for a mapped NSO image.
+    /// NSO relocation, import resolution and TLS are not performed by this bootstrap.
+    func bootstrapNSOProcess(
+        name: String,
+        header: NXNSOHeaderParser.Header,
+        imageURL: URL,
+        loadBase: UInt64,
+        stackBase: UInt64,
+        stackSize: UInt64 = 0x40000,
+        priority: Int,
+        memoryLimit: UInt64? = nil
+    ) throws -> NSOProcessBootstrap {
+        guard stackSize > 0, stackSize % NXHorizonGuestMemory.pageSize == 0 else {
+            throw NXHorizonGuestMemory.MemoryError.invalidAlignment
+        }
+        let stackEnd = stackBase.addingReportingOverflow(stackSize)
+        guard !stackEnd.overflow else { throw NXHorizonGuestMemory.MemoryError.addressOverflow }
+        let process = try createProcess(name: name, memoryLimit: memoryLimit)
+        var threadCreated = false
+        do {
+            let memory = try guestMemory(for: process.processID)
+            let image = try NXNSOLoader.load(
+                header: header, imageURL: imageURL, at: loadBase, into: memory
+            )
+            let stack = try memory.map(
+                at: stackBase, size: stackSize, permissions: [.read, .write]
+            )
+            let thread = try createThread(
+                in: process.processID, entryPoint: image.entryPoint,
+                stackTop: stackEnd.partialValue, priority: priority
+            )
+            threadCreated = true
+            let key = ThreadKey(processID: process.processID, threadID: thread.threadID)
+            let cpu = try attachCPU(to: key)
+            return NSOProcessBootstrap(
+                process: process, thread: thread, key: key,
+                image: image, stack: stack, cpu: cpu
+            )
+        } catch {
+            if threadCreated {
+                try? exitProcess(process.processID, code: -1)
+            } else {
+                try? processTable.discardUnstartedProcess(process.processID)
+            }
+            throw error
+        }
+    }
+
     func guestMemory(for processID: UInt64) throws -> NXHorizonGuestMemory {
         try processTable.guestMemory(for: processID)
     }
