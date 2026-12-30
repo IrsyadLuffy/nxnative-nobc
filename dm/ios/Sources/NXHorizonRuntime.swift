@@ -8,12 +8,15 @@ final class NXHorizonRuntime {
     enum RuntimeError: Error, Equatable {
         case threadNotRegistered
         case processHasNoTrackedThreads
+        case threadNotRunning
+        case cpuContextNotAttached
     }
 
     private let lock = NSRecursiveLock()
     let processTable: NXHorizonProcessTable
     let scheduler: NXHorizonScheduler
     private var trackedThreads: [UInt64: Set<UInt64>] = [:]
+    private var cpuContexts: [ThreadKey: NXAArch64CPU] = [:]
 
     init(
         processTable: NXHorizonProcessTable = NXHorizonProcessTable(),
@@ -103,7 +106,41 @@ final class NXHorizonRuntime {
         defer { lock.unlock() }
         try scheduler.terminate(key)
         try processTable.terminateThread(processID: key.processID, threadID: key.threadID)
+        cpuContexts.removeValue(forKey: key)
         return try scheduleNext()
+    }
+
+    /// Creates an isolated architectural CPU context for a registered Horizon thread.
+    /// The context shares only its owning process's guest address space.
+    @discardableResult
+    func attachCPU(to key: ThreadKey) throws -> NXAArch64CPU {
+        lock.lock()
+        defer { lock.unlock() }
+        if let existing = cpuContexts[key] { return existing }
+        let thread = try processTable.thread(processID: key.processID, threadID: key.threadID)
+        guard thread.state != .terminated else { throw RuntimeError.threadNotRegistered }
+        let memory = try processTable.guestMemory(for: key.processID)
+        let cpu = NXAArch64CPU(memory: memory, entryPoint: thread.entryPoint, stackPointer: thread.stackTop)
+        cpuContexts[key] = cpu
+        return cpu
+    }
+
+    /// Returns the existing CPU context, or nil when the thread has not been attached.
+    func cpuContext(for key: ThreadKey) -> NXAArch64CPU? {
+        lock.lock()
+        defer { lock.unlock() }
+        return cpuContexts[key]
+    }
+
+    /// Executes a bounded instruction slice only while the selected Horizon thread is running.
+    @discardableResult
+    func execute(_ key: ThreadKey, maximumInstructions: UInt64) throws -> UInt64 {
+        lock.lock()
+        defer { lock.unlock() }
+        let thread = try processTable.thread(processID: key.processID, threadID: key.threadID)
+        guard thread.state == .running else { throw RuntimeError.threadNotRunning }
+        guard let cpu = cpuContexts[key] else { throw RuntimeError.cpuContextNotAttached }
+        return try cpu.run(maximumInstructions: maximumInstructions)
     }
 
     func exitProcess(_ processID: UInt64, code: Int32) throws {
@@ -119,6 +156,9 @@ final class NXHorizonRuntime {
             }
         }
         try processTable.exitProcess(processID, code: code)
+        for threadID in threadIDs {
+            cpuContexts.removeValue(forKey: ThreadKey(processID: processID, threadID: threadID))
+        }
         trackedThreads.removeValue(forKey: processID)
     }
 
