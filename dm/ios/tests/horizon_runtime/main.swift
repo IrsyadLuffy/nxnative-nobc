@@ -78,7 +78,14 @@ do {
     expect(highCPU.state.registers[0] == 50, "SVC handler return value is written to X0")
     expect(highCPU.state.programCounter == 0x100C, "SVC return resumes at the next instruction")
     expect(try runtime.thread(lowKey).state == .ready, "yield state synchronized to process table")
+    let abandonedEvent = try runtime.createEvent(manualReset: false)
+    expect(try runtime.waitForEvent(abandonedEvent, from: highKey) == false,
+           "thread can block on a second event before termination")
+    expect(try runtime.thread(highKey).state == .blocked,
+           "event waiter is blocked before termination cleanup")
     _ = try runtime.terminate(highKey)
+    expect(try runtime.signalEvent(abandonedEvent)?.key == lowKey,
+           "signaling an event after its waiter terminates does not wake a dead thread")
     expect(try runtime.thread(highKey).state == .terminated, "termination synchronized to process table")
     expect(runtime.cpuContext(for: highKey) == nil, "termination releases the thread CPU context")
     _ = try runtime.attachCPU(to: lowKey)
