@@ -39,7 +39,7 @@ do {
         loadBase: 0x100000, stackBase: 0x80000000,
         stackSize: 0x4000, priority: 3
     )
-    expect(boot.process.threadCount == 0, "bootstrap returns the created process snapshot")
+    expect(boot.process.threadCount == 1, "bootstrap returns live process metadata with its initial thread")
     expect(boot.thread.entryPoint == 0x100000 && boot.image.entryPoint == 0x100000,
            "initial thread entry matches the loaded NSO text entry")
     expect(boot.cpu.state.programCounter == 0x100000,
