@@ -215,7 +215,7 @@ final class NXAArch64CPU {
             }
             if destination != 31 { state.registers[destination] = result }
             state.programCounter = nextPC
-        } else if instruction & 0x7F008000 == 0x1B000000 { // MADD/MSUB
+        } else if instruction & 0x7F000000 == 0x1B000000 { // MADD/MSUB
             let is64Bit = (instruction & 0x80000000) != 0
             let subtract = (instruction & 0x00008000) != 0
             let destination = Int(instruction & 0x1F)
