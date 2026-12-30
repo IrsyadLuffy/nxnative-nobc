@@ -47,6 +47,30 @@ do {
         expect(false, "unsupported opcode must trap")
     } catch NXAArch64CPU.CPUError.unsupportedInstruction(0xFFFFFFFF) {}
 
+    let memoryCPU = NXHorizonGuestMemory()
+    try memoryCPU.map(at: 0x4000, size: 0x1000, permissions: [.read, .execute],
+                      initialData: words([0xD2824680, 0xF9000420, 0xF9400422, 0xD65F0060]))
+    try memoryCPU.map(at: 0x5000, size: 0x1000, permissions: [.read, .write])
+    let loadStoreCPU = NXAArch64CPU(memory: memoryCPU, entryPoint: 0x4000)
+    try loadStoreCPU.setRegister(1, value: 0x5000)
+    try loadStoreCPU.setRegister(3, value: 0x4010)
+    try loadStoreCPU.step()
+    expect(loadStoreCPU.state.register(0) == 0x1234, "MOVZ loads a 16-bit immediate")
+    try loadStoreCPU.step()
+    try loadStoreCPU.step()
+    expect(loadStoreCPU.state.register(2) == 0x1234, "STR and LDR X round-trip guest memory")
+    try loadStoreCPU.step()
+    expect(loadStoreCPU.state.programCounter == 0x4010, "RET uses its encoded source register")
+
+    let nonExecutableMemory = NXHorizonGuestMemory()
+    try nonExecutableMemory.map(at: 0x9000, size: 0x1000, permissions: [.read],
+                                initialData: words([0xD503201F]))
+    let nonExecutableCPU = NXAArch64CPU(memory: nonExecutableMemory, entryPoint: 0x9000)
+    do {
+        try nonExecutableCPU.step()
+        expect(false, "instruction fetch from non-executable memory must trap")
+    } catch NXAArch64CPU.CPUError.instructionFetchFailed {}
+
     let unalignedCPU = NXAArch64CPU(memory: memory, entryPoint: 0x1001)
     do {
         try unalignedCPU.step()
