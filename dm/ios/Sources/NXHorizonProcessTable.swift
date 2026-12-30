@@ -182,6 +182,24 @@ final class NXHorizonProcessTable {
         return updated
     }
 
+    func setThreadPriority(processID: UInt64, threadID: UInt64, priority: Int) throws -> ThreadInfo {
+        lock.lock()
+        defer { lock.unlock() }
+        guard var process = processes[processID] else { throw ProcessError.processNotFound }
+        if case .exited = process.state { throw ProcessError.processAlreadyExited }
+        guard let existing = process.threads[threadID] else { throw ProcessError.threadNotFound }
+        guard existing.state != .terminated else { throw ProcessError.processAlreadyExited }
+        guard priority >= minimumPriority && priority <= maximumPriority else {
+            throw ProcessError.invalidPriority
+        }
+        let updated = ThreadInfo(threadID: existing.threadID, processID: existing.processID,
+                                 entryPoint: existing.entryPoint, stackTop: existing.stackTop,
+                                 priority: priority, state: existing.state)
+        process.threads[threadID] = updated
+        processes[processID] = process
+        return updated
+    }
+
     func terminateThread(processID: UInt64, threadID: UInt64) throws {
         lock.lock()
         defer { lock.unlock() }
