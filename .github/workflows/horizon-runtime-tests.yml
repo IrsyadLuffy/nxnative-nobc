@@ -8,6 +8,8 @@ on:
       - "dm/ios/Sources/NXNSOLoader.swift"
       - "dm/ios/Sources/NXNSOMOD0Parser.swift"
       - "dm/ios/Sources/NXNSODynamicTableParser.swift"
+      - "dm/ios/Sources/NXNSODynamicSymbolParser.swift"
+      - "dm/ios/tests/nso_dynamic_symbol_parser/**"
       - "dm/ios/Sources/NXNSOAArch64RelocationValidator.swift"
       - "dm/ios/Sources/NXNSORelocationPipeline.swift"
       - "dm/ios/tests/nso_relocation_pipeline/**"
@@ -58,6 +60,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/tests/nso_dynamic_table_parser/main.swift -o "$RUNNER_TEMP/nso-dynamic-table-parser-tests"
           "$RUNNER_TEMP/nso-dynamic-table-parser-tests"
+      - name: Run NSO dynamic symbol parser tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/Sources/NXNSODynamicSymbolParser.swift dm/ios/tests/nso_dynamic_symbol_parser/main.swift -o "$RUNNER_TEMP/nso-dynamic-symbol-tests"
+          "$RUNNER_TEMP/nso-dynamic-symbol-tests"
       - name: Run NSO AArch64 relocation validator tests
         run: |
           set -euo pipefail
