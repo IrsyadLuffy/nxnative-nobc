@@ -11,6 +11,16 @@ final class NXHorizonIPC {
         let payload: Data
     }
 
+    struct Command: Equatable {
+        let commandID: UInt32
+        let payload: Data
+    }
+
+    struct Response: Equatable {
+        let resultCode: Int32
+        let payload: Data
+    }
+
     enum IPCError: Error, Equatable {
         case invalidHandle
         case invalidConfiguration
@@ -22,6 +32,8 @@ final class NXHorizonIPC {
         case sessionClosed
         case duplicateServiceName
         case serviceNotFound
+        case malformedMessage
+        case invalidCommand
     }
 
     private struct Port {
@@ -60,6 +72,60 @@ final class NXHorizonIPC {
         ports[handle] = Port(name: name, maximumSessions: maximumSessions)
         services[name] = handle
         return handle
+    }
+
+    /// Encodes a compact service command envelope: little-endian command ID and payload length.
+    static func encode(_ command: Command) throws -> Data {
+        guard command.payload.count <= Int(UInt32.max) else { throw IPCError.invalidConfiguration }
+        var data = Data()
+        var id = command.commandID.littleEndian
+        var length = UInt32(command.payload.count).littleEndian
+        withUnsafeBytes(of: &id) { data.append(contentsOf: $0) }
+        withUnsafeBytes(of: &length) { data.append(contentsOf: $0) }
+        data.append(command.payload)
+        return data
+    }
+
+    /// Decodes a service command envelope and rejects truncated or length-mismatched input.
+    static func decodeCommand(_ data: Data) throws -> Command {
+        guard data.count >= 8 else { throw IPCError.malformedMessage }
+        let commandID = data.prefix(4).enumerated().reduce(UInt32(0)) {
+            $0 | (UInt32($1.element) << UInt32($1.offset * 8))
+        }
+        let payloadLength = data.dropFirst(4).prefix(4).enumerated().reduce(UInt32(0)) {
+            $0 | (UInt32($1.element) << UInt32($1.offset * 8))
+        }
+        guard UInt64(payloadLength) == UInt64(data.count - 8) else {
+            throw IPCError.malformedMessage
+        }
+        return Command(commandID: commandID, payload: Data(data.dropFirst(8)))
+    }
+
+    /// Encodes a service response envelope: little-endian result code and payload length.
+    static func encode(_ response: Response) throws -> Data {
+        guard response.payload.count <= Int(UInt32.max) else { throw IPCError.invalidConfiguration }
+        var data = Data()
+        var result = response.resultCode.littleEndian
+        var length = UInt32(response.payload.count).littleEndian
+        withUnsafeBytes(of: &result) { data.append(contentsOf: $0) }
+        withUnsafeBytes(of: &length) { data.append(contentsOf: $0) }
+        data.append(response.payload)
+        return data
+    }
+
+    /// Decodes a service response envelope and rejects malformed lengths.
+    static func decodeResponse(_ data: Data) throws -> Response {
+        guard data.count >= 8 else { throw IPCError.malformedMessage }
+        let rawResult = data.prefix(4).enumerated().reduce(UInt32(0)) {
+            $0 | (UInt32($1.element) << UInt32($1.offset * 8))
+        }
+        let payloadLength = data.dropFirst(4).prefix(4).enumerated().reduce(UInt32(0)) {
+            $0 | (UInt32($1.element) << UInt32($1.offset * 8))
+        }
+        guard UInt64(payloadLength) == UInt64(data.count - 8) else {
+            throw IPCError.malformedMessage
+        }
+        return Response(resultCode: Int32(bitPattern: rawResult), payload: Data(data.dropFirst(8)))
     }
 
     /// Resolves a registered service name to its port handle.
