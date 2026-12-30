@@ -100,6 +100,18 @@ final class NXHorizonProcessTable {
         return ProcessInfo(processID: pid, name: trimmed, state: .created, threadCount: 0)
     }
 
+    /// Removes a newly created process only when it has no threads and has not started.
+    /// Used to roll back failed process bootstrap without leaving an orphaned address space.
+    func discardUnstartedProcess(_ processID: UInt64) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let process = processes[processID] else { throw ProcessError.processNotFound }
+        guard process.state == .created, process.threads.isEmpty else {
+            throw ProcessError.processAlreadyExited
+        }
+        processes.removeValue(forKey: processID)
+    }
+
     func guestMemory(for processID: UInt64) throws -> NXHorizonGuestMemory {
         lock.lock()
         defer { lock.unlock() }
