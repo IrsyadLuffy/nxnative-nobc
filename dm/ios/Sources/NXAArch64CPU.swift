@@ -8,6 +8,10 @@ final class NXAArch64CPU {
         var stackPointer: UInt64 = 0
         var programCounter: UInt64 = 0
         var instructionCount: UInt64 = 0
+        var negativeFlag = false
+        var zeroFlag = false
+        var carryFlag = false
+        var overflowFlag = false
 
         func register(_ index: Int) -> UInt64? {
             guard (0..<31).contains(index) else { return nil }
@@ -66,6 +70,10 @@ final class NXAArch64CPU {
 
         if instruction == 0xD503201F { // NOP
             state.programCounter = nextPC
+        } else if instruction & 0xFF000010 == 0x54000000 { // B.cond
+            let condition = Int(instruction & 0xF)
+            let immediate = signExtend(UInt64((instruction >> 5) & 0x7FFFF), bits: 19) << 2
+            state.programCounter = conditionHolds(condition) ? pc &+ immediate : nextPC
         } else if instruction & 0x7C000000 == 0x14000000 { // B / BL
             let link = (instruction & 0x80000000) != 0
             let immediate = signExtend(UInt64(instruction & 0x03FF_FFFF), bits: 26) << 2
@@ -89,16 +97,28 @@ final class NXAArch64CPU {
             let is64Bit = (instruction & 0x80000000) != 0
             let subtract = (instruction & 0x40000000) != 0
             let setFlags = (instruction & 0x20000000) != 0
-            guard !setFlags else { throw CPUError.unsupportedInstruction(instruction) }
             let destination = Int(instruction & 0x1F)
             let source = Int((instruction >> 5) & 0x1F)
             let shift = (instruction & (1 << 22)) != 0 ? 12 : 0
             let immediate = UInt64((instruction >> 10) & 0xFFF) << shift
             let left = source == 31 ? state.stackPointer : state.registers[source]
-            let result = subtract ? left &- immediate : left &+ immediate
-            let value = is64Bit ? result : UInt64(UInt32(truncatingIfNeeded: result))
-            if destination == 31 { state.stackPointer = value }
-            else { state.registers[destination] = value }
+            let widthMask: UInt64 = is64Bit ? UInt64.max : 0xFFFF_FFFF
+            let operand = left & widthMask
+            let rhs = immediate & widthMask
+            let result = (subtract ? operand &- rhs : operand &+ rhs) & widthMask
+            let value = result
+            if setFlags {
+                let signBit: UInt64 = is64Bit ? (1 << 63) : (1 << 31)
+                state.negativeFlag = (result & signBit) != 0
+                state.zeroFlag = result == 0
+                state.carryFlag = subtract ? operand >= rhs : (operand.addingReportingOverflow(rhs).overflow || (operand + rhs) > widthMask)
+                state.overflowFlag = subtract
+                    ? ((operand ^ rhs) & (operand ^ result) & signBit) != 0
+                    : ((~(operand ^ rhs)) & (operand ^ result) & signBit) != 0
+            }
+            // For flag-setting forms, Rd=31 is XZR; otherwise it denotes SP.
+            if destination != 31 { state.registers[destination] = value }
+            else if !setFlags { state.stackPointer = value }
             state.programCounter = nextPC
         } else if instruction & 0x3B000000 == 0x39000000 { // LDR/STR unsigned immediate (W/X)
             let size = Int((instruction >> 30) & 0x3)
@@ -150,6 +170,31 @@ final class NXAArch64CPU {
             executed += 1
         }
         return executed
+    }
+
+    private func conditionHolds(_ condition: Int) -> Bool {
+        let n = state.negativeFlag
+        let z = state.zeroFlag
+        let c = state.carryFlag
+        let v = state.overflowFlag
+        switch condition {
+        case 0: return z                 // EQ
+        case 1: return !z                // NE
+        case 2: return c                 // CS/HS
+        case 3: return !c                // CC/LO
+        case 4: return n                 // MI
+        case 5: return !n                // PL
+        case 6: return v                 // VS
+        case 7: return !v                // VC
+        case 8: return c && !z           // HI
+        case 9: return !c || z           // LS
+        case 10: return n == v           // GE
+        case 11: return n != v           // LT
+        case 12: return !z && n == v     // GT
+        case 13: return z || n != v      // LE
+        case 14: return true             // AL
+        default: return false            // NV
+        }
     }
 
     private func signExtend(_ value: UInt64, bits: Int) -> UInt64 {
