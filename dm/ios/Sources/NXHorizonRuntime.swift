@@ -21,6 +21,7 @@ final class NXHorizonRuntime {
     private var supervisorCallHandlers: [UInt16: ([UInt64]) throws -> UInt64] = [:]
     let synchronization = NXHorizonSynchronization()
     private var eventWaiters: [NXHorizonSynchronization.Handle: [ThreadKey]] = [:]
+    private var semaphoreWaiters: [NXHorizonSynchronization.Handle: [ThreadKey]] = [:]
 
     init(
         processTable: NXHorizonProcessTable = NXHorizonProcessTable(),
@@ -140,6 +141,42 @@ final class NXHorizonRuntime {
         try synchronization.resetEvent(handle)
     }
 
+    func createSemaphore(initialCount: Int, maximumCount: Int) throws -> NXHorizonSynchronization.Handle {
+        try synchronization.createSemaphore(initialCount: initialCount, maximumCount: maximumCount)
+    }
+
+    /// Blocks a guest thread when no semaphore token is available; does not block the host runner.
+    @discardableResult
+    func waitForSemaphore(_ handle: NXHorizonSynchronization.Handle, from key: ThreadKey) throws -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if try synchronization.tryWaitForSemaphore(handle) { return true }
+        _ = try block(key)
+        semaphoreWaiters[handle, default: []].append(key)
+        return false
+    }
+
+    /// Releases tokens and wakes up to count guest waiters in FIFO order.
+    @discardableResult
+    func releaseSemaphore(_ handle: NXHorizonSynchronization.Handle, count: Int = 1) throws -> NXHorizonScheduler.ThreadSnapshot? {
+        lock.lock()
+        defer { lock.unlock() }
+        try synchronization.releaseSemaphore(handle, count: count)
+        guard let waiters = semaphoreWaiters[handle], !waiters.isEmpty else {
+            return scheduler.scheduleNext()
+        }
+        let waking = Array(waiters.prefix(count))
+        semaphoreWaiters[handle] = Array(waiters.dropFirst(waking.count))
+        for key in waking {
+            if try synchronization.tryWaitForSemaphore(handle) {
+                _ = try wake(key)
+            } else {
+                break
+            }
+        }
+        return scheduler.scheduleNext()
+    }
+
     /// Updates scheduler and process-table priority metadata atomically from the runtime's perspective.
     func setThreadPriority(_ key: ThreadKey, priority: Int) throws {
         lock.lock()
@@ -154,8 +191,8 @@ final class NXHorizonRuntime {
         }
     }
 
-    /// Removes a thread from every event wait queue before its scheduler record is terminated.
-    private func removeEventWaiter(_ key: ThreadKey) {
+    /// Removes a thread from all synchronization wait queues before it is terminated.
+    private func removeSynchronizationWaiter(_ key: ThreadKey) {
         for handle in Array(eventWaiters.keys) {
             guard let waiters = eventWaiters[handle] else { continue }
             let remaining = waiters.filter { $0 != key }
@@ -165,13 +202,22 @@ final class NXHorizonRuntime {
                 eventWaiters[handle] = remaining
             }
         }
+        for handle in Array(semaphoreWaiters.keys) {
+            guard let waiters = semaphoreWaiters[handle] else { continue }
+            let remaining = waiters.filter { $0 != key }
+            if remaining.isEmpty {
+                semaphoreWaiters.removeValue(forKey: handle)
+            } else {
+                semaphoreWaiters[handle] = remaining
+            }
+        }
     }
 
     @discardableResult
     func terminate(_ key: ThreadKey) throws -> NXHorizonScheduler.ThreadSnapshot? {
         lock.lock()
         defer { lock.unlock() }
-        removeEventWaiter(key)
+        removeSynchronizationWaiter(key)
         try scheduler.terminate(key)
         try processTable.terminateThread(processID: key.processID, threadID: key.threadID)
         cpuContexts.removeValue(forKey: key)
@@ -241,7 +287,7 @@ final class NXHorizonRuntime {
         }
         for threadID in threadIDs {
             let key = ThreadKey(processID: processID, threadID: threadID)
-            removeEventWaiter(key)
+            removeSynchronizationWaiter(key)
             if let snapshot = try? scheduler.thread(key), snapshot.state != .terminated {
                 try scheduler.terminate(key)
             }
