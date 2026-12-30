@@ -146,6 +146,15 @@ final class NXHorizonIPC {
         ports[portHandle] = port
     }
 
+    func port(for sessionHandle: Handle) throws -> Handle {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let session = sessions[sessionHandle], !session.closed else {
+            throw IPCError.invalidHandle
+        }
+        return session.port
+    }
+
     func queuedRequestCount(on portHandle: Handle) throws -> Int {
         lock.lock()
         defer { lock.unlock() }
