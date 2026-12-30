@@ -215,6 +215,65 @@ final class NXAArch64CPU {
             }
             if destination != 31 { state.registers[destination] = result }
             state.programCounter = nextPC
+        } else if instruction & 0x7F200C00 == 0x1B000000 { // MADD/MSUB
+            let is64Bit = (instruction & 0x80000000) != 0
+            let subtract = (instruction & 0x00008000) != 0
+            let destination = Int(instruction & 0x1F)
+            let source = Int((instruction >> 5) & 0x1F)
+            let accumulator = Int((instruction >> 10) & 0x1F)
+            let multiplier = Int((instruction >> 16) & 0x1F)
+            let mask: UInt64 = is64Bit ? UInt64.max : 0xFFFF_FFFF
+            let left = source == 31 ? 0 : state.registers[source] & mask
+            let right = multiplier == 31 ? 0 : state.registers[multiplier] & mask
+            let addend = accumulator == 31 ? 0 : state.registers[accumulator] & mask
+            let product = left &* right
+            let result = (subtract ? addend &- product : product &+ addend) & mask
+            if destination != 31 { state.registers[destination] = result }
+            state.programCounter = nextPC
+        } else if instruction & 0x7FE0FC00 == 0x1AC00800 { // UDIV
+            let is64Bit = (instruction & 0x80000000) != 0
+            let destination = Int(instruction & 0x1F)
+            let source = Int((instruction >> 5) & 0x1F)
+            let divisorRegister = Int((instruction >> 16) & 0x1F)
+            let mask: UInt64 = is64Bit ? UInt64.max : 0xFFFF_FFFF
+            let dividend = (source == 31 ? 0 : state.registers[source]) & mask
+            let divisor = (divisorRegister == 31 ? 0 : state.registers[divisorRegister]) & mask
+            let result = divisor == 0 ? 0 : dividend / divisor
+            if destination != 31 { state.registers[destination] = result & mask }
+            state.programCounter = nextPC
+        } else if instruction & 0x7FE0FC00 == 0x1AC00C00 { // SDIV
+            let is64Bit = (instruction & 0x80000000) != 0
+            let destination = Int(instruction & 0x1F)
+            let source = Int((instruction >> 5) & 0x1F)
+            let divisorRegister = Int((instruction >> 16) & 0x1F)
+            let result: UInt64
+            if is64Bit {
+                let dividendBits = source == 31 ? 0 : state.registers[source]
+                let divisorBits = divisorRegister == 31 ? 0 : state.registers[divisorRegister]
+                let dividend = Int64(bitPattern: dividendBits)
+                let divisor = Int64(bitPattern: divisorBits)
+                if divisor == 0 {
+                    result = 0
+                } else if dividend == Int64.min && divisor == -1 {
+                    result = UInt64(bitPattern: Int64.min)
+                } else {
+                    result = UInt64(bitPattern: dividend / divisor)
+                }
+            } else {
+                let dividendBits = UInt32(truncatingIfNeeded: source == 31 ? 0 : state.registers[source])
+                let divisorBits = UInt32(truncatingIfNeeded: divisorRegister == 31 ? 0 : state.registers[divisorRegister])
+                let dividend = Int32(bitPattern: dividendBits)
+                let divisor = Int32(bitPattern: divisorBits)
+                if divisor == 0 {
+                    result = 0
+                } else if dividend == Int32.min && divisor == -1 {
+                    result = UInt64(UInt32(bitPattern: Int32.min))
+                } else {
+                    result = UInt64(UInt32(bitPattern: dividend / divisor))
+                }
+            }
+            if destination != 31 { state.registers[destination] = result }
+            state.programCounter = nextPC
         } else if instruction & 0x3B000000 == 0x39000000 { // LDR/STR unsigned immediate
             // This implementation supports only unsigned LDR and STR (opc 01/00).
             // Signed loads use distinct extension semantics and must trap until implemented.
