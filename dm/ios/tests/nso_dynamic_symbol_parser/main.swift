@@ -24,7 +24,7 @@ dyn(6, 0x500, at: 0x130, in: &image)  // DT_SYMTAB
 dyn(11, 24, at: 0x140, in: &image)    // DT_SYMENT
 dyn(0, 0, at: 0x150, in: &image)
 // SysV hash: nbucket=1, nchain=2
-put32(1, at: 0x300, in: &image); put32(2, at: 0x304, in: &image)
+put32(1, at: 0x300, in: &image); put32(3, at: 0x304, in: &image)
 // String table: NUL, "defined", NUL, "missing_service", NUL
 let strings = Array("\0defined\0missing_service\0".utf8)
 image.replaceSubrange(0x400..<(0x400+strings.count), with: strings)
@@ -36,9 +36,9 @@ image[0x534] = 0x12
 put16(0, at: 0x536, in: &image) // undefined import
 let metadata = try NXNSODynamicTableParser.parse(image, mod0: mod0)
 let symbols = try NXNSODynamicSymbolParser.parse(image, metadata: metadata)
-expect(symbols.count == 2, "bounded SysV hash symbol count")
-expect(symbols[0].isUndefined == false && symbols[0].name == "defined", "defined symbol")
-expect(symbols[1].isUndefined && symbols[1].name == "missing_service", "undefined import")
+expect(symbols.count == 3, "bounded SysV hash symbol count")
+expect(symbols[1].isUndefined == false && symbols[1].name == "defined", "defined symbol")
+expect(symbols[2].isUndefined && symbols[2].name == "missing_service", "undefined import")
 do {
     _ = try NXNSODynamicSymbolParser.parse(image, metadata: metadata, maximumSymbols: 1)
     fatalError("accepted excessive symbol count")
