@@ -121,6 +121,18 @@ do {
     try divideZeroCPU.step()
     expect(divideZeroCPU.state.register(5) == 0, "UDIV by zero produces zero")
 
+    let svcMemory = NXHorizonGuestMemory()
+    try svcMemory.map(at: 0x12000, size: 0x1000, permissions: [.read, .execute],
+                      initialData: words([0xD4024681])) // SVC #0x1234
+    let svcCPU = NXAArch64CPU(memory: svcMemory, entryPoint: 0x12000)
+    do {
+        try svcCPU.step()
+        expect(false, "SVC must raise a supervisor-call exception")
+    } catch NXAArch64CPU.CPUError.supervisorCall(immediate: 0x1234, programCounter: 0x12000) {
+        expect(svcCPU.state.programCounter == 0x12000,
+               "SVC exception preserves the faulting instruction PC for dispatch")
+    }
+
     let indirectBranchMemory = NXHorizonGuestMemory()
     try indirectBranchMemory.map(at: 0x6000, size: 0x1000, permissions: [.read, .execute],
                                  initialData: words([0xD63F0040, 0xD61F0060]))
