@@ -32,6 +32,8 @@ do {
     _ = try table.createThread(in: process.processID, entryPoint: 0x1000, stackTop: 0x4000, priority: 99)
     fatalError("accepted invalid priority")
 } catch NXHorizonProcessTable.ProcessError.invalidPriority {}
+let secondThread = try table.createThread(in: process.processID, entryPoint: 0x1000, stackTop: 0x4000, priority: 24)
+expect(secondThread.threadID == 2, "second thread receives a distinct identifier")
 do {
     _ = try table.createThread(in: process.processID, entryPoint: 0x1000, stackTop: 0x4000, priority: 24)
     fatalError("accepted more than configured thread limit")
