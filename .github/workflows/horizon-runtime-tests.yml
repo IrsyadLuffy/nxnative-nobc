@@ -5,7 +5,9 @@ on:
   push:
     branches: [on-device-builder]
     paths:
-      - "dm/ios/Sources/NXNSOLoader.swift"\n      - "dm/ios/Sources/NXNSOMOD0Parser.swift"\n      - "dm/ios/tests/nso_mod0_parser/**"
+      - "dm/ios/Sources/NXNSOLoader.swift"
+      - "dm/ios/Sources/NXNSOMOD0Parser.swift"
+      - "dm/ios/tests/nso_mod0_parser/**"
       - "dm/ios/tests/nso_loader/**"
       - "dm/ios/Sources/NXHorizonRuntime.swift"
       - "dm/ios/Sources/NXHorizonIPC.swift"
@@ -40,7 +42,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Run NSO MOD0 metadata parser tests\n        run: |\n          set -euo pipefail\n          swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/tests/nso_mod0_parser/main.swift -o "$RUNNER_TEMP/nso-mod0-parser-tests"\n          "$RUNNER_TEMP/nso-mod0-parser-tests"\n      - name: Run NSO guest loader tests
+      - name: Run NSO MOD0 metadata parser tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/tests/nso_mod0_parser/main.swift -o "$RUNNER_TEMP/nso-mod0-parser-tests"
+          "$RUNNER_TEMP/nso-mod0-parser-tests"
+      - name: Run NSO guest loader tests
         run: |
           set -euo pipefail
           swiftc dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/tests/nso_loader/main.swift -o "$RUNNER_TEMP/nso-loader-tests"
