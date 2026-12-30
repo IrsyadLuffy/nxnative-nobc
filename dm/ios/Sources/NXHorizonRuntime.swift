@@ -106,8 +106,14 @@ final class NXHorizonRuntime {
     func setThreadPriority(_ key: ThreadKey, priority: Int) throws {
         lock.lock()
         defer { lock.unlock() }
-        _ = try processTable.setThreadPriority(processID: key.processID, threadID: key.threadID, priority: priority)
+        let previous = try scheduler.thread(key).priority
         try scheduler.setPriority(key, priority: priority)
+        do {
+            _ = try processTable.setThreadPriority(processID: key.processID, threadID: key.threadID, priority: priority)
+        } catch {
+            try? scheduler.setPriority(key, priority: previous)
+            throw error
+        }
     }
 
     @discardableResult
