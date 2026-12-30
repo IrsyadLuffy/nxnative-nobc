@@ -90,6 +90,18 @@ do {
     expect(arithmeticCPU.state.register(6) == 9, "EOR shifted-register computes bitwise XOR")
     expect(arithmeticCPU.state.zeroFlag == false, "ANDS updates condition flags from result")
 
+    let signedLoadMemory = NXHorizonGuestMemory()
+    try signedLoadMemory.map(at: 0xD000, size: 0x1000, permissions: [.read, .execute],
+                             initialData: words([0x39800020])) // LDRSB X0, [X1]
+    try signedLoadMemory.map(at: 0xE000, size: 0x1000, permissions: [.read],
+                             initialData: Data([0xFF]))
+    let signedLoadCPU = NXAArch64CPU(memory: signedLoadMemory, entryPoint: 0xD000)
+    try signedLoadCPU.setRegister(1, value: 0xE000)
+    do {
+        try signedLoadCPU.step()
+        expect(false, "unsupported signed load must trap rather than zero-extend")
+    } catch NXAArch64CPU.CPUError.unsupportedInstruction(0x39800020) {}
+
     let retZeroMemory = NXHorizonGuestMemory()
     try retZeroMemory.map(at: 0xC000, size: 0x1000, permissions: [.read, .execute],
                           initialData: words([0xD65F03E0]))
