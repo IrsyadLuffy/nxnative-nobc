@@ -56,10 +56,11 @@ do {
 expect(protectedMemory.mappings().isEmpty, "pipeline failure unmaps the loaded image")
 
 var relrImage = image
-dyn(36, 0x3200, at: 0x1b0, in: &relrImage) // DT_RELR
-dyn(35, 8, at: 0x1c0, in: &relrImage)    // DT_RELRSZ
-dyn(37, 8, at: 0x1d0, in: &relrImage)    // DT_RELRENT
-dyn(0, 0, at: 0x1e0, in: &relrImage)
+// Use a RELR-only dynamic table; the earlier RELA tags must not remain active.
+dyn(36, 0x3200, at: 0x180, in: &relrImage) // DT_RELR
+dyn(35, 8, at: 0x190, in: &relrImage)    // DT_RELRSZ
+dyn(37, 8, at: 0x1a0, in: &relrImage)    // DT_RELRENT
+dyn(0, 0, at: 0x1b0, in: &relrImage)
 put64(0x900, at: 0x3200, in: &relrImage)
 put64(0x44, at: 0x900, in: &relrImage)
 let relrMemory = NXHorizonGuestMemory()
