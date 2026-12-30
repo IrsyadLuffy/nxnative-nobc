@@ -46,9 +46,9 @@ do {
            "attached CPU starts at the NSO entry point")
     expect(boot.cpu.state.stackPointer == 0x80004000,
            "attached CPU starts at the top of its writable guest stack")
-    expect(try bootstrapRuntime.guestMemory(for: boot.process.processID)
-        .validate(at: 0x80003FFF, count: 1, access: .write) == (),
-        "bootstrap maps a writable guest stack")
+    try bootstrapRuntime.guestMemory(for: boot.process.processID)
+        .validate(at: 0x80003FFF, count: 1, access: .write)
+    expect(true, "bootstrap maps a writable guest stack")
     expect(try bootstrapRuntime.scheduleNext()?.key == boot.key,
            "bootstrapped initial thread is registered with the scheduler")
     expect(try bootstrapRuntime.execute(boot.key, maximumInstructions: 1) == 1,
