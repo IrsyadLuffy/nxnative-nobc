@@ -103,9 +103,8 @@ enum NXNSOMOD0Parser {
         let moduleRaw = i32(image, base + 24)
 
         guard dynamic < imageSize else { throw ParseError.rangeOutsideImage }
-        guard let bss = try checkedRange(bssStart, bssEnd, imageSize: imageSize, allowEmpty: true) else {
-            throw ParseError.invalidRange
-        }
+        let bss = try checkedRange(bssStart, bssEnd, imageSize: imageSize, allowEmpty: true)
+            ?? Range(start: bssStart, end: bssEnd)
 
         let eh: Range?
         if ehStartRaw == 0 && ehEndRaw == 0 {
