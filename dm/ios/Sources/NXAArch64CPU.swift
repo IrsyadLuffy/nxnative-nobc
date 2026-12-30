@@ -331,6 +331,16 @@ final class NXAArch64CPU {
         return instruction
     }
 
+    /// Completes a previously raised SVC after the runtime has dispatched it.
+    func completeSupervisorCall(at programCounter: UInt64, returnValue: UInt64) throws {
+        guard state.programCounter == programCounter, programCounter % 4 == 0 else {
+            throw CPUError.invalidAddress
+        }
+        state.registers[0] = returnValue
+        state.programCounter = programCounter &+ 4
+        state.instructionCount &+= 1
+    }
+
     @discardableResult
     func run(maximumInstructions: UInt64) throws -> UInt64 {
         guard maximumInstructions > 0 else { return 0 }
