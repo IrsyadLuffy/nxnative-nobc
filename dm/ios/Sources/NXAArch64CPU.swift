@@ -26,6 +26,7 @@ final class NXAArch64CPU {
         case invalidRegister
         case invalidAddress
         case stepLimitExceeded
+        case supervisorCall(immediate: UInt16, programCounter: UInt64)
     }
 
     private(set) var state: State
@@ -308,6 +309,9 @@ final class NXAArch64CPU {
                 throw CPUError.invalidAddress
             }
             state.programCounter = nextPC
+        } else if instruction & 0xFFE0001F == 0xD4000001 { // SVC #imm16
+            let immediate = UInt16((instruction >> 5) & 0xFFFF)
+            throw CPUError.supervisorCall(immediate: immediate, programCounter: pc)
         } else if instruction & 0xFFFF_FC1F == 0xD61F_0000 { // BR Xn
             let source = Int((instruction >> 5) & 0x1F)
             state.programCounter = source == 31 ? 0 : state.registers[source]
