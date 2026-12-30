@@ -151,6 +151,81 @@ enum NXNSOAArch64RelocationValidator {
         return patches
     }
 
+    /// Builds a mixed RELA plan. Relative entries require symbol zero; symbol-based
+    /// entries resolve through the supplied symbol table and explicit import exports.
+    static func makeCombinedPlan(
+        image: Data, table: NXNSODynamicTableParser.Table, loadBase: UInt64,
+        symbols: [NXNSODynamicSymbolParser.Symbol],
+        resolvedImports: [NXNSOImportResolver.ResolvedImport],
+        maximumEntries: UInt64 = 1_000_000
+    ) throws -> [Patch] {
+        guard table.entrySize == relaEntrySize, table.byteCount % relaEntrySize == 0,
+              table.entryCount <= maximumEntries else { throw RelocationError.malformedTable }
+        let end = table.offset.addingReportingOverflow(table.byteCount)
+        guard !end.overflow, end.partialValue <= UInt64(image.count) else {
+            throw RelocationError.tableOutsideImage
+        }
+        let symbolMap = Dictionary(uniqueKeysWithValues: symbols.map { ($0.index, $0) })
+        let importMap = Dictionary(uniqueKeysWithValues: resolvedImports.map { ($0.symbolIndex, $0.address) })
+        func u64(_ offset: Int) -> UInt64 {
+            (0..<8).reduce(UInt64(0)) { $0 | (UInt64(image[offset + $1]) << UInt64($1 * 8)) }
+        }
+        var patches: [Patch] = []
+        patches.reserveCapacity(Int(table.entryCount))
+        for index in 0..<table.entryCount {
+            let position = Int(table.offset + index * relaEntrySize)
+            let target = u64(position)
+            let info = u64(position + 8)
+            let addend = Int64(bitPattern: u64(position + 16))
+            let type = UInt32(info & 0xffff_ffff)
+            let symbolIndex = UInt32(info >> 32)
+            guard target % 8 == 0 else { throw RelocationError.unalignedTarget }
+            let targetEnd = target.addingReportingOverflow(8)
+            guard !targetEnd.overflow, targetEnd.partialValue <= UInt64(image.count) else {
+                throw RelocationError.targetOutsideImage
+            }
+            let value: UInt64
+            if type == relativeType {
+                guard symbolIndex == 0 else { throw RelocationError.nonzeroSymbol }
+                if addend >= 0 {
+                    let sum = loadBase.addingReportingOverflow(UInt64(addend))
+                    guard !sum.overflow else { throw RelocationError.valueOverflow }
+                    value = sum.partialValue
+                } else {
+                    let magnitude = UInt64(-(addend + 1)) + 1
+                    guard loadBase >= magnitude else { throw RelocationError.valueOverflow }
+                    value = loadBase - magnitude
+                }
+            } else if type == absolute64Type || type == globDatType || type == jumpSlotType {
+                guard let symbol = symbolMap[symbolIndex] else { throw RelocationError.nonzeroSymbol }
+                let symbolAddress: UInt64
+                if symbol.isUndefined {
+                    guard let resolved = importMap[symbolIndex] else {
+                        throw NXNSOImportResolver.ResolverError.unresolvedSymbols([symbol.name])
+                    }
+                    symbolAddress = resolved
+                } else {
+                    let sum = loadBase.addingReportingOverflow(symbol.value)
+                    guard !sum.overflow else { throw RelocationError.valueOverflow }
+                    symbolAddress = sum.partialValue
+                }
+                if addend >= 0 {
+                    let sum = symbolAddress.addingReportingOverflow(UInt64(addend))
+                    guard !sum.overflow else { throw RelocationError.valueOverflow }
+                    value = sum.partialValue
+                } else {
+                    let magnitude = UInt64(-(addend + 1)) + 1
+                    guard symbolAddress >= magnitude else { throw RelocationError.valueOverflow }
+                    value = symbolAddress - magnitude
+                }
+            } else {
+                throw RelocationError.unsupportedType(type)
+            }
+            patches.append(Patch(targetOffset: target, value: value))
+        }
+        return patches
+    }
+
     /// Applies a fully validated plan to writable guest memory. Original words are
     /// captured first; if a later write fails, earlier writes are restored in reverse order.
     static func apply(_ patches: [Patch], to memory: NXHorizonGuestMemory,
