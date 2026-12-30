@@ -361,6 +361,22 @@ final class NXHorizonRuntime {
             if ipcProcessPorts[owner]?.isEmpty == true { ipcProcessPorts.removeValue(forKey: owner) }
         }
         ipcWaiters.removeValue(forKey: port)
+        ipcCommandHandlers.removeValue(forKey: port)
+        for owner in Array(ipcProcessSessions.keys) {
+            let sessions = ipcProcessSessions[owner] ?? []
+            let invalidated = sessions.filter { (try? ipc.port(for: $0)) == nil }
+            if !invalidated.isEmpty {
+                for session in invalidated {
+                    ipcSessionOwners.removeValue(forKey: session)
+                    let replyKeySet = ipcReplyWaiters.keys.filter { $0.session == session }
+                    for key in replyKeySet { ipcReplyWaiters.removeValue(forKey: key) }
+                }
+                ipcProcessSessions[owner]?.subtract(invalidated)
+                if ipcProcessSessions[owner]?.isEmpty == true {
+                    ipcProcessSessions.removeValue(forKey: owner)
+                }
+            }
+        }
     }
 
     /// Updates scheduler and process-table priority metadata atomically from the runtime's perspective.
@@ -492,6 +508,7 @@ final class NXHorizonRuntime {
             try? ipc.closePort(port)
             ipcPortOwners.removeValue(forKey: port)
             ipcWaiters.removeValue(forKey: port)
+            ipcCommandHandlers.removeValue(forKey: port)
             for owner in Array(ipcProcessSessions.keys) {
                 let sessions = ipcProcessSessions[owner] ?? []
                 let invalidated = sessions.filter { (try? ipc.port(for: $0)) == nil }
