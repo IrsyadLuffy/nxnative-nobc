@@ -122,7 +122,7 @@ jobs:
       - name: Run NSO relocation pipeline tests
         run: |
           set -euo pipefail
-          swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/Sources/NXNSOAArch64RelocationValidator.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/Sources/NXNSORelocationPipeline.swift dm/ios/tests/nso_relocation_pipeline/main.swift -o "$RUNNER_TEMP/nso-relocation-pipeline-tests"
+          swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/Sources/NXNSOAArch64RelocationValidator.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/Sources/NXNSORelocationPipeline.swift dm/ios/tests/nso_relocation_pipeline/main.swift -o "$RUNNER_TEMP/nso-relocation-pipeline-tests"
           "$RUNNER_TEMP/nso-relocation-pipeline-tests"
       - name: Run NSO guest loader tests
         run: |
