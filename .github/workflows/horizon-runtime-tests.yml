@@ -117,8 +117,11 @@ jobs:
             dm/ios/Sources/NXNSOHeaderParser.swift \
             dm/ios/Sources/NXNSOMOD0Parser.swift \
             dm/ios/Sources/NXNSODynamicTableParser.swift \
+            dm/ios/Sources/NXNSODynamicSymbolParser.swift \
+            dm/ios/Sources/NXNSOImportResolver.swift \
             dm/ios/Sources/NXNSOAArch64RelocationValidator.swift \
             dm/ios/Sources/NXNSOLoader.swift \
+            dm/ios/Sources/NXNSORELRDecoder.swift \
             dm/ios/Sources/NXNSORelocationPipeline.swift \
             dm/ios/Sources/NXHorizonGuestMemory.swift \
             dm/ios/Sources/NXHorizonProcessTable.swift \
@@ -126,6 +129,7 @@ jobs:
             dm/ios/Sources/NXHorizonSynchronization.swift \
             dm/ios/Sources/NXAArch64CPU.swift \
             dm/ios/Sources/NXHorizonIPC.swift \
+            dm/ios/Sources/NXHorizonTLSAllocator.swift \
             dm/ios/Sources/NXHorizonRuntime.swift \
             dm/ios/tests/horizon_runtime/main.swift \
             -o "$RUNNER_TEMP/horizon-runtime-tests"
