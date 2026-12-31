@@ -11,6 +11,8 @@ on:
       - "dm/ios/Sources/NXNROHeaderParser.swift"
       - "dm/ios/Sources/NXLZ4BlockDecoder.swift"
       - "dm/ios/Sources/NXNSOSegmentExtractor.swift"
+      - "dm/ios/Sources/NXNSOModuleBuildPipeline.swift"
+      - "dm/ios/Sources/NXNSOImageAssembler.swift"
       - "dm/ios/Sources/NXFileByteSource.swift"
       - "dm/ios/Sources/NXPackageInspector.swift"
       - "dm/ios/Sources/NXKeyFileParser.swift"
