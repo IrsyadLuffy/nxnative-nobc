@@ -39,7 +39,7 @@ do {
     put64(9, at: 0x1A0); put64(24, at: 0x1A8)
     put64(4, at: 0x1B0); put64(0x600, at: 0x1B8) // DT_HASH
     put64(5, at: 0x1C0); put64(0x500, at: 0x1C8) // DT_STRTAB
-    put64(10, at: 0x1D0); put64(10, at: 0x1D8) // DT_STRSZ
+    put64(10, at: 0x1D0); put64(18, at: 0x1D8) // DT_STRSZ
     put64(6, at: 0x1E0); put64(0x400, at: 0x1E8) // DT_SYMTAB
     put64(11, at: 0x1F0); put64(24, at: 0x1F8) // DT_SYMENT
     put64(36, at: 0x200); put64(0x2860, at: 0x208) // DT_RELR
