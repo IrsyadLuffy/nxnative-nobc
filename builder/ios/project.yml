@@ -27,6 +27,7 @@ targets:
       - path: ../../dm/ios/Sources/NXNSORelocationPipeline.swift
       - path: ../../dm/ios/Sources/NXNSOLoader.swift
       - path: ../../dm/ios/Sources/NXHorizonGuestMemory.swift
+      - path: ../../dm/ios/Sources/NXGuestAddressAllocator.swift
       - path: ../../dm/ios/Sources/NXFileByteSource.swift
       - path: ../../dm/ios/Sources/NXPackageEntryByteSource.swift
       - path: ../../dm/ios/Sources/NXPackageInspector.swift
