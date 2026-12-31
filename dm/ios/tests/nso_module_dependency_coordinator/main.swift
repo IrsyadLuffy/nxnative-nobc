@@ -19,6 +19,8 @@ expect(plan.preparationOrder == ["rtld", "service", "app"],
        "providers are prepared before consumers in deterministic order")
 expect(plan.dependencies["app"] == ["service"],
        "consumer dependency is recorded")
+expect(plan.dependencies["service"] == [],
+       "provider with no imports has no dependencies")
 
 do {
     _ = try NXNSOModuleDependencyCoordinator.plan([
