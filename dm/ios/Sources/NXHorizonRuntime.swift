@@ -18,6 +18,13 @@ final class NXHorizonRuntime {
     let scheduler: NXHorizonScheduler
     private var trackedThreads: [UInt64: Set<UInt64>] = [:]
     private var cpuContexts: [ThreadKey: NXAArch64CPU] = [:]
+    private struct ProcessTLS {
+        let allocator: NXHorizonTLSAllocator
+        let template: NXHorizonTLSAllocator.Template
+        let baseAddress: UInt64
+        let stride: UInt64
+    }
+    private var processTLS: [UInt64: ProcessTLS] = [:]
     private var supervisorCallHandlers: [UInt16: ([UInt64]) throws -> UInt64] = [:]
     let synchronization = NXHorizonSynchronization()
     private var eventWaiters: [NXHorizonSynchronization.Handle: [ThreadKey]] = [:]
@@ -111,6 +118,26 @@ final class NXHorizonRuntime {
 
     func guestMemory(for processID: UInt64) throws -> NXHorizonGuestMemory {
         try processTable.guestMemory(for: processID)
+    }
+
+    /// Configures a validated TLS template for a process. Each thread receives a
+    /// separate page-rounded block at baseAddress + (threadID - 1) * stride.
+    func configureTLS(processID: UInt64, template: NXHorizonTLSAllocator.Template,
+                      baseAddress: UInt64, stride: UInt64) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard stride >= NXHorizonGuestMemory.pageSize,
+              stride % NXHorizonGuestMemory.pageSize == 0,
+              baseAddress % NXHorizonGuestMemory.pageSize == 0 else {
+            throw NXHorizonTLSAllocator.TLSError.invalidTemplate
+        }
+        guard processTLS[processID] == nil,
+              (trackedThreads[processID] ?? []).isEmpty else {
+            throw NXHorizonTLSAllocator.TLSError.duplicateThread
+        }
+        processTLS[processID] = ProcessTLS(allocator: NXHorizonTLSAllocator(),
+                                           template: template, baseAddress: baseAddress,
+                                           stride: stride)
     }
 
     func createThread(
@@ -495,6 +522,10 @@ final class NXHorizonRuntime {
         try scheduler.terminate(key)
         try processTable.terminateThread(processID: key.processID, threadID: key.threadID)
         cpuContexts.removeValue(forKey: key)
+        if let tls = processTLS[key.processID] {
+            try tls.allocator.release(threadID: key.threadID,
+                                      from: processTable.guestMemory(for: key.processID))
+        }
         return try scheduleNext()
     }
 
@@ -509,6 +540,17 @@ final class NXHorizonRuntime {
         guard thread.state != .terminated else { throw RuntimeError.threadNotRegistered }
         let memory = try processTable.guestMemory(for: key.processID)
         let cpu = NXAArch64CPU(memory: memory, entryPoint: thread.entryPoint, stackPointer: thread.stackTop)
+        if let tls = processTLS[key.processID] {
+            let slot = key.threadID > 0 ? key.threadID - 1 : 0
+            let offset = tls.stride.multipliedReportingOverflow(by: slot)
+            let address = tls.baseAddress.addingReportingOverflow(offset.partialValue)
+            guard !offset.overflow, !address.overflow else {
+                throw NXHorizonTLSAllocator.TLSError.sizeOverflow
+            }
+            let allocation = try tls.allocator.allocate(for: key.threadID, at: address.partialValue,
+                                                        template: tls.template, in: memory)
+            cpu.setThreadPointerEL0(allocation.threadPointer)
+        }
         cpuContexts[key] = cpu
         return cpu
     }
@@ -598,6 +640,9 @@ final class NXHorizonRuntime {
         try processTable.exitProcess(processID, code: code)
         for threadID in threadIDs {
             cpuContexts.removeValue(forKey: ThreadKey(processID: processID, threadID: threadID))
+        }
+        if let tls = processTLS.removeValue(forKey: processID) {
+            tls.allocator.releaseAll(from: processTable.guestMemory(for: processID))
         }
         trackedThreads.removeValue(forKey: processID)
     }
