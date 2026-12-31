@@ -125,6 +125,15 @@ final class NXNSOModulePreparationCoordinator {
                       let symbols = symbolsByID[id] else {
                     throw CoordinatorError.missingPreparedDependency(id)
                 }
+                // Publish this module's real, pre-reserved export addresses before
+                // resolving its own imports (self-references) and preparing consumers.
+                // Consumers are still processed only after this module has been mapped.
+                try registry.register(
+                    module: .init(id: id, loadBase: allocation.baseAddress,
+                                  imageSize: allocation.size),
+                    symbols: symbols
+                )
+                registered.append(id)
                 let resolved = try registry.resolve(symbols)
                 var exportMap: [String: UInt64] = [:]
                 for item in resolved { exportMap[item.name] = item.address }
@@ -133,14 +142,7 @@ final class NXNSOModulePreparationCoordinator {
                     loadBase: allocation.baseAddress, memory: memory,
                     exports: exportMap, assemblyLimits: assemblyLimits, loaderLimits: loaderLimits
                 )
-                let item = PreparedModule(id: id, result: moduleResult, allocation: allocation)
-                prepared[id] = item
-                try registry.register(
-                    module: .init(id: id, loadBase: allocation.baseAddress,
-                                  imageSize: moduleResult.manifest.imageSize),
-                    symbols: symbols
-                )
-                registered.append(id)
+                prepared[id] = PreparedModule(id: id, result: moduleResult, allocation: allocation)
             }
             return Result(plan: plan, modules: prepared)
         } catch {
