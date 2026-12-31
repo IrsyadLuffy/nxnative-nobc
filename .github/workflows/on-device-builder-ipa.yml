@@ -22,6 +22,7 @@ on:
       - "dm/ios/Sources/NXNSODynamicTableParser.swift"
       - "dm/ios/Sources/NXNSODynamicSymbolParser.swift"
       - "dm/ios/Sources/NXNSOImportResolver.swift"
+      - "dm/ios/Sources/NXNSOModuleExportRegistry.swift"
       - "dm/ios/Sources/NXNSOAArch64RelocationValidator.swift"
       - "dm/ios/Sources/NXNSORELRDecoder.swift"
       - "dm/ios/Sources/NXNSORelocationPipeline.swift"
