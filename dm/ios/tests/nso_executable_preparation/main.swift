@@ -31,15 +31,15 @@ func makeExecutableNSO(relocationTarget: UInt64 = 0x2800) -> Data {
     dyn(8, 24, at: 0x210, in: &text)
     dyn(9, 24, at: 0x220, in: &text)
     dyn(0, 0, at: 0x230, in: &text)
+    // Place the relocation table in text before hashing the segment.
+    put64(relocationTarget, at: 0x400, in: &text)
+    put64(UInt64(NXNSOAArch64RelocationValidator.relativeType), at: 0x408, in: &text)
+    put64(0x1234, at: 0x410, in: &text)
 
     var image = Data(repeating: 0, count: 0x3100)
     image.replaceSubrange(0x100..<0x1100, with: text)
     image.replaceSubrange(0x1100..<0x2100, with: ro)
     image.replaceSubrange(0x2100..<0x3100, with: dataSegment)
-    put64(relocationTarget, at: 0x500, in: &image)
-    put64(UInt64(NXNSOAArch64RelocationValidator.relativeType), at: 0x508, in: &image)
-    put64(0x1234, at: 0x510, in: &image)
-
     var header = Data(repeating: 0, count: Int(NXNSOHeaderParser.headerSize))
     header.replaceSubrange(0..<4, with: NXNSOHeaderParser.magic)
     put32(1, at: 4, in: &header)
