@@ -1,4 +1,4 @@
-name: iOS game library compile probe
+name: iOS game library compile probe # coordinator regression verification
 
 on:
   workflow_dispatch:
