@@ -48,61 +48,60 @@ enum NXNativeModuleInventory {
               isDirectory.boolValue else { throw InventoryError.invalidRoot }
 
         let rootPath = rootURL.path
-        guard let enumerator = FileManager.default.enumerator(
-            at: rootURL,
-            includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey],
-            options: [.skipsHiddenFiles, .skipsPackageDescendants]
-        ) else { throw InventoryError.invalidRoot }
-
         var items: [Item] = []
         var scanned = 0
-        while let url = enumerator.nextObject() as? URL {
-            // URL resourceValues may describe a symlink's destination on some
-            // Foundation implementations. Inspect the directory entry itself
-            // first so symlinked files and directory aliases are never followed.
-            // destinationOfSymbolicLink performs a link-specific lookup;
-            // attributesOfItem may report the target's attributes on some
-            // Foundation implementations and therefore misclassify symlinks.
-            if (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil {
-                enumerator.skipDescendants()
-                continue
-            }
-            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-            guard let type = attributes[.type] as? FileAttributeType, type == .typeRegular else {
-                continue
-            }
-            let path = url.standardizedFileURL.path
-            let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
-            guard path.hasPrefix(prefix) else { throw InventoryError.unsafePath(path) }
-            let relative = String(path.dropFirst(prefix.count))
-            guard !relative.isEmpty,
-                  !relative.split(separator: "/", omittingEmptySubsequences: false)
-                    .contains(where: { $0 == "." || $0 == ".." || $0.isEmpty }) else {
-                throw InventoryError.unsafePath(relative)
-            }
-            guard let size = attributes[.size] as? NSNumber, size.int64Value >= 0 else { continue }
-            scanned += 1
+        var pendingDirectories: [URL] = [rootURL]
+        while let directory = pendingDirectories.popLast() {
+            let children = try FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            )
+            for url in children {
+                // lstat inspects the directory entry itself and never follows
+                // symbolic links. This prevents traversal outside the extracted
+                // root even when a link points to a directory.
+                var info = stat()
+                guard lstat(url.path, &info) == 0 else { continue }
+                let kind = info.st_mode & mode_t(S_IFMT)
+                if kind == mode_t(S_IFLNK) { continue }
+                if kind == mode_t(S_IFDIR) {
+                    pendingDirectories.append(url)
+                    continue
+                }
+                guard kind == mode_t(S_IFREG) else { continue }
 
-            // Read only the magic bytes needed for format classification. Do not
-            // allocate a fixed 4 KiB buffer for every file in large game dumps.
-            let handle = try FileHandle(forReadingFrom: url)
-            let header: Data
-            do {
-                header = try handle.read(upToCount: min(maximumHeaderBytes, 64)) ?? Data()
-                try handle.close()
-            } catch {
-                try? handle.close()
-                throw error
-            }
-            let format = classify(header)
-            if format != .unknown {
-                items.append(Item(
-                    relativePath: relative,
-                    format: format,
-                    byteCount: size.uint64Value,
-                    isPotentialExecutable: true,
-                    note: "Format identified; architecture and runtime compatibility are not yet validated."
-                ))
+                let path = url.standardizedFileURL.path
+                let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+                guard path.hasPrefix(prefix) else { throw InventoryError.unsafePath(path) }
+                let relative = String(path.dropFirst(prefix.count))
+                guard !relative.isEmpty,
+                      !relative.split(separator: "/", omittingEmptySubsequences: false)
+                        .contains(where: { $0 == "." || $0 == ".." || $0.isEmpty }) else {
+                    throw InventoryError.unsafePath(relative)
+                }
+                scanned += 1
+
+                // Read only the magic bytes needed for format classification.
+                let handle = try FileHandle(forReadingFrom: url)
+                let header: Data
+                do {
+                    header = try handle.read(upToCount: min(maximumHeaderBytes, 64)) ?? Data()
+                    try handle.close()
+                } catch {
+                    try? handle.close()
+                    throw error
+                }
+                let format = classify(header)
+                if format != .unknown {
+                    items.append(Item(
+                        relativePath: relative,
+                        format: format,
+                        byteCount: UInt64(info.st_size),
+                        isPotentialExecutable: true,
+                        note: "Format identified; architecture and runtime compatibility are not yet validated."
+                    ))
+                }
             }
         }
         let sorted = items.sorted { $0.relativePath < $1.relativePath }
