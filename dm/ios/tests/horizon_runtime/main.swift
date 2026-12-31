@@ -163,7 +163,8 @@ do {
         _ = try rollbackRuntime.bootstrapNSOProcess(
             name: "bootstrap-rollback", header: fixtureHeader, imageURL: fixtureURL,
             loadBase: 0x200000, stackBase: 0x200000,
-            stackSize: 0x4000, priority: 3
+            stackSize: 0x4000, priority: 3,
+            exports: ["bootstrap_import": 0x1234_5678]
         )
         expect(false, "bootstrap rejects a stack mapping that overlaps the NSO text")
     } catch NXHorizonGuestMemory.MemoryError.overlappingMapping {}
