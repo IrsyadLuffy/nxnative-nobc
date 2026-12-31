@@ -130,7 +130,8 @@ final class NXGameLibrary: ObservableObject {
                 let rows = [report.format, report.summary] + report.entries.map {
                     $0.name + " — offset " + String($0.offset) + ", size " + String($0.size)
                 }
-                // NCA entry offsets are relative to an archive byte stream. Directory reports\n                // contain filesystem paths, not package offsets, so only NSP/XCI can use these readers.\n                let supportsNCAInspection = game.importKind == .gamePackage
+                // NCA entry offsets are relative to an archive byte stream. Directory reports
+                // contain filesystem paths, not package offsets, so only NSP/XCI can use these readers.\n                let supportsNCAInspection = game.importKind == .gamePackage
                 let ncaRows = supportsNCAInspection
                     ? NXBuilderKeyStore.inspectNCAEntries(sourceURL: source, entries: report.entries, parsedKeys: parsedKeys)
                     : []
@@ -146,7 +147,9 @@ final class NXGameLibrary: ObservableObject {
                     at: workspace.appendingPathComponent("port-package.json"),
                     stage: "packageInspection",
                     state: .succeeded,
-                    detail: game.importKind == .gamePackage\n                        ? "Package structure and NCA survey completed."\n                        : "Extracted folder structure inspected; archive-based NCA authentication was skipped."
+                    detail: game.importKind == .gamePackage
+                        ? "Package structure and NCA survey completed."
+                        : "Extracted folder structure inspected; archive-based NCA authentication was skipped."
                 )
                 await MainActor.run {
                     self?.inspectionReports[game.id] = text
