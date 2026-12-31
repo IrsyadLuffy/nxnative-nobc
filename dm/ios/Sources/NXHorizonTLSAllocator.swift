@@ -55,6 +55,7 @@ final class NXHorizonTLSAllocator {
         lock.lock()
         defer { lock.unlock() }
         guard allocations[threadID] == nil else { throw TLSError.duplicateThread }
+        guard base % template.alignment == 0 else { throw TLSError.invalidAddress }
         let rawSize = UInt64(template.initializedData.count).addingReportingOverflow(template.zeroFillSize)
         guard !rawSize.overflow else { throw TLSError.sizeOverflow }
         let minimumSize = max(rawSize.partialValue, template.alignment)
