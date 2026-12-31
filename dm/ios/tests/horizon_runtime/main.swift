@@ -61,13 +61,24 @@ do {
     let boot = try bootstrapRuntime.bootstrapNSOProcess(
         name: "bootstrap-test", header: fixtureHeader, imageURL: fixtureURL,
         loadBase: 0x100000, stackBase: 0x80000000,
-        stackSize: 0x4000, priority: 3
+        stackSize: 0x4000, priority: 3,
+        tlsTemplate: try NXHorizonTLSAllocator.Template(
+            initializedData: Data([0x31, 0x32]), zeroFillSize: 14,
+            alignment: 16, threadPointerOffset: 0
+        ),
+        tlsBaseAddress: 0x81000000, tlsStride: 0x1000
     )
     expect(boot.process.threadCount == 1, "bootstrap returns live process metadata with its initial thread")
     expect(boot.thread.entryPoint == 0x100000 && boot.image.entryPoint == 0x100000,
            "initial thread entry matches the loaded NSO text entry")
     expect(boot.cpu.state.programCounter == 0x100000,
            "attached CPU starts at the NSO entry point")
+    expect(boot.cpu.state.threadPointerEL0 == 0x81000000,
+           "NSO bootstrap initializes the initial thread TLS pointer")
+    let bootTLSByte = try bootstrapRuntime.guestMemory(for: boot.process.processID)
+        .read(at: 0x81000000, count: 2)
+    expect(bootTLSByte == Data([0x31, 0x32]),
+           "NSO bootstrap copies initialized TLS template data")
     let relocatedWord = try bootstrapRuntime.guestMemory(for: boot.process.processID)
         .read(at: 0x102010, count: 8)
     expect(Array(relocatedWord) == [0x34, 0x12, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00],
