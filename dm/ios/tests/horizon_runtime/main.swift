@@ -151,8 +151,9 @@ do {
            tlsCPU2.state.threadPointerEL0 == 0x6000,
            "runtime initializes distinct TPIDR_EL0 values for guest threads")
     try tlsMemory.write(Data([0xAA]), at: 0x5000)
-    expect(try tlsMemory.read(at: 0x5000, count: 1) == Data([0xAA]) &&
-           try tlsMemory.read(at: 0x6000, count: 1) == Data([0x11]),
+    let tlsFirstByte = try tlsMemory.read(at: 0x5000, count: 1)
+    let tlsSecondByte = try tlsMemory.read(at: 0x6000, count: 1)
+    expect(tlsFirstByte == Data([0xAA]) && tlsSecondByte == Data([0x11]),
            "runtime TLS blocks are isolated")
     try tlsRuntime.terminate(tlsKey1)
     do {
