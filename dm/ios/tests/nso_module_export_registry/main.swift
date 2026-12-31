@@ -20,6 +20,14 @@ expect(registry.snapshot() == [
           address: 0x7000_1200, symbolIndex: 1)
 ], "only global/weak defined symbols are published at actual guest addresses")
 
+do {
+    try registry.register(
+        module: .init(id: "rtld", loadBase: 0x7300_0000, imageSize: 0x1000),
+        symbols: []
+    )
+    fatalError("accepted duplicate module identity")
+} catch NXNSOModuleExportRegistry.RegistryError.duplicateModule("rtld") { }
+
 let consumerSymbols = [
     NXNSODynamicSymbolParser.Symbol(index: 7, name: "svcSendSyncRequest",
         binding: 1, type: 2, value: 0, isUndefined: true)
