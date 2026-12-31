@@ -119,7 +119,7 @@ final class NXGameLibrary: ObservableObject {
         let workspace = workspacesURL.appendingPathComponent(game.id, isDirectory: true)
         let parsedKeys = keyStore.extractionKeySnapshot()
         isInspecting = true
-        inspectionProgress = "Inspecting package and authenticating NCA sections…"
+        inspectionProgress = game.importKind == .extractedDump ? "Inspecting extracted folder structure…" : "Inspecting package and authenticating NCA sections…"
         errorMessage = nil
 
         inspectionTask = Task.detached(priority: .userInitiated) { [weak self] in
@@ -130,7 +130,7 @@ final class NXGameLibrary: ObservableObject {
                 let rows = [report.format, report.summary] + report.entries.map {
                     $0.name + " — offset " + String($0.offset) + ", size " + String($0.size)
                 }
-                let supportsNCAInspection = game.importKind == .gamePackage || game.importKind == .extractedDump
+                // NCA entry offsets are relative to an archive byte stream. Directory reports\n                // contain filesystem paths, not package offsets, so only NSP/XCI can use these readers.\n                let supportsNCAInspection = game.importKind == .gamePackage
                 let ncaRows = supportsNCAInspection
                     ? NXBuilderKeyStore.inspectNCAEntries(sourceURL: source, entries: report.entries, parsedKeys: parsedKeys)
                     : []
@@ -146,7 +146,7 @@ final class NXGameLibrary: ObservableObject {
                     at: workspace.appendingPathComponent("port-package.json"),
                     stage: "packageInspection",
                     state: .succeeded,
-                    detail: "Package structure and NCA survey completed."
+                    detail: game.importKind == .gamePackage\n                        ? "Package structure and NCA survey completed."\n                        : "Extracted folder structure inspected; archive-based NCA authentication was skipped."
                 )
                 await MainActor.run {
                     self?.inspectionReports[game.id] = text
