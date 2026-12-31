@@ -167,6 +167,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/Sources/NXNSODynamicSymbolParser.swift dm/ios/Sources/NXNSOImportResolver.swift dm/ios/Sources/NXNSOModuleDependencyCoordinator.swift dm/ios/tests/nso_module_dependency_coordinator/main.swift -o "$RUNNER_TEMP/nso-module-dependency-coordinator-tests"
           "$RUNNER_TEMP/nso-module-dependency-coordinator-tests"
+      - name: Run NSO module preparation coordinator tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXLZ4BlockDecoder.swift dm/ios/Sources/NXNSOSegmentExtractor.swift dm/ios/Sources/NXNSOImageAssembler.swift dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/Sources/NXNSODynamicSymbolParser.swift dm/ios/Sources/NXNSOImportResolver.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXGuestAddressAllocator.swift dm/ios/Sources/NXNSOAArch64RelocationValidator.swift dm/ios/Sources/NXNSORELRDecoder.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/Sources/NXNSORelocationPipeline.swift dm/ios/Sources/NXNSOExecutablePreparationPipeline.swift dm/ios/Sources/NXNSOModuleExportRegistry.swift dm/ios/Sources/NXNSOModuleDependencyCoordinator.swift dm/ios/Sources/NXNSOModulePreparationCoordinator.swift dm/ios/tests/nso_module_preparation_coordinator/main.swift -o "$RUNNER_TEMP/nso-module-preparation-coordinator-tests"
+          "$RUNNER_TEMP/nso-module-preparation-coordinator-tests"
       - name: Run NSO RELR decoder tests
         run: |
           set -euo pipefail
