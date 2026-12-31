@@ -110,7 +110,12 @@ do {
     do {
         _ = try failedRelocationRuntime.bootstrapNSOProcess(
             name: "bootstrap-relocation-rollback", header: fixtureHeader, imageURL: unsupportedURL,
-            loadBase: 0x300000, stackBase: 0x81000000, stackSize: 0x4000, priority: 3
+            loadBase: 0x300000, stackBase: 0x81000000, stackSize: 0x4000, priority: 3,
+            tlsTemplate: try NXHorizonTLSAllocator.Template(
+                initializedData: Data([0x41]), zeroFillSize: 15,
+                alignment: 16, threadPointerOffset: 0
+            ),
+            tlsBaseAddress: 0x82000000, tlsStride: 0x1000
         )
         expect(false, "bootstrap rejects an unsupported NSO relocation")
     } catch NXNSOAArch64RelocationValidator.RelocationError.unsupportedType(1) {}
