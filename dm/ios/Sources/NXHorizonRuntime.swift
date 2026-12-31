@@ -64,8 +64,8 @@ final class NXHorizonRuntime {
     }
 
     /// Builds the first guest thread for a mapped NSO image.
-    /// Supported RELA relocations are applied before stack/thread creation.
-    /// Import resolution, RELR and TLS remain unsupported.
+    /// Supported RELA/RELR relocations are applied before stack/thread creation.
+    /// Optional imports and per-thread TLS are supplied by the caller.
     func bootstrapNSOProcess(
         name: String,
         header: NXNSOHeaderParser.Header,
@@ -74,23 +74,35 @@ final class NXHorizonRuntime {
         stackBase: UInt64,
         stackSize: UInt64 = 0x40000,
         priority: Int,
-        memoryLimit: UInt64? = nil
+        memoryLimit: UInt64? = nil,
+        exports: [String: UInt64] = [:],
+        tlsTemplate: NXHorizonTLSAllocator.Template? = nil,
+        tlsBaseAddress: UInt64? = nil,
+        tlsStride: UInt64? = nil
     ) throws -> NSOProcessBootstrap {
         guard stackSize > 0, stackSize % NXHorizonGuestMemory.pageSize == 0 else {
             throw NXHorizonGuestMemory.MemoryError.invalidAlignment
         }
         let stackEnd = stackBase.addingReportingOverflow(stackSize)
         guard !stackEnd.overflow else { throw NXHorizonGuestMemory.MemoryError.addressOverflow }
+        let hasTLSArguments = tlsTemplate != nil || tlsBaseAddress != nil || tlsStride != nil
+        guard !hasTLSArguments || (tlsTemplate != nil && tlsBaseAddress != nil && tlsStride != nil) else {
+            throw NXHorizonTLSAllocator.TLSError.invalidTemplate
+        }
         let process = try createProcess(name: name, memoryLimit: memoryLimit)
         var threadCreated = false
         do {
             let memory = try guestMemory(for: process.processID)
+            if let tlsTemplate, let tlsBaseAddress, let tlsStride {
+                try configureTLS(processID: process.processID, template: tlsTemplate,
+                                 baseAddress: tlsBaseAddress, stride: tlsStride)
+            }
             let image = try NXNSOLoader.load(
                 header: header, imageURL: imageURL, at: loadBase, into: memory
             )
             let reconstructedImage = try Data(contentsOf: imageURL, options: .mappedIfSafe)
             _ = try NXNSORelocationPipeline.applyNSO(
-                image: reconstructedImage, loaded: image, into: memory
+                image: reconstructedImage, loaded: image, exports: exports, into: memory
             )
             let stack = try memory.map(
                 at: stackBase, size: stackSize, permissions: [.read, .write]
