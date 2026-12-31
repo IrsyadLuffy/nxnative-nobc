@@ -13,7 +13,7 @@ struct NXNativeBuilderApp: App {
 struct NXBuilderRootView: View {
     @StateObject private var keyStore = NXBuilderKeyStore()
 
-    var body: some Scene {
+    var body: some View {
         TabView {
             NXGameLibraryView(keyStore: keyStore)
                 .tabItem { Label("Library", systemImage: "square.grid.2x2") }
