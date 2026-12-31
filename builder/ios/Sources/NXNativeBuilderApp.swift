@@ -13,7 +13,7 @@ struct NXNativeBuilderApp: App {
 struct NXBuilderRootView: View {
     @StateObject private var keyStore = NXBuilderKeyStore()
 
-    var body: some View {
+    var body: some Scene {
         TabView {
             NXGameLibraryView(keyStore: keyStore)
                 .tabItem { Label("Library", systemImage: "square.grid.2x2") }
@@ -88,9 +88,13 @@ struct NXBuilderStatusView: View {
                     Label("prod.keys in-memory parsing", systemImage: "checkmark.circle.fill")
                     Label("NCA header and key groundwork", systemImage: "checkmark.circle.fill")
                 }
-                Section("Not connected yet") {
-                    Label("RomFS authenticated file and tree extraction core", systemImage: "checkmark.circle.fill")
-                    Label("Background RomFS extraction, progress, cancellation and Files export", systemImage: "checkmark.circle.fill")
+                Section("Extraction available for NSP / XCI") {
+                    Label("Authenticated PFS0 and RomFS inspection", systemImage: "checkmark.circle.fill")
+                    Label("Background RomFS extraction with progress and cancellation", systemImage: "checkmark.circle.fill")
+                    Label("Verified extracted-file export to Files", systemImage: "checkmark.circle.fill")
+                }
+                Section("Remaining build stages") {
+                    Label("Authenticated extraction directly from extracted folders", systemImage: "circle")
                     Label("Update / BKTR merging", systemImage: "circle")
                     Label("Module rewriting", systemImage: "circle")
                     Label("Shader translation", systemImage: "circle")
