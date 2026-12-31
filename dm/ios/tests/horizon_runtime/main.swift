@@ -182,6 +182,51 @@ do {
     expect(!tlsMemory.mappings().contains(where: { $0.baseAddress == 0x6000 }),
            "process exit releases remaining TLS mapping")
 
+    // TLS placement must preserve the template's alignment for every thread.
+    let alignedTLSRuntime = NXHorizonRuntime(
+        processTable: NXHorizonProcessTable(firstProcessID: 0xB00, maximumThreadsPerProcess: 4),
+        scheduler: NXHorizonScheduler(priorityRange: 0...10)
+    )
+    let alignedTLSProcess = try alignedTLSRuntime.createProcess(name: "aligned-runtime-tls")
+    let wideAlignmentTemplate = try NXHorizonTLSAllocator.Template(
+        initializedData: Data([0x51]), zeroFillSize: 15,
+        alignment: 0x10000, threadPointerOffset: 0
+    )
+    do {
+        try alignedTLSRuntime.configureTLS(
+            processID: alignedTLSProcess.processID, template: wideAlignmentTemplate,
+            baseAddress: 0x10000, stride: 0x1000
+        )
+        expect(false, "TLS configuration rejects a stride smaller than template alignment")
+    } catch NXHorizonTLSAllocator.TLSError.invalidTemplate {}
+    do {
+        try alignedTLSRuntime.configureTLS(
+            processID: alignedTLSProcess.processID, template: wideAlignmentTemplate,
+            baseAddress: 0x11000, stride: 0x20000
+        )
+        expect(false, "TLS configuration rejects a base misaligned to template alignment")
+    } catch NXHorizonTLSAllocator.TLSError.invalidTemplate {}
+    try alignedTLSRuntime.configureTLS(
+        processID: alignedTLSProcess.processID, template: wideAlignmentTemplate,
+        baseAddress: 0x10000, stride: 0x20000
+    )
+    let alignedThread1 = try alignedTLSRuntime.createThread(
+        in: alignedTLSProcess.processID, entryPoint: 0x1000, stackTop: 0x9000, priority: 4
+    )
+    let alignedThread2 = try alignedTLSRuntime.createThread(
+        in: alignedTLSProcess.processID, entryPoint: 0x1000, stackTop: 0x9000, priority: 4
+    )
+    let alignedCPU1 = try alignedTLSRuntime.attachCPU(to: .init(
+        processID: alignedTLSProcess.processID, threadID: alignedThread1.threadID
+    ))
+    let alignedCPU2 = try alignedTLSRuntime.attachCPU(to: .init(
+        processID: alignedTLSProcess.processID, threadID: alignedThread2.threadID
+    ))
+    expect(alignedCPU1.state.threadPointerEL0 == 0x10000 &&
+           alignedCPU2.state.threadPointerEL0 == 0x30000,
+           "each guest thread receives a TLS base satisfying wide template alignment")
+    try alignedTLSRuntime.exitProcess(alignedTLSProcess.processID, code: 0)
+
     let p1 = try runtime.createProcess(name: "runtime-a")
     let p2 = try runtime.createProcess(name: "runtime-b")
     let m1 = try runtime.guestMemory(for: p1.processID)
