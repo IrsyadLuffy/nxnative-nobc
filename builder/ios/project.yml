@@ -17,6 +17,16 @@ targets:
       - path: ../../dm/ios/Sources/NXNSOSegmentExtractor.swift
       - path: ../../dm/ios/Sources/NXNSOModuleBuildPipeline.swift
       - path: ../../dm/ios/Sources/NXNSOImageAssembler.swift
+      - path: ../../dm/ios/Sources/NXNSOExecutablePreparationPipeline.swift
+      - path: ../../dm/ios/Sources/NXNSOMOD0Parser.swift
+      - path: ../../dm/ios/Sources/NXNSODynamicTableParser.swift
+      - path: ../../dm/ios/Sources/NXNSODynamicSymbolParser.swift
+      - path: ../../dm/ios/Sources/NXNSOImportResolver.swift
+      - path: ../../dm/ios/Sources/NXNSOAArch64RelocationValidator.swift
+      - path: ../../dm/ios/Sources/NXNSORELRDecoder.swift
+      - path: ../../dm/ios/Sources/NXNSORelocationPipeline.swift
+      - path: ../../dm/ios/Sources/NXNSOLoader.swift
+      - path: ../../dm/ios/Sources/NXHorizonGuestMemory.swift
       - path: ../../dm/ios/Sources/NXFileByteSource.swift
       - path: ../../dm/ios/Sources/NXPackageEntryByteSource.swift
       - path: ../../dm/ios/Sources/NXPackageInspector.swift
