@@ -124,6 +124,7 @@ final class NXHorizonRuntime {
     /// separate page-rounded block at baseAddress + (threadID - 1) * stride.
     func configureTLS(processID: UInt64, template: NXHorizonTLSAllocator.Template,
                       baseAddress: UInt64, stride: UInt64) throws {
+        _ = try processTable.process(processID)
         lock.lock()
         defer { lock.unlock() }
         guard stride >= NXHorizonGuestMemory.pageSize,
