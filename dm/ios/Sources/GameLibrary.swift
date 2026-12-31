@@ -178,8 +178,10 @@ final class NXGameLibrary: ObservableObject {
 
     func extractAuthenticatedFileSystems(_ game: NXGameRecord, keyStore: NXBuilderKeyStore, into destinationDirectory: URL) {
         guard !isExtracting else { return }
-        guard game.importKind == .gamePackage || game.importKind == .extractedDump else {
-            errorMessage = "Authenticated filesystem extraction requires an NSP, XCI, or extracted game folder."
+        guard game.importKind == .gamePackage else {
+            errorMessage = game.importKind == .extractedDump
+                ? "Authenticated extraction from an already-extracted folder is not implemented yet."
+                : "Authenticated filesystem extraction requires an NSP or XCI package."
             return
         }
         let source = importsURL.appendingPathComponent(game.sourceFilename)
@@ -420,7 +422,7 @@ struct NXGameOptionsView: View {
                                 Label("Extract authenticated PFS0/RomFS to Files…", systemImage: "folder.badge.arrow.down")
                             }
                             .buttonStyle(.borderedProminent)
-                            .disabled(game.importKind == .component || isExtracting)
+                            .disabled(game.importKind != .gamePackage || isExtracting)
                             if isExtracting {
                                 Button("Cancel", role: .destructive, action: onCancelExtraction).buttonStyle(.bordered)
                             }
