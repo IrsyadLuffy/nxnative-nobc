@@ -57,12 +57,17 @@ enum NXNativeModuleInventory {
         var items: [Item] = []
         var scanned = 0
         while let url = enumerator.nextObject() as? URL {
-            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey])
-            if values.isSymbolicLink == true {
+            // URL resourceValues may describe a symlink's destination on some
+            // Foundation implementations. Inspect the directory entry itself
+            // first so symlinked files and directory aliases are never followed.
+            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            if let type = attributes[.type] as? FileAttributeType, type == .typeSymbolicLink {
                 enumerator.skipDescendants()
                 continue
             }
-            guard values.isRegularFile == true else { continue }
+            guard let type = attributes[.type] as? FileAttributeType, type == .typeRegular else {
+                continue
+            }
             let path = url.standardizedFileURL.path
             let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
             guard path.hasPrefix(prefix) else { throw InventoryError.unsafePath(path) }
@@ -72,7 +77,7 @@ enum NXNativeModuleInventory {
                     .contains(where: { $0 == "." || $0 == ".." || $0.isEmpty }) else {
                 throw InventoryError.unsafePath(relative)
             }
-            guard let size = values.fileSize, size >= 0 else { continue }
+            guard let size = attributes[.size] as? NSNumber, size.int64Value >= 0 else { continue }
             scanned += 1
 
             // Read only the magic bytes needed for format classification. Do not
@@ -91,7 +96,7 @@ enum NXNativeModuleInventory {
                 items.append(Item(
                     relativePath: relative,
                     format: format,
-                    byteCount: UInt64(size),
+                    byteCount: size.uint64Value,
                     isPotentialExecutable: true,
                     note: "Format identified; architecture and runtime compatibility are not yet validated."
                 ))
