@@ -53,6 +53,7 @@ on:
       - "dm/ios/tests/horizon_process_table/**"
       - "dm/ios/tests/horizon_guest_memory/**"
       - "dm/ios/tests/nso_image_assembler/**"
+      - "dm/ios/tests/nso_module_build_pipeline/**"
       - "dm/ios/tests/nso_segment_extractor/**"
       - "dm/ios/tests/lz4_block_decoder/**"
       - "dm/ios/tests/nso_header_parser/**"
@@ -118,6 +119,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXLZ4BlockDecoder.swift dm/ios/Sources/NXNSOSegmentExtractor.swift dm/ios/Sources/NXNSOImageAssembler.swift dm/ios/tests/nso_image_assembler/main.swift -o "$RUNNER_TEMP/nso-image-assembler-tests"
           "$RUNNER_TEMP/nso-image-assembler-tests"
+      - name: Run NSO module build pipeline tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXFileByteSource.swift dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXLZ4BlockDecoder.swift dm/ios/Sources/NXNSOSegmentExtractor.swift dm/ios/Sources/NXNSOImageAssembler.swift dm/ios/Sources/NXNativeModuleInventory.swift dm/ios/Sources/NXNSOModuleBuildPipeline.swift dm/ios/tests/nso_module_build_pipeline/main.swift -o "$RUNNER_TEMP/nso-module-build-pipeline-tests"
+          "$RUNNER_TEMP/nso-module-build-pipeline-tests"
       - name: Run NSO MOD0 metadata parser tests
         run: |
           set -euo pipefail
