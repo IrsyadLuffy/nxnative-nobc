@@ -234,6 +234,19 @@ final class NXGameLibrary: ObservableObject {
                     state: .succeeded,
                     detail: "Scanned \(inventory.scannedFileCount) files; found \(inventory.candidateCount) executable-format candidates."
                 )
+                let nsoBuild = try NXNSOModuleBuildPipeline.process(
+                    inventory: inventory,
+                    extractedDirectory: extraction.directoryURL,
+                    outputDirectory: manifestURL.deletingLastPathComponent()
+                        .appendingPathComponent("modules/rewritten", isDirectory: true)
+                )
+                try Self.updatePortManifest(
+                    at: manifestURL,
+                    stage: "moduleRewrite",
+                    state: nsoBuild.rejectedCount == 0 ? .succeeded : .failed,
+                    detail: "NSO images assembled: \(nsoBuild.assembledCount); rejected: \(nsoBuild.rejectedCount). " +
+                        nsoBuild.rejections.joined(separator: "; ")
+                )
                 await MainActor.run {
                     self?.inspectionReports[game.id] = "Authenticated filesystem extraction complete\n" + extraction.reports.joined(separator: "\n")
                     self?.isExtracting = false
