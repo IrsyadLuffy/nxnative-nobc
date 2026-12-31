@@ -1,7 +1,7 @@
 import Foundation
 
 func expect(_ value: Bool, _ message: String) {
-    if !value { fputs("FAIL: \\(message)\\n", stderr); exit(1) }
+    if !value { fputs("FAIL: \(message)\n", stderr); exit(1) }
 }
 
 expect(NXNativeModuleInventory.classify(Data([0x4e,0x53,0x4f,0x30])) == .nso, "NSO magic")
@@ -43,8 +43,8 @@ do {
 let report = try NXNativeModuleInventory.scan(directory: extractionDirectory)
 expect(report.scannedFileCount == 5, "only regular visible files inside extraction output are scanned")
 expect(report.candidateCount == 3, "module candidates exclude unrelated, hidden, empty and linked files")
-expect(report.items.map(\\.relativePath) == ["main.nso", "plugin.nro", "romfs/runtime.elf"], "nested paths are stable and sorted")
-expect(report.items.map(\\.format) == [.nso, .nro, .elf], "format order follows sorted paths")
+expect(report.items.map(\.relativePath) == ["main.nso", "plugin.nro", "romfs/runtime.elf"], "nested paths are stable and sorted")
+expect(report.items.map(\.format) == [.nso, .nro, .elf], "format order follows sorted paths")
 expect(!report.items.contains(where: { $0.relativePath == "unrelated.nso" || $0.relativePath.hasPrefix("outside") }), "external and linked files are excluded")
 
 do {
