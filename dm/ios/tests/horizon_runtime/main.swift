@@ -17,7 +17,7 @@ do {
     try FileManager.default.createDirectory(at: fixtureRoot, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: fixtureRoot) }
     var fixture = Data(repeating: 0, count: 0x3020)
-    fixture.replaceSubrange(0..<4, with: Data([0x1F, 0x20, 0x03, 0xD5])) // NOP
+    fixture.replaceSubrange(0..<8, with: Data([0x40, 0xD0, 0x3B, 0xD5, 0x1F, 0x20, 0x03, 0xD5])) // MRS X0, TPIDR_EL0; NOP
     func put32(_ value: UInt32, at offset: Int) {
         for index in 0..<4 { fixture[offset + index] = UInt8((value >> UInt32(index * 8)) & 0xff) }
     }
@@ -54,7 +54,7 @@ do {
     }
     let fixtureHeader = NXNSOHeaderParser.Header(
         version: 1, flags: 0,
-        text: fixtureSegment(0, 4), roData: fixtureSegment(0x1000, 3),
+        text: fixtureSegment(0, 8), roData: fixtureSegment(0x1000, 3),
         data: fixtureSegment(0x2000, 0x1000), bssSize: 0x20,
         buildID: String(repeating: "cd", count: 32), fileSize: 0x3020
     )
@@ -94,6 +94,8 @@ do {
            "bootstrapped guest CPU executes its first instruction")
     expect(boot.cpu.state.programCounter == 0x100004,
            "initial guest instruction advances the CPU program counter")
+    expect(boot.cpu.state.register(0) == 0x81000000,
+           "first guest MRS instruction reads the TLS pointer initialized by NSO bootstrap")
     try bootstrapRuntime.exitProcess(boot.process.processID, code: 0)
 
     // Unsupported relocation must abort bootstrap and remove the unstarted process.
