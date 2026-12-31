@@ -39,6 +39,8 @@ on:
       - "dm/ios/Sources/NXNSOLoader.swift"
       - "dm/ios/tests/nso_loader/**"
       - "dm/ios/Sources/NXHorizonGuestMemory.swift"
+      - "dm/ios/Sources/NXGuestAddressAllocator.swift"
+      - "dm/ios/tests/guest_address_allocator/**"
       - "dm/ios/Sources/NXHorizonProcessTable.swift"
       - "dm/ios/Sources/NXHorizonSynchronization.swift"
       - "dm/ios/Sources/NXHorizonScheduler.swift"
@@ -176,6 +178,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/tests/nso_loader/main.swift -o "$RUNNER_TEMP/nso-loader-tests"
           "$RUNNER_TEMP/nso-loader-tests"
+      - name: Run guest address allocator tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXGuestAddressAllocator.swift dm/ios/tests/guest_address_allocator/main.swift -o "$RUNNER_TEMP/guest-address-allocator-tests"
+          "$RUNNER_TEMP/guest-address-allocator-tests"
       - name: Run Horizon guest memory tests
         run: |
           set -euo pipefail
