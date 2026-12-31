@@ -38,9 +38,13 @@ do {
 
 do {
     try allocator.release(second)
-    fatalError("allocator released an allocation twice")
+    fatalError("allocator accepted a stale allocation after its address was reused")
 } catch NXGuestAddressAllocator.AllocatorError.allocationNotFound {
-    // Expected.
+    // Expected: the reused address has a different allocation identity.
 }
+
+try allocator.release(reused)
+expect(allocator.snapshot().count == 2,
+       "the current allocation can be released using its own identity")
 
 print("Guest address allocator tests passed.")
