@@ -22,6 +22,7 @@ targets:
       - path: ../../dm/ios/Sources/NXNSODynamicTableParser.swift
       - path: ../../dm/ios/Sources/NXNSODynamicSymbolParser.swift
       - path: ../../dm/ios/Sources/NXNSOImportResolver.swift
+      - path: ../../dm/ios/Sources/NXNSOModuleExportRegistry.swift
       - path: ../../dm/ios/Sources/NXNSOAArch64RelocationValidator.swift
       - path: ../../dm/ios/Sources/NXNSORELRDecoder.swift
       - path: ../../dm/ios/Sources/NXNSORelocationPipeline.swift
