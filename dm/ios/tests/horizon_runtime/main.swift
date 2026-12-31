@@ -124,6 +124,45 @@ do {
         expect(false, "failed bootstrap removes its unstarted process record")
     } catch NXHorizonProcessTable.ProcessError.processNotFound {}
 
+    // Runtime-managed TLS: each guest thread gets an isolated block and TPIDR_EL0.
+    let tlsTable = NXHorizonProcessTable(firstProcessID: 0xA00, maximumThreadsPerProcess: 4)
+    let tlsRuntime = NXHorizonRuntime(processTable: tlsTable,
+                                      scheduler: NXHorizonScheduler(priorityRange: 0...10))
+    let tlsProcess = try tlsRuntime.createProcess(name: "runtime-tls")
+    let tlsMemory = try tlsRuntime.guestMemory(for: tlsProcess.processID)
+    try tlsMemory.map(at: 0x1000, size: 0x1000, permissions: [.read, .execute],
+                      initialData: Data([0x1F, 0x20, 0x03, 0xD5]))
+    try tlsMemory.map(at: 0x3000, size: 0x1000, permissions: [.read, .write])
+    let tlsTemplate = try NXHorizonTLSAllocator.Template(
+        initializedData: Data([0x11, 0x22]), zeroFillSize: 14,
+        alignment: 16, threadPointerOffset: 0
+    )
+    try tlsRuntime.configureTLS(processID: tlsProcess.processID, template: tlsTemplate,
+                                baseAddress: 0x5000, stride: 0x1000)
+    let tlsThread1 = try tlsRuntime.createThread(in: tlsProcess.processID,
+                                                 entryPoint: 0x1000, stackTop: 0x4000, priority: 4)
+    let tlsThread2 = try tlsRuntime.createThread(in: tlsProcess.processID,
+                                                 entryPoint: 0x1000, stackTop: 0x4000, priority: 4)
+    let tlsKey1 = NXHorizonRuntime.ThreadKey(processID: tlsProcess.processID, threadID: tlsThread1.threadID)
+    let tlsKey2 = NXHorizonRuntime.ThreadKey(processID: tlsProcess.processID, threadID: tlsThread2.threadID)
+    let tlsCPU1 = try tlsRuntime.attachCPU(to: tlsKey1)
+    let tlsCPU2 = try tlsRuntime.attachCPU(to: tlsKey2)
+    expect(tlsCPU1.state.threadPointerEL0 == 0x5000 &&
+           tlsCPU2.state.threadPointerEL0 == 0x6000,
+           "runtime initializes distinct TPIDR_EL0 values for guest threads")
+    try tlsMemory.write(Data([0xAA]), at: 0x5000)
+    expect(try tlsMemory.read(at: 0x5000, count: 1) == Data([0xAA]) &&
+           try tlsMemory.read(at: 0x6000, count: 1) == Data([0x11]),
+           "runtime TLS blocks are isolated")
+    try tlsRuntime.terminate(tlsKey1)
+    do {
+        _ = try tlsMemory.read(at: 0x5000, count: 1)
+        expect(false, "terminated thread TLS mapping is released")
+    } catch NXHorizonGuestMemory.MemoryError.unmappedAddress {}
+    try tlsRuntime.exitProcess(tlsProcess.processID, code: 0)
+    expect(!tlsMemory.mappings().contains(where: { $0.baseAddress == 0x6000 }),
+           "process exit releases remaining TLS mapping")
+
     let p1 = try runtime.createProcess(name: "runtime-a")
     let p2 = try runtime.createProcess(name: "runtime-b")
     let m1 = try runtime.guestMemory(for: p1.processID)
