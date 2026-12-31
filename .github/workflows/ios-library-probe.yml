@@ -22,6 +22,8 @@ on:
       - "dm/ios/Sources/NXNSODynamicTableParser.swift"
       - "dm/ios/Sources/NXNSODynamicSymbolParser.swift"
       - "dm/ios/Sources/NXNSOImportResolver.swift"
+      - "dm/ios/Sources/NXNSOModuleExportRegistry.swift"
+      - "dm/ios/tests/nso_module_export_registry/**"
       - "dm/ios/Sources/NXNSORelocationPipeline.swift"
       - "dm/ios/Sources/NXNSORELRDecoder.swift"
       - "dm/ios/Sources/NXNSODynamicSymbolParser.swift"
@@ -153,6 +155,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXNSOMOD0Parser.swift dm/ios/Sources/NXNSODynamicTableParser.swift dm/ios/Sources/NXNSODynamicSymbolParser.swift dm/ios/Sources/NXNSOImportResolver.swift dm/ios/tests/nso_import_resolver/main.swift -o "$RUNNER_TEMP/nso-import-resolver-tests"
           "$RUNNER_TEMP/nso-import-resolver-tests"
+      - name: Run NSO module export registry tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXNSODynamicSymbolParser.swift dm/ios/Sources/NXNSOImportResolver.swift dm/ios/Sources/NXNSOModuleExportRegistry.swift dm/ios/tests/nso_module_export_registry/main.swift -o "$RUNNER_TEMP/nso-module-export-registry-tests"
+          "$RUNNER_TEMP/nso-module-export-registry-tests"
       - name: Run NSO RELR decoder tests
         run: |
           set -euo pipefail
