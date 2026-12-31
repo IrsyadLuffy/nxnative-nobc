@@ -16,7 +16,7 @@ expect(empty.modules.isEmpty, "empty input produces no prepared modules")
 expect(allocator.snapshot().isEmpty, "empty input reserves no guest addresses")
 expect(memory.mappings().isEmpty, "empty input creates no guest mappings")
 
-let duplicate = [
+// Duplicate IDs must be rejected before any source file is opened.\nlet duplicate = [
     NXNSOModulePreparationCoordinator.ModuleInput(
         id: "duplicate", sourceURL: URL(fileURLWithPath: "/missing/a.nso"),
         imageURL: URL(fileURLWithPath: "/tmp/a.image")
