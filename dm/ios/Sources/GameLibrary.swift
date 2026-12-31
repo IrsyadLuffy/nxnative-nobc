@@ -131,7 +131,8 @@ final class NXGameLibrary: ObservableObject {
                     $0.name + " — offset " + String($0.offset) + ", size " + String($0.size)
                 }
                 // NCA entry offsets are relative to an archive byte stream. Directory reports
-                // contain filesystem paths, not package offsets, so only NSP/XCI can use these readers.\n                let supportsNCAInspection = game.importKind == .gamePackage
+                // contain filesystem paths, not package offsets, so only NSP/XCI can use these readers.
+                let supportsNCAInspection = game.importKind == .gamePackage
                 let ncaRows = supportsNCAInspection
                     ? NXBuilderKeyStore.inspectNCAEntries(sourceURL: source, entries: report.entries, parsedKeys: parsedKeys)
                     : []
