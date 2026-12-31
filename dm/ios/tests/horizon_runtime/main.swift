@@ -140,6 +140,7 @@ do {
         _ = try failedRelocationRuntime.bootstrapNSOProcess(
             name: "bootstrap-relocation-rollback", header: fixtureHeader, imageURL: unsupportedURL,
             loadBase: 0x300000, stackBase: 0x81000000, stackSize: 0x4000, priority: 3,
+            exports: ["bootstrap_import": 0x1234_5678],
             tlsTemplate: try NXHorizonTLSAllocator.Template(
                 initializedData: Data([0x41]), zeroFillSize: 15,
                 alignment: 16, threadPointerOffset: 0
