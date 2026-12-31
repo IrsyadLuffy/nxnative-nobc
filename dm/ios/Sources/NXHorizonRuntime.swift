@@ -145,7 +145,9 @@ final class NXHorizonRuntime {
         defer { lock.unlock() }
         guard stride >= NXHorizonGuestMemory.pageSize,
               stride % NXHorizonGuestMemory.pageSize == 0,
-              baseAddress % NXHorizonGuestMemory.pageSize == 0 else {
+              baseAddress % NXHorizonGuestMemory.pageSize == 0,
+              stride % template.alignment == 0,
+              baseAddress % template.alignment == 0 else {
             throw NXHorizonTLSAllocator.TLSError.invalidTemplate
         }
         guard processTLS[processID] == nil,
