@@ -5,6 +5,7 @@ import Foundation
 /// that an address is safe for a particular game/module without loader policy.
 final class NXGuestAddressAllocator {
     struct Allocation: Equatable {
+        let id: UInt64
         let baseAddress: UInt64
         let size: UInt64
         var endAddress: UInt64 { baseAddress + size }
@@ -16,6 +17,7 @@ final class NXGuestAddressAllocator {
         case sizeOverflow
         case addressSpaceExhausted
         case allocationNotFound
+        case allocationIDExhausted
 
         var errorDescription: String? {
             switch self {
@@ -24,6 +26,7 @@ final class NXGuestAddressAllocator {
             case .sizeOverflow: return "Guest address allocation size overflowed."
             case .addressSpaceExhausted: return "No free guest address range can satisfy the allocation."
             case .allocationNotFound: return "Guest address allocation was not found."
+            case .allocationIDExhausted: return "Guest address allocation identifier space was exhausted."
             }
         }
     }
@@ -32,6 +35,7 @@ final class NXGuestAddressAllocator {
     private let rangeStart: UInt64
     private let rangeEnd: UInt64
     private var allocations: [Allocation] = []
+    private var nextAllocationID: UInt64 = 1
 
     init(rangeStart: UInt64, rangeEnd: UInt64) throws {
         let page = NXHorizonGuestMemory.pageSize
@@ -59,7 +63,7 @@ final class NXGuestAddressAllocator {
             let end = aligned.addingReportingOverflow(roundedSize)
             guard !end.overflow else { throw AllocatorError.sizeOverflow }
             if end.partialValue <= existing.baseAddress {
-                let allocation = Allocation(baseAddress: aligned, size: roundedSize)
+                let allocation = try makeAllocation(baseAddress: aligned, size: roundedSize)
                 allocations.append(allocation)
                 return allocation
             }
@@ -70,8 +74,15 @@ final class NXGuestAddressAllocator {
         let end = aligned.addingReportingOverflow(roundedSize)
         guard !end.overflow else { throw AllocatorError.sizeOverflow }
         guard end.partialValue <= rangeEnd else { throw AllocatorError.addressSpaceExhausted }
-        let allocation = Allocation(baseAddress: aligned, size: roundedSize)
+        let allocation = try makeAllocation(baseAddress: aligned, size: roundedSize)
         allocations.append(allocation)
+        return allocation
+    }
+
+    private func makeAllocation(baseAddress: UInt64, size: UInt64) throws -> Allocation {
+        guard nextAllocationID < UInt64.max else { throw AllocatorError.allocationIDExhausted }
+        let allocation = Allocation(id: nextAllocationID, baseAddress: baseAddress, size: size)
+        nextAllocationID += 1
         return allocation
     }
 
