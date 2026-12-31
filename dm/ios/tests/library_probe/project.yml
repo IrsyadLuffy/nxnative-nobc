@@ -28,6 +28,7 @@ targets:
       - path: ../../Sources/NXNSORelocationPipeline.swift
       - path: ../../Sources/NXNSOLoader.swift
       - path: ../../Sources/NXHorizonGuestMemory.swift
+      - path: ../../Sources/NXGuestAddressAllocator.swift
       - path: ../../Sources/NXFileByteSource.swift
       - path: ../../Sources/NXPackageEntryByteSource.swift
       - path: ../../Sources/NXBuilderKeyStore.swift
