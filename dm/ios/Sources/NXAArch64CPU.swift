@@ -41,7 +41,9 @@ final class NXAArch64CPU {
         self.state = initial
     }
 
-    func setThreadPointerEL0(_ value: UInt64) { state.threadPointerEL0 = value }\n\n    func setRegister(_ index: Int, value: UInt64) throws {
+    func setThreadPointerEL0(_ value: UInt64) { state.threadPointerEL0 = value }
+
+    func setRegister(_ index: Int, value: UInt64) throws {
         guard (0..<31).contains(index) else { throw CPUError.invalidRegister }
         state.registers[index] = value
     }
