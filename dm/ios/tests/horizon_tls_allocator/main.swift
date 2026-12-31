@@ -29,4 +29,28 @@ expect(tls.allocation(for: 1) == nil, "thread TLS metadata removed on release")
 expect(memory.mappings().count == 1, "released thread mapping is unmapped")
 tls.releaseAll(from: memory)
 expect(memory.mappings().isEmpty, "process cleanup releases remaining TLS mappings")
+
+ // A template's requested alignment applies to the actual guest allocation base.
+ let alignedMemory = NXHorizonGuestMemory(maximumMappedBytes: 0x20000)
+ let alignedTLS = NXHorizonTLSAllocator()
+ let wideAlignmentTemplate = try NXHorizonTLSAllocator.Template(
+     initializedData: Data([0x51]), zeroFillSize: 15,
+     alignment: 0x10000, threadPointerOffset: 0
+ )
+ let aligned = try alignedTLS.allocate(
+     for: 10, at: 0x20000, template: wideAlignmentTemplate, in: alignedMemory
+ )
+ expect(aligned.mapping.baseAddress == 0x20000,
+        "TLS allocation accepts a base satisfying the template alignment")
+ do {
+     _ = try alignedTLS.allocate(
+         for: 11, at: 0x21000, template: wideAlignmentTemplate, in: alignedMemory
+     )
+     expect(false, "TLS allocation rejects a page-aligned base that violates template alignment")
+ } catch NXHorizonTLSAllocator.TLSError.invalidAddress { }
+ expect(alignedTLS.allocation(for: 11) == nil,
+        "misaligned TLS allocation leaves no allocator metadata")
+ expect(alignedMemory.mappings().count == 1,
+        "misaligned TLS allocation is rejected before guest memory mapping")
+
 print("Horizon TLS allocator tests passed.")
