@@ -33,6 +33,8 @@ on:
       - "dm/ios/Sources/NXHorizonScheduler.swift"
       - "dm/ios/Sources/NXHorizonGuestMemory.swift"
       - "dm/ios/Sources/NXAArch64CPU.swift"
+      - "dm/ios/Sources/NXHorizonTLSAllocator.swift"
+      - "dm/ios/tests/horizon_tls_allocator/**"
       - "dm/ios/tests/horizon_runtime/**"
       - ".github/workflows/horizon-runtime-tests.yml"
   pull_request:
@@ -103,6 +105,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXNSOHeaderParser.swift dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXNSOLoader.swift dm/ios/tests/nso_loader/main.swift -o "$RUNNER_TEMP/nso-loader-tests"
           "$RUNNER_TEMP/nso-loader-tests"
+      - name: Run Horizon TLS allocator tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXHorizonTLSAllocator.swift dm/ios/tests/horizon_tls_allocator/main.swift -o "$RUNNER_TEMP/horizon-tls-tests"
+          "$RUNNER_TEMP/horizon-tls-tests"
       - name: Compile Horizon runtime and CPU integration tests
         run: |
           set -euo pipefail
