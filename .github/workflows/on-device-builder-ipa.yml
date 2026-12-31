@@ -16,6 +16,8 @@ on:
     branches: [on-device-builder]
     paths:
       - "dm/ios/Sources/GameLibrary.swift"
+      - "dm/ios/Sources/NXNSOModuleBuildPipeline.swift"
+      - "dm/ios/Sources/NXNSOImageAssembler.swift"
       - "dm/ios/Sources/NXPortPackageManifest.swift"
       - "dm/ios/Sources/NXPackageInspector.swift"
       - "dm/ios/Sources/NXFileByteSource.swift"
