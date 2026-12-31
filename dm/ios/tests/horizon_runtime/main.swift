@@ -55,7 +55,7 @@ do {
     put64(0, at: 0x2828)
     // SysV hash nchain=2, one undefined imported function symbol.
     put32(1, at: 0x600); put32(2, at: 0x604)
-    let importName = Array("\\0bootstrap_import\\0".utf8)
+    let importName = Array("\0bootstrap_import\0".utf8)
     fixture.replaceSubrange(0x500..<(0x500 + importName.count), with: importName)
     put32(1, at: 0x418) // symbol 1 name offset
     fixture[0x41C] = 0x12 // global function
