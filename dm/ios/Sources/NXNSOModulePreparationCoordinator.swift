@@ -62,11 +62,13 @@ final class NXNSOModulePreparationCoordinator {
         var registered: [String] = []
 
         do {
-            var plannerInputs: [NXNSOModuleDependencyCoordinator.Input] = []
             for input in inputs {
                 guard !input.id.isEmpty, seen.insert(input.id).inserted else {
                     throw CoordinatorError.duplicateModule(input.id)
                 }
+            }
+            var plannerInputs: [NXNSOModuleDependencyCoordinator.Input] = []
+            for input in inputs {
                 let source = try NXFileByteSource(url: input.sourceURL)
                 let headerBytes = try source.read(offset: 0, length: Int(NXNSOHeaderParser.headerSize))
                 let header = try NXNSOHeaderParser.parse(headerBytes, fileSize: source.fileSize)
