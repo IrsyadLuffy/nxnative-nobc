@@ -60,11 +60,14 @@ enum NXNativeModuleInventory {
             // URL resourceValues may describe a symlink's destination on some
             // Foundation implementations. Inspect the directory entry itself
             // first so symlinked files and directory aliases are never followed.
-            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-            if let type = attributes[.type] as? FileAttributeType, type == .typeSymbolicLink {
+            // destinationOfSymbolicLink performs a link-specific lookup;
+            // attributesOfItem may report the target's attributes on some
+            // Foundation implementations and therefore misclassify symlinks.
+            if (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil {
                 enumerator.skipDescendants()
                 continue
             }
+            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
             guard let type = attributes[.type] as? FileAttributeType, type == .typeRegular else {
                 continue
             }
