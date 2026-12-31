@@ -165,7 +165,7 @@ final class NXNSOModulePreparationCoordinator {
             }
             try registry.unregister(moduleID: id)
             try allocator.release(item.allocation)
-            try? FileManager.default.removeItem(at: item.result.loaded.imageURL)
+            // Intermediate images are owned by the caller; keep them for diagnostics/retry.
         }
     }
 }
