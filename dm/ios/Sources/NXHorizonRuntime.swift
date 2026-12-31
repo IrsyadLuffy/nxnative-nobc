@@ -122,6 +122,10 @@ final class NXHorizonRuntime {
             if threadCreated {
                 try? exitProcess(process.processID, code: -1)
             } else {
+                if let tls = processTLS.removeValue(forKey: process.processID),
+                   let memory = try? processTable.guestMemory(for: process.processID) {
+                    tls.allocator.releaseAll(from: memory)
+                }
                 try? processTable.discardUnstartedProcess(process.processID)
             }
             throw error
