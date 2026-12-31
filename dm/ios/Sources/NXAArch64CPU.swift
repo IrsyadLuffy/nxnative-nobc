@@ -312,8 +312,9 @@ final class NXAArch64CPU {
                 throw CPUError.invalidAddress
             }
             state.programCounter = nextPC
-        } else if instruction == 0xD53BD040 { // MRS X0, TPIDR_EL0 (fixed Rt=0)
-            state.registers[0] = state.threadPointerEL0
+        } else if instruction & 0xFFFF_FFE0 == 0xD53B_D040 { // MRS Xt, TPIDR_EL0
+            let destination = Int(instruction & 0x1F)
+            if destination != 31 { state.registers[destination] = state.threadPointerEL0 }
             state.programCounter = nextPC
         } else if instruction & 0xFFFF_FFE0 == 0xD51B_D040 { // MSR TPIDR_EL0, Xt
             let source = Int(instruction & 0x1F)
