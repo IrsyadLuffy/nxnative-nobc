@@ -69,7 +69,7 @@ jobs:
           esac
 
           SHORT_COMMIT="${COMMIT:0:7}"
-          MESSAGE="$(printf '%s\\n' \
+          MESSAGE="$(printf '%s\n' \
             "NXNative CI update" \
             "" \
             "${STATUS}" \
