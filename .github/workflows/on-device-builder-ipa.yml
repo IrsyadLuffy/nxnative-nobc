@@ -27,6 +27,8 @@ on:
       - "dm/ios/Sources/NXNSORelocationPipeline.swift"
       - "dm/ios/Sources/NXNSOLoader.swift"
       - "dm/ios/Sources/NXHorizonGuestMemory.swift"
+      - "dm/ios/Sources/NXGuestAddressAllocator.swift"
+      - "dm/ios/tests/guest_address_allocator/**"
       - "dm/ios/tests/nso_executable_preparation/**"
       - "dm/ios/Sources/NXNSOImageAssembler.swift"
       - "dm/ios/Sources/NXPortPackageManifest.swift"
