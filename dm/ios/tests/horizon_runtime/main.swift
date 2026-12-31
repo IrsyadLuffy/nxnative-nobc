@@ -192,6 +192,10 @@ do {
         initializedData: Data([0x51]), zeroFillSize: 15,
         alignment: 0x10000, threadPointerOffset: 0
     )
+    try alignedTLSRuntime.guestMemory(for: alignedTLSProcess.processID).map(
+        at: 0x1000, size: 0x1000, permissions: [.read, .execute],
+        initialData: Data([0x1F, 0x20, 0x03, 0xD5])
+    )
     do {
         try alignedTLSRuntime.configureTLS(
             processID: alignedTLSProcess.processID, template: wideAlignmentTemplate,
