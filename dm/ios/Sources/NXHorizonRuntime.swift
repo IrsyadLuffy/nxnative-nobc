@@ -637,12 +637,13 @@ final class NXHorizonRuntime {
                 try scheduler.terminate(key)
             }
         }
+        if let tls = processTLS.removeValue(forKey: processID),
+           let memory = try? processTable.guestMemory(for: processID) {
+            tls.allocator.releaseAll(from: memory)
+        }
         try processTable.exitProcess(processID, code: code)
         for threadID in threadIDs {
             cpuContexts.removeValue(forKey: ThreadKey(processID: processID, threadID: threadID))
-        }
-        if let tls = processTLS.removeValue(forKey: processID) {
-            tls.allocator.releaseAll(from: processTable.guestMemory(for: processID))
         }
         trackedThreads.removeValue(forKey: processID)
     }
