@@ -19,7 +19,7 @@ func dyn(_ tag: Int64, _ value: UInt64, at offset: Int, in data: inout Data) {
 }
 func makeExecutableNSO(relocationTarget: UInt64 = 0x2800) -> Data {
     var text = Data(repeating: 0, count: 0x1000)
-    var ro = Data(repeating: 0x52, count: 0x1000)
+    let ro = Data(repeating: 0x52, count: 0x1000)
     let dataSegment = Data(repeating: 0x44, count: 0x1000)
     // NSO text+4 points to MOD0; MOD0 points to a dynamic table in text.
     put32(0x100, at: 4, in: &text)
@@ -36,9 +36,9 @@ func makeExecutableNSO(relocationTarget: UInt64 = 0x2800) -> Data {
     image.replaceSubrange(0x100..<0x1100, with: text)
     image.replaceSubrange(0x1100..<0x2100, with: ro)
     image.replaceSubrange(0x2100..<0x3100, with: dataSegment)
-    put64(relocationTarget, at: 0x400, in: &image)
-    put64(UInt64(NXNSOAArch64RelocationValidator.relativeType), at: 0x408, in: &image)
-    put64(0x1234, at: 0x410, in: &image)
+    put64(relocationTarget, at: 0x500, in: &image)
+    put64(UInt64(NXNSOAArch64RelocationValidator.relativeType), at: 0x508, in: &image)
+    put64(0x1234, at: 0x510, in: &image)
 
     var header = Data(repeating: 0, count: Int(NXNSOHeaderParser.headerSize))
     header.replaceSubrange(0..<4, with: NXNSOHeaderParser.magic)
