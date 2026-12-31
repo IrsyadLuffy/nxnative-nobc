@@ -57,6 +57,7 @@ final class NXNSOModulePreparationCoordinator {
     func prepare(_ inputs: [ModuleInput]) throws -> Result {
         var seen = Set<String>()
         var symbolsByID: [String: [NXNSODynamicSymbolParser.Symbol]] = [:]
+        var reservationSizes: [String: UInt64] = [:]
         var allocations: [String: NXGuestAddressAllocator.Allocation] = [:]
         var prepared: [String: PreparedModule] = [:]
         var registered: [String] = []
@@ -100,22 +101,18 @@ final class NXNSOModulePreparationCoordinator {
                 guard !rounded.overflow else { throw CoordinatorError.invalidImageSpan(input.id) }
                 let size = (rounded.partialValue / NXHorizonGuestMemory.pageSize) * NXHorizonGuestMemory.pageSize
                 guard size > 0 else { throw CoordinatorError.invalidImageSpan(input.id) }
+                reservationSizes[input.id] = size
             }
 
             let plan = try NXNSOModuleDependencyCoordinator.plan(plannerInputs)
 
             // Reserve every module before relocation so all guest addresses are stable.
+            // Reuse the checked span computed during metadata inspection; do not recompute
+            // segment ends with unchecked integer additions.
             for input in inputs {
-                let source = try NXFileByteSource(url: input.sourceURL)
-                let bytes = try source.read(offset: 0, length: Int(NXNSOHeaderParser.headerSize))
-                let header = try NXNSOHeaderParser.parse(bytes, fileSize: source.fileSize)
-                let ends = [header.text.memoryOffset + header.text.storedSize,
-                            header.roData.memoryOffset + header.roData.storedSize,
-                            header.data.memoryOffset + header.data.storedSize + header.bssSize]
-                let span = ends.max() ?? 0
-                let rounded = span.addingReportingOverflow(NXHorizonGuestMemory.pageSize - 1)
-                guard !rounded.overflow else { throw CoordinatorError.invalidImageSpan(input.id) }
-                let size = (rounded.partialValue / NXHorizonGuestMemory.pageSize) * NXHorizonGuestMemory.pageSize
+                guard let size = reservationSizes[input.id], size > 0 else {
+                    throw CoordinatorError.invalidImageSpan(input.id)
+                }
                 allocations[input.id] = try allocator.allocate(size: size)
             }
 
