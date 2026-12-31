@@ -33,15 +33,35 @@ do {
     put32(0, at: 0x90)
     put32(0, at: 0x94)
     put32(0, at: 0x98)
-    // DT_RELA / DT_RELASZ / DT_RELAENT / DT_NULL
+    // RELA + RELR + one unresolved dynamic import, all through bootstrapNSOProcess.
     put64(7, at: 0x180); put64(0x2800, at: 0x188)
-    put64(8, at: 0x190); put64(24, at: 0x198)
+    put64(8, at: 0x190); put64(48, at: 0x198)
     put64(9, at: 0x1A0); put64(24, at: 0x1A8)
-    put64(0, at: 0x1B0); put64(0, at: 0x1B8)
-    // One R_AARCH64_RELATIVE relocation: *(base+0x2010) = base + 0x1234.
+    put64(4, at: 0x1B0); put64(0x600, at: 0x1B8) // DT_HASH
+    put64(5, at: 0x1C0); put64(0x500, at: 0x1C8) // DT_STRTAB
+    put64(10, at: 0x1D0); put64(10, at: 0x1D8) // DT_STRSZ
+    put64(6, at: 0x1E0); put64(0x400, at: 0x1E8) // DT_SYMTAB
+    put64(11, at: 0x1F0); put64(24, at: 0x1F8) // DT_SYMENT
+    put64(36, at: 0x200); put64(0x2860, at: 0x208) // DT_RELR
+    put64(35, at: 0x210); put64(8, at: 0x218) // DT_RELRSZ
+    put64(37, at: 0x220); put64(8, at: 0x228) // DT_RELRENT
+    put64(0, at: 0x230); put64(0, at: 0x238) // DT_NULL
+    // RELA[0]: R_AARCH64_RELATIVE at +0x2010; RELA[1]: GLOB_DAT import at +0x2018.
     put64(0x2010, at: 0x2800)
     put64(UInt64(NXNSOAArch64RelocationValidator.relativeType), at: 0x2808)
     put64(0x1234, at: 0x2810)
+    put64(0x2018, at: 0x2818)
+    put64((UInt64(1) << 32) | UInt64(NXNSOAArch64RelocationValidator.globDatType), at: 0x2820)
+    put64(0, at: 0x2828)
+    // SysV hash nchain=2, one undefined imported function symbol.
+    put32(1, at: 0x600); put32(2, at: 0x604)
+    let importName = Array("\\0bootstrap_import\\0".utf8)
+    fixture.replaceSubrange(0x500..<(0x500 + importName.count), with: importName)
+    put32(1, at: 0x418) // symbol 1 name offset
+    fixture[0x41C] = 0x12 // global function
+    // RELR direct entry targets +0x2020; its in-place addend is 0x55.
+    put64(0x2020, at: 0x2860)
+    put64(0x55, at: 0x2020)
     fixture.replaceSubrange(0x1000..<0x1003, with: Data([0x11, 0x22, 0x33]))
     fixture.replaceSubrange(0x2000..<0x2002, with: Data([0x44, 0x55]))
     let fixtureURL = fixtureRoot.appendingPathComponent("main.nso.mem")
@@ -62,6 +82,7 @@ do {
         name: "bootstrap-test", header: fixtureHeader, imageURL: fixtureURL,
         loadBase: 0x100000, stackBase: 0x80000000,
         stackSize: 0x4000, priority: 3,
+        exports: ["bootstrap_import": 0x1234_5678],
         tlsTemplate: try NXHorizonTLSAllocator.Template(
             initializedData: Data([0x31, 0x32]), zeroFillSize: 14,
             alignment: 16, threadPointerOffset: 0
@@ -83,6 +104,14 @@ do {
         .read(at: 0x102010, count: 8)
     expect(Array(relocatedWord) == [0x34, 0x12, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00],
            "NSO bootstrap applies RELA relocation before creating the initial thread")
+    let importedWord = try bootstrapRuntime.guestMemory(for: boot.process.processID)
+        .read(at: 0x102018, count: 8)
+    expect(Array(importedWord) == [0x78, 0x56, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00],
+           "NSO bootstrap resolves dynamic symbol imports before creating the initial thread")
+    let relrWord = try bootstrapRuntime.guestMemory(for: boot.process.processID)
+        .read(at: 0x102020, count: 8)
+    expect(Array(relrWord) == [0x55, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00],
+           "NSO bootstrap applies RELR relocations before creating the initial thread")
     expect(boot.cpu.state.stackPointer == 0x80004000,
            "attached CPU starts at the top of its writable guest stack")
     try bootstrapRuntime.guestMemory(for: boot.process.processID)
