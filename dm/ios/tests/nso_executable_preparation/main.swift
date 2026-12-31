@@ -98,4 +98,42 @@ expect(failedMemory.mappings().isEmpty, "failed relocation unmaps all guest mapp
 expect(!FileManager.default.fileExists(atPath: failedImage.path),
        "failed preparation removes its intermediate image")
 
+
+let allocator = try NXGuestAddressAllocator(rangeStart: 0x7200_0000, rangeEnd: 0x7201_0000)
+let allocatedMemory = NXHorizonGuestMemory()
+let allocatedImageA = root.appendingPathComponent("allocated-a.bin")
+let allocatedImageB = root.appendingPathComponent("allocated-b.bin")
+let allocatedA = try NXNSOExecutablePreparationPipeline.prepare(
+    sourceURL: sourceURL, imageURL: allocatedImageA, allocator: allocator, memory: allocatedMemory
+)
+let allocatedB = try NXNSOExecutablePreparationPipeline.prepare(
+    sourceURL: sourceURL, imageURL: allocatedImageB, allocator: allocator, memory: allocatedMemory
+)
+expect(allocatedA.allocation != nil && allocatedB.allocation != nil,
+       "allocator-backed preparation returns live allocation handles")
+expect(allocatedA.loaded.loadBase != allocatedB.loaded.loadBase,
+       "two prepared modules receive distinct guest address ranges")
+expect(allocator.snapshot().count == 2 && allocatedMemory.mappings().count == 6,
+       "both module reservations and all segment mappings remain live")
+try NXNSOExecutablePreparationPipeline.unload(allocatedA, from: allocatedMemory, using: allocator)
+expect(allocator.snapshot().count == 1 && allocatedMemory.mappings().count == 3,
+       "unload removes only the selected module mappings and reservation")
+try NXNSOExecutablePreparationPipeline.unload(allocatedB, from: allocatedMemory, using: allocator)
+expect(allocator.snapshot().isEmpty && allocatedMemory.mappings().isEmpty,
+       "unloading all modules releases every mapping and reservation")
+
+let failedAllocator = try NXGuestAddressAllocator(rangeStart: 0x7300_0000, rangeEnd: 0x7301_0000)
+let failedAllocatedMemory = NXHorizonGuestMemory()
+do {
+    _ = try NXNSOExecutablePreparationPipeline.prepare(
+        sourceURL: badSource, imageURL: root.appendingPathComponent("allocator-failed.bin"),
+        allocator: failedAllocator, memory: failedAllocatedMemory
+    )
+    fatalError("allocator-backed preparation accepted an invalid relocation")
+} catch NXNSOAArch64RelocationValidator.RelocationError.targetOutsideImage {
+    // Expected.
+}
+expect(failedAllocator.snapshot().isEmpty && failedAllocatedMemory.mappings().isEmpty,
+       "failed allocator-backed preparation releases its reservation and mappings")
+
 print("NSO executable preparation pipeline tests passed.")
