@@ -42,6 +42,8 @@ on:
       - "dm/ios/Sources/NXHorizonIPC.swift"
       - "dm/ios/tests/horizon_ipc/**"
       - "dm/ios/Sources/NXAArch64CPU.swift"
+      - "dm/ios/Sources/NXHorizonTLSAllocator.swift"
+      - "dm/ios/tests/horizon_tls_allocator/**"
       - "dm/ios/tests/aarch64_cpu/**"
       - "dm/ios/tests/horizon_runtime/**"
       - "dm/ios/tests/horizon_scheduler/**"
@@ -179,6 +181,11 @@ jobs:
           set -euo pipefail
           swiftc dm/ios/Sources/NXHorizonScheduler.swift dm/ios/tests/horizon_scheduler/main.swift -o "$RUNNER_TEMP/horizon-scheduler-tests"
           "$RUNNER_TEMP/horizon-scheduler-tests"
+      - name: Run Horizon TLS allocator tests
+        run: |
+          set -euo pipefail
+          swiftc dm/ios/Sources/NXHorizonGuestMemory.swift dm/ios/Sources/NXHorizonTLSAllocator.swift dm/ios/tests/horizon_tls_allocator/main.swift -o "$RUNNER_TEMP/horizon-tls-tests"
+          "$RUNNER_TEMP/horizon-tls-tests"
       - name: Run Horizon runtime integration tests
         run: |
           set -euo pipefail
