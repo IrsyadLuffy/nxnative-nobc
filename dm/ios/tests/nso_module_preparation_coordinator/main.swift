@@ -254,4 +254,30 @@ do {
 }
 try session.close() // close is idempotent after successful teardown.
 
+// A missing entry-module selection must unwind the already prepared module set
+// and discard the process before any guest thread is bootstrapped.
+let failedSessionRuntime = NXHorizonRuntime(
+    processTable: NXHorizonProcessTable(firstProcessID: 0x900)
+)
+do {
+    _ = try NXGameRuntimeSession(
+        name: "missing-entry-session",
+        modules: [.init(id: "main", sourceURL: sessionURL,
+                        imageURL: integrationRoot.appendingPathComponent("missing-entry.image"))],
+        entryModuleID: "does-not-exist",
+        runtime: failedSessionRuntime,
+        addressRange: 0x7800_0000..<0x7820_0000,
+        stackSize: 0x4000
+    )
+    fatalError("runtime session accepted an entry module absent from the prepared set")
+} catch NXGameRuntimeSession.SessionError.missingEntryModule("does-not-exist") {
+    // Expected: module preparation succeeded, entry selection failed, and init rolled back.
+}
+do {
+    _ = try failedSessionRuntime.processTable.process(0x900)
+    fatalError("failed runtime-session initialization leaked its unstarted process")
+} catch NXHorizonProcessTable.ProcessError.processNotFound {
+    // Expected: failed initialization discarded the process record.
+}
+
 print("NSO module preparation coordinator and runtime session integration tests passed.")
