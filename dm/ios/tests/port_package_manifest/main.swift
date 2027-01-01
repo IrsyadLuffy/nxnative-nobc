@@ -62,7 +62,7 @@ expect(rejects("/absolute/path"), "reject absolute path")
 expect(rejects("content\\\\escape"), "reject backslash path")
 expect(rejects("content//empty"), "reject empty path component")
 expect(rejects("content/./main"), "reject dot path component")
-expect(rejects("content/\u0001main"), "reject control characters")
+expect(rejects("content/" + String(UnicodeScalar(1)!) + "main"), "reject control characters")
 expect(rejects(""), "reject empty executable path")
 
 var invalidIdentity = manifest
