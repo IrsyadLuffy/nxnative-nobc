@@ -80,7 +80,11 @@ func makeSymbolNSO(exporting: Bool, invalidTarget: Bool = false, entryNOP: Bool 
     var text = Data(repeating: 0, count: 0x1000)
     let ro = Data(repeating: 0x52, count: 0x1000)
     let dataSegment = Data(repeating: 0x44, count: 0x1000)
-    if entryNOP { put32(0xD503201F, at: 0, in: &text) } // AArch64 NOP at module entry
+    if entryNOP {
+        put32(0x14000004, at: 0, in: &text) // B +0x10, past the MOD0 pointer at +4
+        put32(0xD503201F, at: 0x10, in: &text)
+        put32(0xD503201F, at: 0x14, in: &text)
+    }
     put32(0x100, at: 4, in: &text)
     put32(NXNSOMOD0Parser.magic, at: 0x100, in: &text)
     putSigned32(0x100, at: 0x104, in: &text)
@@ -233,11 +237,11 @@ expect(sessionMemory.mappings().count == 4,
 let initialPC = session.bootstrap.cpu.state.programCounter
 expect(try session.run(maximumInstructions: 1) == 1,
        "runtime session executes the first bounded instruction slice")
-expect(session.bootstrap.cpu.state.programCounter == initialPC + 4,
-       "first bounded slice advances guest PC by one instruction")
+expect(session.bootstrap.cpu.state.programCounter == initialPC + 0x10,
+       "entry branch skips the synthetic MOD0 metadata and reaches executable test code")
 expect(try session.run(maximumInstructions: 1) == 1,
        "runtime session executes a second bounded instruction slice")
-expect(session.bootstrap.cpu.state.programCounter == initialPC + 8,
+expect(session.bootstrap.cpu.state.programCounter == initialPC + 0x14,
        "second bounded slice resumes from the prior guest PC")
 try session.close()
 expect(sessionMemory.mappings().isEmpty,
