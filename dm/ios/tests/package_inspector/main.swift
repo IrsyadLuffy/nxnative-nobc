@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 enum PackageInspectorTests {
     static func run() throws {
@@ -12,13 +13,14 @@ enum PackageInspectorTests {
         try testOutOfRangeNSPEntry()
         try testValidXCI()
         try testXCINestedEntryAbsoluteOffset()
+        try testHFS0HashMismatch()
         try testBadXCISignature()
         try testXCIOutOfRangePartition()
         try testTruncatedXCI()
         try testEmptyFile()
         try testUnsupportedFormat()
         try testExtractedDirectoryEntries()
-        print("PASS: 16 package inspector checks (including unsafe path rejection, extracted-directory loose-file sources and unsupported compressed formats)")
+        print("PASS: 17 package inspector checks (including HFS0 hash verification and mismatch reporting)")
     }
 
     private static func withFile(_ data: Data, _ body: (URL) throws -> Void) throws {
@@ -167,6 +169,9 @@ enum PackageInspectorTests {
         put64(0, at: root + 0x10, in: &data)
         put64(0x200, at: root + 0x18, in: &data)
         data[root + 0x20] = 0
+        put64(4, at: root + 0x18 + 8 + 8, in: &data)
+        let rootHash = Data(SHA256.hash(data: Data("HFS0".utf8)))
+        data.replaceSubrange((root + 0x30)..<(root + 0x50), with: rootHash)
         data.replaceSubrange((root + 0x50)..<(root + 0x57), with: Data("secure\0".utf8))
 
         let partition = root + rootDataStart
@@ -177,6 +182,9 @@ enum PackageInspectorTests {
         put64(0, at: partition + 0x10, in: &data)
         put64(4, at: partition + 0x18, in: &data)
         data[partition + 0x20] = 0
+        put64(4, at: partition + 0x10 + 8 + 8, in: &data)
+        let nestedHash = Data(SHA256.hash(data: Data(repeating: 0, count: 4)))
+        data.replaceSubrange((partition + 0x30)..<(partition + 0x50), with: nestedHash)
         data.replaceSubrange((partition + 0x50)..<(partition + 0x56), with: Data("a.nca\0".utf8))
         let expectedOffset = UInt64(partition + nestedDataStart)
         try withFile(data) { url in
@@ -186,6 +194,35 @@ enum PackageInspectorTests {
             }
             try check(entry.offset == expectedOffset, "Nested XCI entry offset must be absolute and must not add the partition offset twice")
             try check(entry.size == 4, "Nested XCI entry size mismatch")
+            try check(entry.hashedSize == 4 && entry.hashVerified == true, "Nested HFS0 file hash should verify")
+            let secure = report.entries.first(where: { $0.name == "partition/secure" })
+            try check(secure?.hashVerified == true, "Root HFS0 partition hash should verify")
+        }
+    }
+
+    private static func testHFS0HashMismatch() throws {
+        var data = Data(repeating: 0, count: 0xF200)
+        data.replaceSubrange(0x100..<0x104, with: Data("HEAD".utf8))
+        put64(0xF000, at: 0x130, in: &data)
+        put64(0x200, at: 0x138, in: &data)
+        let root = 0xF000
+        data.replaceSubrange(root..<(root + 4), with: Data("HFS0".utf8))
+        data[root + 4] = 1
+        data[root + 8] = 7
+        put64(0, at: root + 0x10, in: &data)
+        put64(4, at: root + 0x18, in: &data)
+        put64(4, at: root + 0x28, in: &data)
+        let expected = Data(SHA256.hash(data: Data("GOOD".utf8)))
+        data.replaceSubrange((root + 0x30)..<(root + 0x50), with: expected)
+        data.replaceSubrange((root + 0x50)..<(root + 0x57), with: Data("secure\0".utf8))
+        let payload = root + 0x10 + 0x40 + 7
+        data.replaceSubrange(payload..<(payload + 4), with: Data("EVIL".utf8))
+        try withFile(data) { url in
+            let report = try NXPackageInspector.inspect(url: url, format: "xci")
+            let entry = report.entries.first(where: { $0.name == "partition/secure" })
+            try check(entry?.hashVerified == false, "Corrupted HFS0 entry must be reported as a hash mismatch")
+            try check(report.summary.contains("0 failed") == false, "Summary must expose the hash failure")
+            try check(report.summary.contains("1 failed"), "Summary should count the failed HFS0 hash")
         }
     }
 
