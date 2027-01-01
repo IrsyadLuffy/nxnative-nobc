@@ -50,6 +50,7 @@ on:
       - "dm/ios/Sources/NXHorizonProcessTable.swift"
       - "dm/ios/Sources/NXHorizonSynchronization.swift"
       - "dm/ios/Sources/NXHorizonScheduler.swift"
+      - "dm/ios/Sources/NXGameRuntimeSession.swift"
       - "dm/ios/Sources/NXHorizonRuntime.swift"
       - "dm/ios/Sources/NXHorizonIPC.swift"
       - "dm/ios/tests/horizon_ipc/**"
