@@ -9,10 +9,20 @@ final class NXNSOModulePreparationCoordinator {
         let imageURL: URL
     }
 
-    struct PreparedModule {
+    final class PreparedModule {
         let id: String
         let result: NXNSOExecutablePreparationPipeline.Result
         let allocation: NXGuestAddressAllocator.Allocation
+        fileprivate var unmappedIndices = Set<Int>()
+        fileprivate var exportsUnregistered = false
+        fileprivate var allocationReleased = false
+
+        init(id: String, result: NXNSOExecutablePreparationPipeline.Result,
+             allocation: NXGuestAddressAllocator.Allocation) {
+            self.id = id
+            self.result = result
+            self.allocation = allocation
+        }
     }
 
     struct Result {
@@ -161,15 +171,25 @@ final class NXNSOModulePreparationCoordinator {
     }
 
     /// Unloads consumers before providers, then removes exports and releases reservations.
+    /// Each completed operation is recorded on the prepared module so a later retry
+    /// resumes at the first unfinished operation instead of repeating destructive work.
     func unload(_ result: Result) throws {
-        let reverseOrder = result.plan.preparationOrder.reversed()
-        for id in reverseOrder {
+        for id in result.plan.preparationOrder.reversed() {
             guard let item = result.modules[id] else { continue }
-            for mapping in item.result.loaded.mappings.reversed() {
+            for index in item.result.loaded.mappings.indices.reversed() {
+                guard !item.unmappedIndices.contains(index) else { continue }
+                let mapping = item.result.loaded.mappings[index]
                 try memory.unmap(at: mapping.baseAddress)
+                item.unmappedIndices.insert(index)
             }
-            try registry.unregister(moduleID: id)
-            try allocator.release(item.allocation)
+            if !item.exportsUnregistered {
+                try registry.unregister(moduleID: id)
+                item.exportsUnregistered = true
+            }
+            if !item.allocationReleased {
+                try allocator.release(item.allocation)
+                item.allocationReleased = true
+            }
             // Intermediate images are owned by the caller; keep them for diagnostics/retry.
         }
     }
