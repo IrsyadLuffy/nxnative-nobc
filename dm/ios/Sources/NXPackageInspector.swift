@@ -176,7 +176,7 @@ enum NXPackageInspector {
                     if item.size >= 0x10 {
                         let nested = try inspectHFS0(source: source, partitionOffset: absolute, partitionSize: item.size, entryStride: 0x40)
                         for file in nested {
-                            entries.append(Entry(name: item.name + "/" + file.name, offset: file.offset, size: file.size))
+                            entries.append(Entry(name: item.name + "/" + file.name, offset: file.offset, size: file.size, hashedSize: file.hashedSize, expectedHash: file.expectedHash, actualHash: file.actualHash, hashVerified: file.hashVerified))
                         }
                     }
                 }
