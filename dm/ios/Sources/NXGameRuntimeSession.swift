@@ -30,7 +30,8 @@ final class NXGameRuntimeSession {
     private let stackAllocation: NXGuestAddressAllocator.Allocation
     private var isClosed = false
     private var processExited = false
-    private var stackReleased = false
+    private var stackUnmapped = false
+    private var stackAllocationReleased = false
 
     /// Creates the Horizon process first, then prepares all modules in that process's
     /// address space and attaches the first CPU thread to the selected module entry.
@@ -124,12 +125,15 @@ final class NXGameRuntimeSession {
             try runtime.exitProcess(processID, code: exitCode)
             processExited = true
         }
-        if !stackReleased {
-            // Process exit terminates guest threads but deliberately leaves the address
-            // space object available to this session for deterministic resource teardown.
+        // Process exit terminates guest threads but deliberately leaves the address
+        // space object available to this session for deterministic resource teardown.
+        if !stackUnmapped {
             try memory.unmap(at: bootstrap.stack.baseAddress)
+            stackUnmapped = true
+        }
+        if !stackAllocationReleased {
             try allocator.release(stackAllocation)
-            stackReleased = true
+            stackAllocationReleased = true
         }
         try coordinator.unload(preparedModules)
         isClosed = true
