@@ -133,6 +133,9 @@ enum PackageInspectorTests {
             try expectError(.invalidHeader("")) { _ = try NXPackageInspector.inspect(url: url, format: "nsp") }
         }
     }
+    private static func put32(_ value: UInt32, at offset: Int, in data: inout Data) {
+        for shift in stride(from: 0, to: 32, by: 8) { data[offset + shift / 8] = UInt8((value >> UInt32(shift)) & 0xff) }
+    }
     private static func put64(_ value: UInt64, at offset: Int, in data: inout Data) {
         for shift in stride(from: 0, to: 64, by: 8) { data[offset + shift / 8] = UInt8((value >> UInt64(shift)) & 0xff) }
     }
@@ -169,7 +172,7 @@ enum PackageInspectorTests {
         put64(0, at: root + 0x10, in: &data)
         put64(0x200, at: root + 0x18, in: &data)
         data[root + 0x20] = 0
-        put64(4, at: root + 0x18 + 8 + 8, in: &data)
+        put32(4, at: root + 0x10 + 20, in: &data)
         let rootHash = Data(SHA256.hash(data: Data("HFS0".utf8)))
         data.replaceSubrange((root + 0x30)..<(root + 0x50), with: rootHash)
         data.replaceSubrange((root + 0x50)..<(root + 0x57), with: Data("secure\0".utf8))
@@ -182,7 +185,7 @@ enum PackageInspectorTests {
         put64(0, at: partition + 0x10, in: &data)
         put64(4, at: partition + 0x18, in: &data)
         data[partition + 0x20] = 0
-        put64(4, at: partition + 0x10 + 8 + 8, in: &data)
+        put32(4, at: partition + 0x10 + 20, in: &data)
         let nestedHash = Data(SHA256.hash(data: Data(repeating: 0, count: 4)))
         data.replaceSubrange((partition + 0x30)..<(partition + 0x50), with: nestedHash)
         data.replaceSubrange((partition + 0x50)..<(partition + 0x56), with: Data("a.nca\0".utf8))
@@ -211,7 +214,7 @@ enum PackageInspectorTests {
         data[root + 8] = 7
         put64(0, at: root + 0x10, in: &data)
         put64(4, at: root + 0x18, in: &data)
-        put64(4, at: root + 0x28, in: &data)
+        put32(4, at: root + 0x10 + 20, in: &data)
         let expected = Data(SHA256.hash(data: Data("GOOD".utf8)))
         data.replaceSubrange((root + 0x30)..<(root + 0x50), with: expected)
         data.replaceSubrange((root + 0x50)..<(root + 0x57), with: Data("secure\0".utf8))
