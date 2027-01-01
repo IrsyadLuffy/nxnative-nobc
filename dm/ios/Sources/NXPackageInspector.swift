@@ -223,8 +223,14 @@ enum NXPackageInspector {
     private static func validateDirectoryEntries(_ entries: [Entry], label: String) throws {
         var names = Set<String>()
         for entry in entries {
-            guard names.insert(entry.name).inserted else {
-                throw InspectionError.invalidHeader("\(label) contains duplicate entry name: \(entry.name).")
+            let name = entry.name
+            guard !name.isEmpty, name != ".", name != "..",
+                  !name.contains("/"), !name.contains("\\\\"),
+                  !name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
+                throw InspectionError.invalidHeader("\(label) contains an unsafe entry name: \(name).")
+            }
+            guard names.insert(name).inserted else {
+                throw InspectionError.invalidHeader("\(label) contains duplicate entry name: \(name).")
             }
         }
         let nonEmpty = entries.filter { $0.size > 0 }.sorted { $0.offset < $1.offset }
