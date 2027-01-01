@@ -215,7 +215,7 @@ enum NXPackageInspector {
             let offset = u64(table, base)
             let size = u64(table, base + 8)
             let nameOffset = Int(u32(table, base + 16))
-            let hashedSize = u64(table, base + 24)
+            let hashedSize = UInt64(u32(table, base + 20))
             let expectedHash = table.subdata(in: (base + 32)..<(base + 64))
             guard nameOffset < stringBytes else { throw InspectionError.invalidHeader("HFS0 filename offset is outside the string table.") }
             let nameStart = entryBytes + nameOffset
