@@ -46,7 +46,16 @@ final class NXGameRuntimeSession {
         stackSize: UInt64 = 0x40000
     ) throws {
         let process = try runtime.createProcess(name: name, memoryLimit: memoryLimit)
-        let memory = try runtime.guestMemory(for: process.processID)
+        // Keep process creation and address-space lookup in the same rollback boundary.
+        // If guest-memory acquisition ever fails, the just-created process must not
+        // remain in the process table without an owning session.
+        let memory: NXHorizonGuestMemory
+        do {
+            memory = try runtime.guestMemory(for: process.processID)
+        } catch {
+            try? runtime.processTable.discardUnstartedProcess(process.processID)
+            throw error
+        }
         let allocator: NXGuestAddressAllocator
         do {
             allocator = try NXGuestAddressAllocator(
