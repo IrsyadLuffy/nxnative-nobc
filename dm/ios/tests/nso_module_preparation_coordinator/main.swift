@@ -276,6 +276,17 @@ do {
 }
 expect(svcSession.bootstrap.cpu.state.programCounter == svcPC,
        "unhandled SVC leaves the guest PC at the service instruction for retry")
+svcRuntime.registerSupervisorCall(0x1234) { _ in
+    throw NSError(domain: "NXRuntimeSVCIntegrationTest", code: 17)
+}
+do {
+    _ = try svcSession.run(maximumInstructions: 1)
+    fatalError("runtime session swallowed a failing SVC handler")
+} catch let error as NSError where error.domain == "NXRuntimeSVCIntegrationTest" && error.code == 17 {
+    // Expected: host-side service failures propagate without completing the guest SVC.
+}
+expect(svcSession.bootstrap.cpu.state.programCounter == svcPC,
+       "throwing SVC handler leaves the guest PC unchanged so the service can be retried")
 svcRuntime.registerSupervisorCall(0x1234) { arguments in arguments[0] &+ 7 }
 expect(try svcSession.run(maximumInstructions: 1) == 1,
        "runtime session resumes the same SVC after its handler is registered")
