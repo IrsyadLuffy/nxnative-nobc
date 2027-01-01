@@ -61,11 +61,26 @@ expect(rejects("/absolute/path"), "reject absolute path")
 expect(rejects("content\\\\escape"), "reject backslash path")
 expect(rejects("content//empty"), "reject empty path component")
 
-var incomplete = manifest
-incomplete.stages["shaderTranslation"] = .init(state: .pending)
+// Every required stage must be explicitly successful; pending, running,
+// failed, and skipped stages must all block launch.
+for state in [NXPortPackageManifest.StageState.pending, .running, .failed, .skipped] {
+    var incomplete = manifest
+    incomplete.stages["shaderTranslation"] = .init(state: state, detail: "fixture state")
+    do {
+        try incomplete.validateForLaunch(.library)
+        fatalError("manifest with shaderTranslation state \\(state.rawValue) must not be launchable")
+    } catch NXPortPackageManifest.ManifestError.missingRequiredStage("shaderTranslation") {
+        // Expected: launch validation rejects every non-success terminal/intermediate state.
+    }
+}
+
+var libraryOnly = manifest
+libraryOnly.availableLaunchModes = [.library]
 do {
-    try incomplete.validateForLaunch(.library)
-    fatalError("incomplete build must not be launchable")
-} catch {}
+    try libraryOnly.validateForLaunch(.standaloneIPA)
+    fatalError("library-only manifest must not allow standalone IPA launch")
+} catch NXPortPackageManifest.ManifestError.missingRequiredStage("standaloneIPA") {
+    // Expected: launch mode is not advertised by this manifest.
+}
 
 print("Port package manifest tests passed.")
