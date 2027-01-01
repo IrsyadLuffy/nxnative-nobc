@@ -57,9 +57,31 @@ func rejects(_ path: String) -> Bool {
 }
 
 expect(rejects("../outside"), "reject parent traversal")
+expect(rejects("content/../outside"), "reject nested parent traversal")
 expect(rejects("/absolute/path"), "reject absolute path")
 expect(rejects("content\\\\escape"), "reject backslash path")
 expect(rejects("content//empty"), "reject empty path component")
+expect(rejects("content/./main"), "reject dot path component")
+expect(rejects("content/\u0001main"), "reject control characters")
+expect(rejects(""), "reject empty executable path")
+
+var invalidIdentity = manifest
+invalidIdentity.id = ""
+do {
+    try invalidIdentity.validateForLaunch(.library)
+    fatalError("manifest with an empty identifier must not be launchable")
+} catch NXPortPackageManifest.ManifestError.invalidIdentifier {
+    // Expected: empty identifiers are invalid.
+}
+
+var invalidTitle = manifest
+invalidTitle.title = " \n\t "
+do {
+    try invalidTitle.validateForLaunch(.library)
+    fatalError("manifest with a blank title must not be launchable")
+} catch NXPortPackageManifest.ManifestError.invalidIdentifier {
+    // Expected: whitespace-only titles are invalid.
+}
 
 // Every required stage must be explicitly successful; pending, running,
 // failed, and skipped stages must all block launch.
