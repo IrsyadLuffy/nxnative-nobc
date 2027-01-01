@@ -63,6 +63,51 @@ final class NXHorizonRuntime {
         let cpu: NXAArch64CPU
     }
 
+    /// Attaches the first guest thread to an image that has already been mapped and
+    /// relocated in this process's own address space (for example, by the multi-module
+    /// preparation coordinator). The caller retains ownership of executable mappings.
+    struct PreparedProcessBootstrap {
+        let process: NXHorizonProcessTable.ProcessInfo
+        let thread: NXHorizonProcessTable.ThreadInfo
+        let key: ThreadKey
+        let stack: NXHorizonGuestMemory.MappingInfo
+        let cpu: NXAArch64CPU
+    }
+
+    func bootstrapPreparedThread(
+        processID: UInt64,
+        entryPoint: UInt64,
+        stackBase: UInt64,
+        stackSize: UInt64 = 0x40000,
+        priority: Int
+    ) throws -> PreparedProcessBootstrap {
+        guard stackSize > 0, stackSize % NXHorizonGuestMemory.pageSize == 0 else {
+            throw NXHorizonGuestMemory.MemoryError.invalidAlignment
+        }
+        let stackEnd = stackBase.addingReportingOverflow(stackSize)
+        guard !stackEnd.overflow else { throw NXHorizonGuestMemory.MemoryError.addressOverflow }
+        let memory = try processTable.guestMemory(for: processID)
+        let stack = try memory.map(at: stackBase, size: stackSize, permissions: [.read, .write])
+        var key: ThreadKey?
+        do {
+            let thread = try createThread(
+                in: processID, entryPoint: entryPoint,
+                stackTop: stackEnd.partialValue, priority: priority
+            )
+            let threadKey = ThreadKey(processID: processID, threadID: thread.threadID)
+            key = threadKey
+            let cpu = try attachCPU(to: threadKey)
+            return PreparedProcessBootstrap(
+                process: try processTable.process(processID), thread: thread,
+                key: threadKey, stack: stack, cpu: cpu
+            )
+        } catch {
+            if let key { try? terminate(key) }
+            try? memory.unmap(at: stack.baseAddress)
+            throw error
+        }
+    }
+
     /// Builds the first guest thread for a mapped NSO image.
     /// Supported RELA/RELR relocations are applied before stack/thread creation.
     /// Optional imports and per-thread TLS are supplied by the caller.
