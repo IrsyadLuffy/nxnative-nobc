@@ -37,6 +37,28 @@ do {
 expect(allocator.snapshot().isEmpty, "duplicate input failure reserves no addresses")
 expect(memory.mappings().isEmpty, "duplicate input failure creates no mappings")
 
+// A caller-owned destination must be rejected before source access and preserved.
+let protectedRoot = FileManager.default.temporaryDirectory
+    .appendingPathComponent("nso-protected-destination-\\(UUID().uuidString)", isDirectory: true)
+try FileManager.default.createDirectory(at: protectedRoot, withIntermediateDirectories: true)
+defer { try? FileManager.default.removeItem(at: protectedRoot) }
+let protectedImage = protectedRoot.appendingPathComponent("existing.image")
+let protectedBytes = Data("caller-owned-image".utf8)
+try protectedBytes.write(to: protectedImage)
+do {
+    _ = try coordinator.prepare([
+        .init(id: "protected", sourceURL: URL(fileURLWithPath: "/missing/source.nso"),
+              imageURL: protectedImage)
+    ])
+    fatalError("pre-existing image destination was accepted")
+} catch NXNSOModulePreparationCoordinator.CoordinatorError.imageDestinationUnavailable("protected") {
+    // Destination validation must happen before opening the missing source.
+}
+expect(try Data(contentsOf: protectedImage) == protectedBytes,
+       "pre-existing caller-owned image remains untouched after rejected prepare")
+expect(allocator.snapshot().isEmpty && memory.mappings().isEmpty,
+       "destination rejection creates no guest allocations or mappings")
+
 
 func put16(_ value: UInt16, at offset: Int, in data: inout Data) {
     data[offset] = UInt8(value & 0xff); data[offset + 1] = UInt8(value >> 8)
