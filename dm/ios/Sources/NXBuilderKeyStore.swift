@@ -214,8 +214,11 @@ final class NXBuilderKeyStore: ObservableObject {
                 }
             }
         }
-        guard !extracted.isEmpty else {
-            throw NSError(domain: "NXNativeExtraction", code: 2, userInfo: [NSLocalizedDescriptionKey: "No supported authenticated PFS0 or RomFS sections were found. Check the imported keys and NCA section formats."])
+        guard extracted.contains(where: { !$0.hasPrefix("FAILED — ") }) else {
+            let failures = extracted.joined(separator: "; ")
+            throw NSError(domain: "NXNativeExtraction", code: 2, userInfo: [NSLocalizedDescriptionKey: failures.isEmpty
+                ? "No supported authenticated PFS0 or RomFS sections were found. Check the imported keys and NCA section formats."
+                : "No filesystem sections could be extracted. " + failures])
         }
         completed = true
         return NXAuthenticatedExtractionResult(directoryURL: extractionRoot, reports: extracted)
