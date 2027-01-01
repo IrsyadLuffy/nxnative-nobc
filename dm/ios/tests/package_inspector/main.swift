@@ -5,6 +5,7 @@ enum PackageInspectorTests {
         try testValidNSP()
         try testDuplicatePFS0Names()
         try testUnsafePFS0Path()
+        try testUnsafePFS0Backslash()
         try testOverlappingPFS0Entries()
         try testBadNSPMagic()
         try testTruncatedNSP()
@@ -17,7 +18,7 @@ enum PackageInspectorTests {
         try testEmptyFile()
         try testUnsupportedFormat()
         try testExtractedDirectoryEntries()
-        print("PASS: 14 package inspector checks (including extracted-directory loose-file sources and unsupported compressed formats)")
+        print("PASS: 16 package inspector checks (including unsafe path rejection, extracted-directory loose-file sources and unsupported compressed formats)")
     }
 
     private static func withFile(_ data: Data, _ body: (URL) throws -> Void) throws {
@@ -72,6 +73,18 @@ enum PackageInspectorTests {
         append64(1, to: &data); append64(1, to: &data); append32(0, to: &data); append32(0, to: &data)
         data.append(contentsOf: Data("same.nca\0".utf8))
         data.append(contentsOf: [0xaa, 0xbb])
+        try withFile(data) { url in
+            try expectError(.invalidHeader("")) { _ = try NXPackageInspector.inspect(url: url, format: "nsp") }
+        }
+    }
+
+    private static func testUnsafePFS0Backslash() throws {
+        let name = Data("folder\\\\escape.nca\\0".utf8)
+        var data = Data("PFS0".utf8)
+        append32(1, to: &data); append32(UInt32(name.count), to: &data); append32(0, to: &data)
+        append64(0, to: &data); append64(1, to: &data); append32(0, to: &data); append32(0, to: &data)
+        data.append(name)
+        data.append(0xaa)
         try withFile(data) { url in
             try expectError(.invalidHeader("")) { _ = try NXPackageInspector.inspect(url: url, format: "nsp") }
         }
