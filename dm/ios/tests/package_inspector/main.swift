@@ -216,7 +216,7 @@ enum PackageInspectorTests {
         data.replaceSubrange((root + 0x30)..<(root + 0x50), with: expected)
         data.replaceSubrange((root + 0x50)..<(root + 0x57), with: Data("secure\0".utf8))
         let payload = root + 0x10 + 0x40 + 7
-        data.replaceSubrange(payload..<(payload + 4), with: Data("EVIL".utf8))
+        data.replaceSubrange(payload..<(payload + 4), with: Data("HFS0".utf8))
         try withFile(data) { url in
             let report = try NXPackageInspector.inspect(url: url, format: "xci")
             let entry = report.entries.first(where: { $0.name == "partition/secure" })
