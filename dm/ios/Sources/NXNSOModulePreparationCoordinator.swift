@@ -85,6 +85,10 @@ final class NXNSOModulePreparationCoordinator {
                 } else {
                     symbols = []
                 }
+                // Metadata inspection only needs the assembled image temporarily.
+                // The executable preparation pipeline assembles its own final image
+                // later, so remove this file before that second assembly pass.
+                try FileManager.default.removeItem(at: assembled.imageURL)
                 symbolsByID[input.id] = symbols
                 plannerInputs.append(.init(moduleID: input.id, symbols: symbols))
 
