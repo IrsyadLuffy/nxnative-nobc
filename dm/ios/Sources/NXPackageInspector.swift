@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 /// Read-only structural inspection. This does not decrypt, extract, or modify package contents.
 enum NXPackageInspector {
@@ -18,12 +19,22 @@ enum NXPackageInspector {
         /// Non-nil for loose files discovered inside an extracted directory.
         /// Package entries continue to use their absolute parent-file offset.
         let sourceURL: URL?
+        let hashedSize: UInt64?
+        let expectedHash: Data?
+        let actualHash: Data?
+        let hashVerified: Bool?
 
-        init(name: String, offset: UInt64, size: UInt64, sourceURL: URL? = nil) {
+        init(name: String, offset: UInt64, size: UInt64, sourceURL: URL? = nil,
+             hashedSize: UInt64? = nil, expectedHash: Data? = nil,
+             actualHash: Data? = nil, hashVerified: Bool? = nil) {
             self.name = name
             self.offset = offset
             self.size = size
             self.sourceURL = sourceURL
+            self.hashedSize = hashedSize
+            self.expectedHash = expectedHash
+            self.actualHash = actualHash
+            self.hashVerified = hashVerified
         }
     }
     enum InspectionError: LocalizedError {
@@ -172,7 +183,11 @@ enum NXPackageInspector {
             }
         }
         let names = partitions.isEmpty ? "no named partitions found" : "partitions: " + partitions.sorted().joined(separator: ", ")
-        return Report(format: "XCI", summary: "Valid XCI HEAD header; root HFS0 at byte offset \(rootOffset), header size \(rootHeaderSize); \(names). Nested entries are structural only; hashes and encrypted NCA contents are not verified.", entries: entries)
+        let hashed = entries.filter { $0.hashVerified != nil }
+        let verified = hashed.filter { $0.hashVerified == true }.count
+        let failed = hashed.count - verified
+        let hashSummary = "HFS0 hashes: \(verified) verified, \(failed) failed. NCA encrypted contents and filesystem authentication are not verified."
+        return Report(format: "XCI", summary: "Valid XCI HEAD header; root HFS0 at byte offset \(rootOffset), header size \(rootHeaderSize); \(names). \(hashSummary)", entries: entries)
     }
 
     private static func inspectHFS0(source: NXFileByteSource, partitionOffset: UInt64, partitionSize: UInt64, entryStride: Int) throws -> [Entry] {
@@ -200,6 +215,8 @@ enum NXPackageInspector {
             let offset = u64(table, base)
             let size = u64(table, base + 8)
             let nameOffset = Int(u32(table, base + 16))
+            let hashedSize = u64(table, base + 24)
+            let expectedHash = table.subdata(in: (base + 32)..<(base + 64))
             guard nameOffset < stringBytes else { throw InspectionError.invalidHeader("HFS0 filename offset is outside the string table.") }
             let nameStart = entryBytes + nameOffset
             guard nameStart < table.count, let terminator = table[nameStart...].firstIndex(of: 0) else {
@@ -212,10 +229,37 @@ enum NXPackageInspector {
                   size <= partitionSize - dataStart - offset else {
                 throw InspectionError.invalidHeader("HFS0 entry extends beyond its partition.")
             }
-            result.append(Entry(name: name, offset: partitionOffset + dataStart + offset, size: size))
+            guard hashedSize <= size else {
+                throw InspectionError.invalidHeader("HFS0 hashed size exceeds entry size for \(name).")
+            }
+            let absoluteOffset = partitionOffset + dataStart + offset
+            let actualHash = try sha256(source: source, offset: absoluteOffset, length: hashedSize)
+            result.append(Entry(name: name, offset: absoluteOffset, size: size,
+                                hashedSize: hashedSize, expectedHash: expectedHash,
+                                actualHash: actualHash, hashVerified: actualHash == expectedHash))
         }
         try validateDirectoryEntries(result, label: "HFS0")
         return result
+    }
+
+    /// Hashes exactly the HFS0-declared prefix using bounded reads.
+    /// A zero hashedSize is checked against SHA-256 of empty data.
+    private static func sha256(source: NXFileByteSource, offset: UInt64, length: UInt64) throws -> Data {
+        guard offset <= source.fileSize, length <= source.fileSize - offset else {
+            throw InspectionError.invalidHeader("HFS0 hash range exceeds the package file.")
+        }
+        var hasher = SHA256()
+        var cursor = offset
+        var remaining = length
+        let chunkLimit: UInt64 = 1024 * 1024
+        while remaining > 0 {
+            let count = Int(min(remaining, chunkLimit))
+            let chunk = try readExactly(source, offset: cursor, count: count)
+            hasher.update(data: chunk)
+            cursor += UInt64(count)
+            remaining -= UInt64(count)
+        }
+        return Data(hasher.finalize())
     }
 
     /// Reject ambiguous directory records before any entry is authenticated or extracted.
