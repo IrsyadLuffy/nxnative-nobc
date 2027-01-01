@@ -485,6 +485,7 @@ struct NXGameLibraryView: View {
     @StateObject private var library = NXGameLibrary()
     @ObservedObject var keyStore: NXBuilderKeyStore
     @State private var showingImporter = false
+    @State private var showingKeyImporter = false
 
     init(keyStore: NXBuilderKeyStore) {
         _keyStore = ObservedObject(wrappedValue: keyStore)
@@ -533,10 +534,29 @@ struct NXGameLibraryView: View {
             }
             .navigationTitle("NXNative Library")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { showingKeyImporter = true } label: {
+                        Label("Import Keys", systemImage: "key")
+                    }
                     Button { showingImporter = true } label: { Label("Import", systemImage: "plus") }
                 }
             }
+            .fileImporter(isPresented: $showingKeyImporter, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
+                switch result {
+                case .success(let urls):
+                    if let url = urls.first { keyStore.importKeys(from: url) }
+                case .failure(let error):
+                    if (error as NSError).code != NSUserCancelledError {
+                        keyStore.errorMessage = "Key import failed: " + error.localizedDescription
+                    }
+                }
+            }
+            .alert("NXNative Key Import", isPresented: Binding(
+                get: { keyStore.errorMessage != nil },
+                set: { if !$0 { keyStore.errorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) { keyStore.errorMessage = nil }
+            } message: { Text(keyStore.errorMessage ?? "") }
             .fileImporter(isPresented: $showingImporter, allowedContentTypes: supportedTypes, allowsMultipleSelection: false) { result in
                 switch result {
                 case .success(let urls):
