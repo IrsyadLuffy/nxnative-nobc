@@ -76,10 +76,11 @@ func dyn(_ tag: Int64, _ value: UInt64, at offset: Int, in data: inout Data) {
     put64(UInt64(bitPattern: tag), at: offset, in: &data)
     put64(value, at: offset + 8, in: &data)
 }
-func makeSymbolNSO(exporting: Bool, invalidTarget: Bool = false) -> Data {
+func makeSymbolNSO(exporting: Bool, invalidTarget: Bool = false, entryNOP: Bool = false) -> Data {
     var text = Data(repeating: 0, count: 0x1000)
     let ro = Data(repeating: 0x52, count: 0x1000)
     let dataSegment = Data(repeating: 0x44, count: 0x1000)
+    if entryNOP { put32(0xD503201F, at: 0, in: &text) } // AArch64 NOP at module entry
     put32(0x100, at: 4, in: &text)
     put32(NXNSOMOD0Parser.magic, at: 0x100, in: &text)
     putSigned32(0x100, at: 0x104, in: &text)
@@ -208,4 +209,45 @@ expect(rollbackAllocator.snapshot().isEmpty, "failed consumer releases all trans
 expect(rollbackMemory.mappings().isEmpty, "failed consumer rolls back provider and consumer mappings")
 expect(rollbackRegistry.snapshot().isEmpty, "failed consumer removes provider and consumer exports")
 
-print("NSO module preparation coordinator integration tests passed.")
+
+// Exercise the real runtime-session lifecycle using a synthetic NSO whose entry
+// contains two NOPs. This verifies bootstrap, shared executable guest memory,
+// repeated bounded execution slices, and deterministic teardown.
+let sessionURL = integrationRoot.appendingPathComponent("session.nso")
+try makeSymbolNSO(exporting: true, entryNOP: true).write(to: sessionURL)
+let sessionImageURL = integrationRoot.appendingPathComponent("session.image")
+let sessionRuntime = NXHorizonRuntime()
+let session = try NXGameRuntimeSession(
+    name: "session-integration",
+    modules: [.init(id: "main", sourceURL: sessionURL, imageURL: sessionImageURL)],
+    entryModuleID: "main",
+    runtime: sessionRuntime,
+    addressRange: 0x7700_0000..<0x7720_0000,
+    stackSize: 0x4000
+)
+let sessionMemory = try sessionRuntime.guestMemory(for: session.processID)
+expect(session.bootstrap.stack.baseAddress != session.preparedModules.modules["main"]?.allocation.baseAddress,
+       "runtime session allocates stack separately from executable module")
+expect(sessionMemory.mappings().count == 4,
+       "runtime session maps three NSO segments plus its initial stack")
+let initialPC = session.bootstrap.cpu.state.programCounter
+expect(try session.run(maximumInstructions: 1) == 1,
+       "runtime session executes the first bounded instruction slice")
+expect(session.bootstrap.cpu.state.programCounter == initialPC + 4,
+       "first bounded slice advances guest PC by one instruction")
+expect(try session.run(maximumInstructions: 1) == 1,
+       "runtime session executes a second bounded instruction slice")
+expect(session.bootstrap.cpu.state.programCounter == initialPC + 8,
+       "second bounded slice resumes from the prior guest PC")
+try session.close()
+expect(sessionMemory.mappings().isEmpty,
+       "runtime session close removes stack and every prepared module mapping")
+do {
+    _ = try session.run(maximumInstructions: 1)
+    fatalError("closed runtime session accepted execution")
+} catch NXHorizonProcessTable.ProcessError.processAlreadyExited {
+    // Expected: closed sessions cannot resume guest execution.
+}
+try session.close() // close is idempotent after successful teardown.
+
+print("NSO module preparation coordinator and runtime session integration tests passed.")
