@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 func expect(_ condition: Bool, _ message: String) {
     if !condition { fputs("FAIL: \(message)\n", stderr); exit(1) }
