@@ -36,4 +36,153 @@ do {
 expect(allocator.snapshot().isEmpty, "duplicate input failure reserves no addresses")
 expect(memory.mappings().isEmpty, "duplicate input failure creates no mappings")
 
-print("NSO module preparation coordinator tests passed.")
+
+func put16(_ value: UInt16, at offset: Int, in data: inout Data) {
+    data[offset] = UInt8(value & 0xff); data[offset + 1] = UInt8(value >> 8)
+}
+func put32(_ value: UInt32, at offset: Int, in data: inout Data) {
+    for i in 0..<4 { data[offset + i] = UInt8((value >> UInt32(i * 8)) & 0xff) }
+}
+func put64(_ value: UInt64, at offset: Int, in data: inout Data) {
+    for i in 0..<8 { data[offset + i] = UInt8((value >> UInt64(i * 8)) & 0xff) }
+}
+func putSigned32(_ value: Int32, at offset: Int, in data: inout Data) {
+    put32(UInt32(bitPattern: value), at: offset, in: &data)
+}
+func dyn(_ tag: Int64, _ value: UInt64, at offset: Int, in data: inout Data) {
+    put64(UInt64(bitPattern: tag), at: offset, in: &data)
+    put64(value, at: offset + 8, in: &data)
+}
+func makeSymbolNSO(exporting: Bool, invalidTarget: Bool = false) -> Data {
+    var text = Data(repeating: 0, count: 0x1000)
+    let ro = Data(repeating: 0x52, count: 0x1000)
+    let dataSegment = Data(repeating: 0x44, count: 0x1000)
+    put32(0x100, at: 4, in: &text)
+    put32(NXNSOMOD0Parser.magic, at: 0x100, in: &text)
+    putSigned32(0x100, at: 0x104, in: &text)
+    putSigned32(0x2f00, at: 0x108, in: &text)
+    putSigned32(0x2f00, at: 0x10c, in: &text)
+
+    var cursor = 0x200
+    if !exporting {
+        dyn(7, 0x400, at: cursor, in: &text); cursor += 0x10
+        dyn(8, 24, at: cursor, in: &text); cursor += 0x10
+        dyn(9, 24, at: cursor, in: &text); cursor += 0x10
+    }
+    dyn(4, 0x700, at: cursor, in: &text); cursor += 0x10
+    dyn(5, 0x800, at: cursor, in: &text); cursor += 0x10
+    dyn(10, 16, at: cursor, in: &text); cursor += 0x10
+    dyn(6, 0x900, at: cursor, in: &text); cursor += 0x10
+    dyn(11, 24, at: cursor, in: &text); cursor += 0x10
+    dyn(0, 0, at: cursor, in: &text)
+
+    if !exporting {
+        put64(invalidTarget ? 0x5000 : 0x2800, at: 0x400, in: &text)
+        put64((UInt64(1) << 32) | UInt64(NXNSOAArch64RelocationValidator.globDatType),
+              at: 0x408, in: &text)
+        put64(0, at: 0x410, in: &text)
+    }
+    put32(1, at: 0x700, in: &text) // one SysV bucket
+    put32(2, at: 0x704, in: &text) // null symbol plus one real symbol
+    let name = Array("\0svcStart\0".utf8)
+    text.replaceSubrange(0x800..<(0x800 + name.count), with: name)
+    put32(1, at: 0x918, in: &text)
+    text[0x91c] = 0x12 // STB_GLOBAL | STT_FUNC
+    put16(exporting ? 1 : 0, at: 0x91e, in: &text)
+    put64(exporting ? 0x500 : 0, at: 0x920, in: &text)
+
+    var image = Data(repeating: 0, count: 0x3100)
+    image.replaceSubrange(0x100..<0x1100, with: text)
+    image.replaceSubrange(0x1100..<0x2100, with: ro)
+    image.replaceSubrange(0x2100..<0x3100, with: dataSegment)
+    var header = Data(repeating: 0, count: Int(NXNSOHeaderParser.headerSize))
+    header.replaceSubrange(0..<4, with: NXNSOHeaderParser.magic)
+    put32(1, at: 4, in: &header)
+    put32(0x38, at: 0x0c, in: &header)
+    let segments: [(Int, UInt32, UInt32, Data)] = [
+        (0x10, 0x100, 0, text),
+        (0x20, 0x1100, 0x1000, ro),
+        (0x30, 0x2100, 0x2000, dataSegment)
+    ]
+    for (offset, fileOffset, memoryOffset, bytes) in segments {
+        put32(fileOffset, at: offset, in: &header)
+        put32(memoryOffset, at: offset + 4, in: &header)
+        put32(UInt32(bytes.count), at: offset + 8, in: &header)
+        let digest = Data(SHA256.hash(data: bytes))
+        let hashOffset = 0xA0 + ((offset - 0x10) / 0x10) * 0x20
+        header.replaceSubrange(hashOffset..<(hashOffset + digest.count), with: digest)
+    }
+    put32(0x1000, at: 0x3c, in: &header)
+    image.replaceSubrange(0..<header.count, with: header)
+    return image
+}
+
+let integrationRoot = FileManager.default.temporaryDirectory
+    .appendingPathComponent("nso-coordinator-integration-\(UUID().uuidString)", isDirectory: true)
+try FileManager.default.createDirectory(at: integrationRoot, withIntermediateDirectories: true)
+defer { try? FileManager.default.removeItem(at: integrationRoot) }
+let providerURL = integrationRoot.appendingPathComponent("provider.nso")
+let consumerURL = integrationRoot.appendingPathComponent("consumer.nso")
+try makeSymbolNSO(exporting: true).write(to: providerURL)
+try makeSymbolNSO(exporting: false).write(to: consumerURL)
+let integrationAllocator = try NXGuestAddressAllocator(rangeStart: 0x7500_0000, rangeEnd: 0x7520_0000)
+let integrationMemory = NXHorizonGuestMemory()
+let integrationRegistry = NXNSOModuleExportRegistry()
+let integrationCoordinator = NXNSOModulePreparationCoordinator(
+    allocator: integrationAllocator, memory: integrationMemory, registry: integrationRegistry
+)
+let providerImage = integrationRoot.appendingPathComponent("provider.image")
+let consumerImage = integrationRoot.appendingPathComponent("consumer.image")
+let integration = try integrationCoordinator.prepare([
+    .init(id: "consumer", sourceURL: consumerURL, imageURL: consumerImage),
+    .init(id: "provider", sourceURL: providerURL, imageURL: providerImage)
+])
+expect(integration.plan.preparationOrder == ["provider", "consumer"],
+       "provider is prepared before consumer even when input order is reversed")
+expect(integration.modules.count == 2, "provider and consumer are both prepared")
+expect(integrationAllocator.snapshot().count == 2 && integrationMemory.mappings().count == 6,
+       "both guest reservations and all six segment mappings remain live")
+guard let provider = integration.modules["provider"],
+      let consumer = integration.modules["consumer"] else {
+    fatalError("integration modules missing")
+}
+let expectedExportAddress = provider.allocation.baseAddress + 0x500
+let consumerRelocated = try integrationMemory.read(
+    at: consumer.result.loaded.loadBase + 0x2800, count: 8
+)
+var expectedBytes = Data(repeating: 0, count: 8)
+put64(expectedExportAddress, at: 0, in: &expectedBytes)
+expect(consumerRelocated == expectedBytes,
+       "consumer GLOB_DAT relocation contains provider's actual allocated guest address")
+expect(integrationRegistry.snapshot().contains(where: {
+    $0.moduleID == "provider" && $0.name == "svcStart" && $0.address == expectedExportAddress
+}), "registry publishes provider symbol at its real guest address")
+try integrationCoordinator.unload(integration)
+expect(integrationAllocator.snapshot().isEmpty && integrationMemory.mappings().isEmpty,
+       "successful integration unload releases every mapping and reservation")
+expect(integrationRegistry.snapshot().isEmpty, "successful integration unload removes exports")
+
+let badConsumerURL = integrationRoot.appendingPathComponent("bad-consumer.nso")
+try makeSymbolNSO(exporting: false, invalidTarget: true).write(to: badConsumerURL)
+let rollbackAllocator = try NXGuestAddressAllocator(rangeStart: 0x7600_0000, rangeEnd: 0x7620_0000)
+let rollbackMemory = NXHorizonGuestMemory()
+let rollbackRegistry = NXNSOModuleExportRegistry()
+let rollbackCoordinator = NXNSOModulePreparationCoordinator(
+    allocator: rollbackAllocator, memory: rollbackMemory, registry: rollbackRegistry
+)
+do {
+    _ = try rollbackCoordinator.prepare([
+        .init(id: "consumer", sourceURL: badConsumerURL,
+              imageURL: integrationRoot.appendingPathComponent("bad-consumer.image")),
+        .init(id: "provider", sourceURL: providerURL,
+              imageURL: integrationRoot.appendingPathComponent("rollback-provider.image"))
+    ])
+    fatalError("coordinator accepted consumer with out-of-image relocation target")
+} catch NXNSOAArch64RelocationValidator.RelocationError.targetOutsideImage {
+    // Provider had already been prepared; the coordinator must roll back the whole transaction.
+}
+expect(rollbackAllocator.snapshot().isEmpty, "failed consumer releases all transaction reservations")
+expect(rollbackMemory.mappings().isEmpty, "failed consumer rolls back provider and consumer mappings")
+expect(rollbackRegistry.snapshot().isEmpty, "failed consumer removes provider and consumer exports")
+
+print("NSO module preparation coordinator integration tests passed.")
