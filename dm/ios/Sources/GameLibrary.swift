@@ -210,17 +210,19 @@ final class NXGameLibrary: ObservableObject {
                         : "\(nca) · NCA \(index)/\(count) · \(path)"
                     Task { @MainActor [weak self] in self?.extractionProgress = detail }
                 }
+                let sectionFailures = extraction.reports.filter { $0.hasPrefix("FAILED — ") }
+                let successfulSections = extraction.reports.count - sectionFailures.count
                 try Self.updatePortManifest(
                     at: manifestURL,
                     stage: "filesystemAuthentication",
-                    state: .succeeded,
-                    detail: "Authenticated PFS0/RomFS extraction completed: " + extraction.reports.joined(separator: "; ")
+                    state: sectionFailures.isEmpty ? .succeeded : .failed,
+                    detail: "Authenticated sections: \(successfulSections); failed sections: \(sectionFailures.count). " + extraction.reports.joined(separator: "; ")
                 )
                 try Self.updatePortManifest(
                     at: manifestURL,
                     stage: "contentExtraction",
-                    state: .succeeded,
-                    detail: "Authenticated PFS0/RomFS content extracted."
+                    state: successfulSections > 0 ? .succeeded : .failed,
+                    detail: "Extracted \(successfulSections) authenticated filesystem section(s); \(sectionFailures.count) section(s) failed."
                 )
                 let inventory = try NXNativeModuleInventory.scan(directory: extraction.directoryURL)
                 let inventoryEncoder = JSONEncoder()
