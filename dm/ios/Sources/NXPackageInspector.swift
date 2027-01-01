@@ -225,7 +225,7 @@ enum NXPackageInspector {
         for entry in entries {
             let name = entry.name
             guard !name.isEmpty, name != ".", name != "..",
-                  !name.contains("/"), !name.contains("\\\\"),
+                  !name.contains("/"), !name.contains("\\"),
                   !name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
                 throw InspectionError.invalidHeader("\(label) contains an unsafe entry name: \(name).")
             }
