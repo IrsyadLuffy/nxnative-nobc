@@ -76,13 +76,13 @@ func dyn(_ tag: Int64, _ value: UInt64, at offset: Int, in data: inout Data) {
     put64(UInt64(bitPattern: tag), at: offset, in: &data)
     put64(value, at: offset + 8, in: &data)
 }
-func makeSymbolNSO(exporting: Bool, invalidTarget: Bool = false, entryNOP: Bool = false) -> Data {
+func makeSymbolNSO(exporting: Bool, invalidTarget: Bool = false, entryNOP: Bool = false, entrySVC: Bool = false) -> Data {
     var text = Data(repeating: 0, count: 0x1000)
     let ro = Data(repeating: 0x52, count: 0x1000)
     let dataSegment = Data(repeating: 0x44, count: 0x1000)
     if entryNOP {
         put32(0x14000004, at: 0, in: &text) // B +0x10, past the MOD0 pointer at +4
-        put32(0xD503201F, at: 0x10, in: &text)
+        put32(entrySVC ? 0xD4024681 : 0xD503201F, at: 0x10, in: &text) // SVC #0x1234 or NOP
         put32(0xD503201F, at: 0x14, in: &text)
     }
     put32(0x100, at: 4, in: &text)
@@ -253,6 +253,36 @@ do {
     // Expected: closed sessions cannot resume guest execution.
 }
 try session.close() // close is idempotent after successful teardown.
+
+// An unhandled guest SVC must stop the current slice without advancing past the
+// instruction. Registering its service handler should allow the same session to resume.
+let svcURL = integrationRoot.appendingPathComponent("svc-session.nso")
+try makeSymbolNSO(exporting: true, entryNOP: true, entrySVC: true).write(to: svcURL)
+let svcRuntime = NXHorizonRuntime()
+let svcSession = try NXGameRuntimeSession(
+    name: "svc-session",
+    modules: [.init(id: "main", sourceURL: svcURL,
+                    imageURL: integrationRoot.appendingPathComponent("svc-session.image"))],
+    entryModuleID: "main", runtime: svcRuntime,
+    addressRange: 0x7900_0000..<0x7920_0000, stackSize: 0x4000
+)
+_ = try svcSession.run(maximumInstructions: 1) // branch over MOD0
+let svcPC = svcSession.bootstrap.cpu.state.programCounter
+do {
+    _ = try svcSession.run(maximumInstructions: 1)
+    fatalError("runtime session silently accepted an unhandled SVC")
+} catch NXHorizonRuntime.RuntimeError.unhandledSupervisorCall(0x1234) {
+    // Expected: unsupported service call is surfaced to the host.
+}
+expect(svcSession.bootstrap.cpu.state.programCounter == svcPC,
+       "unhandled SVC leaves the guest PC at the service instruction for retry")
+svcRuntime.registerSupervisorCall(0x1234) { arguments in arguments[0] &+ 7 }
+expect(try svcSession.run(maximumInstructions: 1) == 1,
+       "runtime session resumes the same SVC after its handler is registered")
+expect(svcSession.bootstrap.cpu.state.programCounter == svcPC + 4 &&
+       svcSession.bootstrap.cpu.state.register(0) == 7,
+       "handled SVC advances the guest PC and returns its result in X0")
+try svcSession.close()
 
 // A missing entry-module selection must unwind the already prepared module set
 // and discard the process before any guest thread is bootstrapped.
