@@ -32,12 +32,14 @@ final class NXNSOModulePreparationCoordinator {
 
     enum CoordinatorError: LocalizedError {
         case duplicateModule(String)
+        case imageDestinationUnavailable(String)
         case invalidImageSpan(String)
         case missingPreparedDependency(String)
 
         var errorDescription: String? {
             switch self {
             case .duplicateModule(let id): return "Duplicate NSO module input: " + id
+            case .imageDestinationUnavailable(let id): return "NSO image destination must be unique and must not already exist: " + id
             case .invalidImageSpan(let id): return "Unable to reserve a valid guest image span for module: " + id
             case .missingPreparedDependency(let id): return "A required provider was not prepared before consumer: " + id
             }
@@ -71,11 +73,20 @@ final class NXNSOModulePreparationCoordinator {
         var allocations: [String: NXGuestAddressAllocator.Allocation] = [:]
         var prepared: [String: PreparedModule] = [:]
         var registered: [String] = []
+        // Only delete image files created by this prepare transaction. Callers may
+        // supply stable destinations, so never remove a pre-existing file on failure.
+        var ownedImageURLs = Set<URL>()
 
         do {
+            var imageDestinations = Set<URL>()
             for input in inputs {
                 guard !input.id.isEmpty, seen.insert(input.id).inserted else {
                     throw CoordinatorError.duplicateModule(input.id)
+                }
+                guard input.imageURL.isFileURL,
+                      imageDestinations.insert(input.imageURL.standardizedFileURL).inserted,
+                      !FileManager.default.fileExists(atPath: input.imageURL.path) else {
+                    throw CoordinatorError.imageDestinationUnavailable(input.id)
                 }
             }
             var plannerInputs: [NXNSOModuleDependencyCoordinator.Input] = []
@@ -86,6 +97,7 @@ final class NXNSOModulePreparationCoordinator {
                 let assembled = try NXNSOImageAssembler.assemble(
                     header: header, from: source, to: input.imageURL, limits: assemblyLimits
                 )
+                ownedImageURLs.insert(assembled.imageURL.standardizedFileURL)
                 let image = try Data(contentsOf: assembled.imageURL, options: .mappedIfSafe)
                 let mod0 = try NXNSOMOD0Parser.parseNSO(image)
                 let dynamic = try NXNSODynamicTableParser.parse(image, mod0: mod0)
@@ -99,6 +111,7 @@ final class NXNSOModulePreparationCoordinator {
                 // The executable preparation pipeline assembles its own final image
                 // later, so remove this file before that second assembly pass.
                 try FileManager.default.removeItem(at: assembled.imageURL)
+                ownedImageURLs.remove(assembled.imageURL.standardizedFileURL)
                 symbolsByID[input.id] = symbols
                 plannerInputs.append(.init(moduleID: input.id, symbols: symbols))
 
@@ -154,6 +167,7 @@ final class NXNSOModulePreparationCoordinator {
                     exports: exportMap, assemblyLimits: assemblyLimits, loaderLimits: loaderLimits
                 )
                 prepared[id] = PreparedModule(id: id, result: moduleResult, allocation: allocation)
+                ownedImageURLs.insert(input.imageURL.standardizedFileURL)
             }
             return Result(plan: plan, modules: prepared)
         } catch {
@@ -165,7 +179,9 @@ final class NXNSOModulePreparationCoordinator {
             }
             for id in registered.reversed() { try? registry.unregister(moduleID: id) }
             for allocation in allocations.values { try? allocator.release(allocation) }
-            for input in inputs { try? FileManager.default.removeItem(at: input.imageURL) }
+            for imageURL in ownedImageURLs {
+                try? FileManager.default.removeItem(at: imageURL)
+            }
             throw error
         }
     }
