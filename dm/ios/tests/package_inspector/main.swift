@@ -3,6 +3,8 @@ import Foundation
 enum PackageInspectorTests {
     static func run() throws {
         try testValidNSP()
+        try testDuplicatePFS0Names()
+        try testOverlappingPFS0Entries()
         try testBadNSPMagic()
         try testTruncatedNSP()
         try testOutOfRangeNSPEntry()
@@ -62,6 +64,30 @@ enum PackageInspectorTests {
             try check(report.entries[0].offset == 0x31, "NSP entry offset must be absolute from the start of the package")
         }
     }
+    private static func testDuplicatePFS0Names() throws {
+        var data = Data("PFS0".utf8)
+        append32(2, to: &data); append32(10, to: &data); append32(0, to: &data)
+        append64(0, to: &data); append64(1, to: &data); append32(0, to: &data); append32(0, to: &data)
+        append64(1, to: &data); append64(1, to: &data); append32(0, to: &data); append32(0, to: &data)
+        data.append(contentsOf: Data("same.nca\0".utf8))
+        data.append(contentsOf: [0xaa, 0xbb])
+        try withFile(data) { url in
+            try expectError(.invalidHeader("")) { _ = try NXPackageInspector.inspect(url: url, format: "nsp") }
+        }
+    }
+
+    private static func testOverlappingPFS0Entries() throws {
+        var data = Data("PFS0".utf8)
+        append32(2, to: &data); append32(12, to: &data); append32(0, to: &data)
+        append64(0, to: &data); append64(2, to: &data); append32(0, to: &data); append32(0, to: &data)
+        append64(1, to: &data); append64(2, to: &data); append32(6, to: &data); append32(0, to: &data)
+        data.append(contentsOf: Data("a.nca\0b.nca\0".utf8))
+        data.append(contentsOf: [0xaa, 0xbb, 0xcc])
+        try withFile(data) { url in
+            try expectError(.invalidHeader("")) { _ = try NXPackageInspector.inspect(url: url, format: "nsp") }
+        }
+    }
+
     private static func testBadNSPMagic() throws {
         try withFile(Data("NOPE".utf8) + Data(repeating: 0, count: 20)) { url in
             try expectError(.invalidHeader("")) { _ = try NXPackageInspector.inspect(url: url, format: "nsp") }
