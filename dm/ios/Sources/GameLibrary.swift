@@ -114,7 +114,7 @@ final class NXGameLibrary: ObservableObject {
     /// Runs package/NCA inspection away from the main actor so large XCI files
     /// cannot freeze SwiftUI. The UI receives only progress and the final report.
     func inspectPackage(_ game: NXGameRecord, keyStore: NXBuilderKeyStore) {
-        guard !isInspecting else { return }
+        guard !isInspecting, !isExtracting else { return }
         let source = importsURL.appendingPathComponent(game.sourceFilename)
         let workspace = workspacesURL.appendingPathComponent(game.id, isDirectory: true)
         let parsedKeys = keyStore.extractionKeySnapshot()
@@ -181,7 +181,7 @@ final class NXGameLibrary: ObservableObject {
     }
 
     func extractAuthenticatedFileSystems(_ game: NXGameRecord, keyStore: NXBuilderKeyStore) {
-        guard !isExtracting else { return }
+        guard !isExtracting, !isInspecting else { return }
         guard game.importKind == .gamePackage else {
             errorMessage = game.importKind == .extractedDump
                 ? "Authenticated extraction from an already-extracted folder is not implemented yet."
@@ -425,7 +425,7 @@ struct NXGameOptionsView: View {
                 }
                 GroupBox("Package inspection") {
                     VStack(alignment: .leading, spacing: 10) {
-                        Button(game.importKind == .extractedDump ? "Inspect folder" : "Inspect package", action: onInspect).buttonStyle(.borderedProminent).disabled(game.importKind == .component || isInspecting)
+                        Button(game.importKind == .extractedDump ? "Inspect folder" : "Inspect package", action: onInspect).buttonStyle(.borderedProminent).disabled(game.importKind == .component || isInspecting || isExtracting)
                         if isInspecting { ProgressView(inspectionProgress ?? "Inspecting…") }
                         if let inspectionReport { Text(inspectionReport).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
                         else { Text("No inspection report yet.").font(.footnote).foregroundStyle(.secondary) }
@@ -439,7 +439,7 @@ struct NXGameOptionsView: View {
                                 Label("Extract authenticated PFS0/RomFS", systemImage: "folder.badge.arrow.down")
                             }
                             .buttonStyle(.borderedProminent)
-                            .disabled(game.importKind != .gamePackage || isExtracting)
+                            .disabled(game.importKind != .gamePackage || isExtracting || isInspecting)
                             if isExtracting {
                                 Button("Cancel", role: .destructive, action: onCancelExtraction).buttonStyle(.bordered)
                             }
