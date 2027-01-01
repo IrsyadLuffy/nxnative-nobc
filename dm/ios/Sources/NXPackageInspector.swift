@@ -115,13 +115,16 @@ enum NXPackageInspector {
             guard nameStart < table.count, let terminator = table[nameStart...].firstIndex(of: 0) else {
                 throw InspectionError.invalidHeader("PFS0 filename is not NUL-terminated.")
             }
-            let name = String(decoding: table[nameStart..<terminator], as: UTF8.self)
+            guard let name = String(data: table[nameStart..<terminator], encoding: .utf8), !name.isEmpty else {
+                throw InspectionError.invalidHeader("PFS0 filename is empty or is not valid UTF-8.")
+            }
             let dataStart = UInt64(total)
             guard dataStart <= source.fileSize, offset <= source.fileSize - dataStart, size <= source.fileSize - dataStart - offset else {
                 throw InspectionError.invalidHeader("PFS0 entry extends beyond the package file.")
             }
             entries.append(Entry(name: name, offset: dataStart + offset, size: size))
         }
+        try validateDirectoryEntries(entries, label: "PFS0")
         return Report(format: "NSP / PFS0", summary: "Valid PFS0 directory. \(count) entries; directory size \(total) bytes. Entry offsets are absolute file offsets.", entries: entries)
     }
 
@@ -202,14 +205,35 @@ enum NXPackageInspector {
             guard nameStart < table.count, let terminator = table[nameStart...].firstIndex(of: 0) else {
                 throw InspectionError.invalidHeader("HFS0 filename is not NUL-terminated.")
             }
-            let name = String(decoding: table[nameStart..<terminator], as: UTF8.self)
-            guard !name.isEmpty, offset <= partitionSize - dataStart,
+            guard let name = String(data: table[nameStart..<terminator], encoding: .utf8), !name.isEmpty else {
+                throw InspectionError.invalidHeader("HFS0 filename is empty or is not valid UTF-8.")
+            }
+            guard offset <= partitionSize - dataStart,
                   size <= partitionSize - dataStart - offset else {
                 throw InspectionError.invalidHeader("HFS0 entry extends beyond its partition.")
             }
             result.append(Entry(name: name, offset: partitionOffset + dataStart + offset, size: size))
         }
+        try validateDirectoryEntries(result, label: "HFS0")
         return result
+    }
+
+    /// Reject ambiguous directory records before any entry is authenticated or extracted.
+    /// A malformed archive must not hide content behind duplicate names or overlapping ranges.
+    private static func validateDirectoryEntries(_ entries: [Entry], label: String) throws {
+        var names = Set<String>()
+        for entry in entries {
+            guard names.insert(entry.name).inserted else {
+                throw InspectionError.invalidHeader("\(label) contains duplicate entry name: \(entry.name).")
+            }
+        }
+        let nonEmpty = entries.filter { $0.size > 0 }.sorted { $0.offset < $1.offset }
+        for pair in zip(nonEmpty, nonEmpty.dropFirst()) {
+            let (end, overflow) = pair.0.offset.addingReportingOverflow(pair.0.size)
+            guard !overflow, end <= pair.1.offset else {
+                throw InspectionError.invalidHeader("\(label) entries overlap: \(pair.0.name) and \(pair.1.name).")
+            }
+        }
     }
 
     private static func readExactly(_ source: NXFileByteSource, offset: UInt64, count: Int) throws -> Data {
