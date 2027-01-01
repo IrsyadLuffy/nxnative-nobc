@@ -181,30 +181,36 @@ final class NXBuilderKeyStore: ObservableObject {
                 let isPFS0 = fsHeader.fileSystemType == NXNCAFileSystemHeaderParser.FileSystemType.partitionFS.rawValue
                 guard isRomFS || isPFS0 else { continue }
 
-                let sectionKey: Data? = section.encryptionType == NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue
-                    ? try NXNCAContentKeyResolver.resolve(header: header, section: section, keySet: keySet, titleKeyResolver: titleResolver)
-                    : nil
-                let folderName = "section-" + String(section.index) + "-" + UUID().uuidString
-                let folder = extractionRoot.appendingPathComponent(folderName, isDirectory: true)
+                do {
+                    let sectionKey: Data? = section.encryptionType == NXNCAFileSystemHeaderParser.EncryptionType.aesCTR.rawValue
+                        ? try NXNCAContentKeyResolver.resolve(header: header, section: section, keySet: keySet, titleKeyResolver: titleResolver)
+                        : nil
+                    let folderName = "section-" + String(section.index) + "-" + UUID().uuidString
+                    let folder = extractionRoot.appendingPathComponent(folderName, isDirectory: true)
 
-                if isRomFS {
-                    let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(
-                        ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey
-                    )
-                    try filesystem.extractAll(to: folder, shouldCancel: shouldCancel) { fileIndex, fileCount, path, completed, total in
-                        progress(item.name, ncaIndex + 1, ncaItems.count, path, completed, total)
+                    if isRomFS {
+                        let filesystem = try NXNCASectionAccess.openAuthenticatedRomFS(
+                            ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey
+                        )
+                        try filesystem.extractAll(to: folder, shouldCancel: shouldCancel) { fileIndex, fileCount, path, completed, total in
+                            progress(item.name, ncaIndex + 1, ncaItems.count, path, completed, total)
+                        }
+                        if shouldCancel() { throw CancellationError() }
+                        extracted.append("\(item.name) · section \(section.index) · authenticated RomFS · \(filesystem.fileCount) files")
+                    } else {
+                        let filesystem = try NXNCASectionAccess.openAuthenticatedPFS0(
+                            ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey
+                        )
+                        try filesystem.extractAll(to: folder, shouldCancel: shouldCancel) { fileIndex, fileCount, path, completed, total in
+                            progress(item.name, ncaIndex + 1, ncaItems.count, path, completed, total)
+                        }
+                        if shouldCancel() { throw CancellationError() }
+                        extracted.append("\(item.name) · section \(section.index) · authenticated PFS0 · \(filesystem.entryCount) files")
                     }
-                    if shouldCancel() { throw CancellationError() }
-                    extracted.append("\(item.name) · section \(section.index) · authenticated RomFS · \(filesystem.fileCount) files")
-                } else {
-                    let filesystem = try NXNCASectionAccess.openAuthenticatedPFS0(
-                        ncaEntry: ncaEntry, section: section, filesystemHeader: fsHeader, sectionKey: sectionKey
-                    )
-                    try filesystem.extractAll(to: folder, shouldCancel: shouldCancel) { fileIndex, fileCount, path, completed, total in
-                        progress(item.name, ncaIndex + 1, ncaItems.count, path, completed, total)
-                    }
-                    if shouldCancel() { throw CancellationError() }
-                    extracted.append("\(item.name) · section \(section.index) · authenticated PFS0 · \(filesystem.entryCount) files")
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    extracted.append("FAILED — \(item.name) · section \(section.index) · \(error.localizedDescription)")
                 }
             }
         }
