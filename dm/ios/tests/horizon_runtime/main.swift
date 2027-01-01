@@ -465,6 +465,34 @@ do {
         _ = try runtime.connectIPC(to: port, from: serverProcess.processID)
         expect(false, "server process exit closes its owned IPC port")
     } catch NXHorizonRuntime.RuntimeError.processHasNoTrackedThreads {}
+    // A prepared multi-module image can share the process address space and
+    // enter the existing scheduler/CPU lifecycle without being mapped twice.
+    let preparedTable = NXHorizonProcessTable(firstProcessID: 0xA00, priorityRange: 0...10)
+    let preparedRuntime = NXHorizonRuntime(
+        processTable: preparedTable, scheduler: NXHorizonScheduler(priorityRange: 0...10)
+    )
+    let preparedProcess = try preparedRuntime.createProcess(name: "prepared-module-set")
+    let preparedMemory = try preparedRuntime.guestMemory(for: preparedProcess.processID)
+    try preparedMemory.map(
+        at: 0x500000, size: 0x1000, permissions: [.read, .execute],
+        initialData: Data([0x1F, 0x20, 0x03, 0xD5])
+    )
+    let preparedBoot = try preparedRuntime.bootstrapPreparedThread(
+        processID: preparedProcess.processID, entryPoint: 0x500000,
+        stackBase: 0x90000000, stackSize: 0x4000, priority: 2
+    )
+    expect(preparedBoot.cpu.state.programCounter == 0x500000,
+           "prepared-module bootstrap attaches CPU at existing executable entry")
+    expect(preparedBoot.stack.baseAddress == 0x90000000,
+           "prepared-module bootstrap creates a writable process stack")
+    expect(try preparedRuntime.scheduleNext()?.key == preparedBoot.key,
+           "prepared-module bootstrap registers the initial thread with scheduler")
+    expect(try preparedRuntime.execute(preparedBoot.key, maximumInstructions: 1) == 1,
+           "prepared-module bootstrap executes from the already-mapped image")
+    try preparedRuntime.exitProcess(preparedProcess.processID, code: 0)
+    try preparedMemory.unmap(at: 0x90000000)
+    try preparedMemory.unmap(at: 0x500000)
+
     print("Horizon runtime integration tests passed")
 } catch {
     fputs("FAIL: unexpected error: \(error)\n", stderr)
