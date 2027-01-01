@@ -4,6 +4,7 @@ enum PackageInspectorTests {
     static func run() throws {
         try testValidNSP()
         try testDuplicatePFS0Names()
+        try testUnsafePFS0Path()
         try testOverlappingPFS0Entries()
         try testBadNSPMagic()
         try testTruncatedNSP()
@@ -83,6 +84,18 @@ enum PackageInspectorTests {
         append64(1, to: &data); append64(2, to: &data); append32(6, to: &data); append32(0, to: &data)
         data.append(contentsOf: Data("a.nca\0b.nca\0".utf8))
         data.append(contentsOf: [0xaa, 0xbb, 0xcc])
+        try withFile(data) { url in
+            try expectError(.invalidHeader("")) { _ = try NXPackageInspector.inspect(url: url, format: "nsp") }
+        }
+    }
+
+    private static func testUnsafePFS0Path() throws {
+        let name = Data("../escape.nca\0".utf8)
+        var data = Data("PFS0".utf8)
+        append32(1, to: &data); append32(UInt32(name.count), to: &data); append32(0, to: &data)
+        append64(0, to: &data); append64(1, to: &data); append32(0, to: &data); append32(0, to: &data)
+        data.append(name)
+        data.append(0xaa)
         try withFile(data) { url in
             try expectError(.invalidHeader("")) { _ = try NXPackageInspector.inspect(url: url, format: "nsp") }
         }
