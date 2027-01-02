@@ -245,10 +245,16 @@ final class NXGameLibrary: ObservableObject {
                 )
                 try Self.updatePortManifest(
                     at: manifestURL,
-                    stage: "moduleRewrite",
+                    stage: "moduleImageAssembly",
                     state: nsoBuild.rejectedCount == 0 ? .succeeded : .failed,
-                    detail: "NSO images assembled: \(nsoBuild.assembledCount); rejected: \(nsoBuild.rejectedCount). " +
+                    detail: "Unrelocated NSO intermediate images assembled: \(nsoBuild.assembledCount); rejected: \(nsoBuild.rejectedCount). " +
                         nsoBuild.rejections.joined(separator: "; ")
+                )
+                try Self.updatePortManifest(
+                    at: manifestURL,
+                    stage: "moduleRewrite",
+                    state: .pending,
+                    detail: "Not completed: current output is an unrelocated NSO intermediate image, not a rewritten or runnable module."
                 )
                 await MainActor.run {
                     self?.inspectionReports[game.id] = "Authenticated filesystem extraction complete\n" + extraction.reports.joined(separator: "\n")
@@ -327,7 +333,7 @@ final class NXGameLibrary: ObservableObject {
             "source_format": game.sourceExtension, "source_bytes": game.sourceBytes,
             "import_kind": game.importKind.rawValue,
             "created_at": ISO8601DateFormatter().string(from: game.importedAt),
-            "stage_status": ["inspection": "pending", "extraction": "pending", "module_rewrite": "pending", "shader_translation": "pending", "metal_compilation": "pending"]
+            "stage_status": ["inspection": "pending", "extraction": "pending", "module_inventory": "pending", "module_image_assembly": "pending", "module_rewrite": "pending", "shader_translation": "pending", "metal_compilation": "pending"]
         ]
         let data = try JSONSerialization.data(withJSONObject: descriptor, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: workspace.appendingPathComponent("workspace.json"), options: .atomic)
@@ -346,6 +352,8 @@ final class NXGameLibrary: ObservableObject {
                 "packageInspection": .init(),
                 "filesystemAuthentication": .init(),
                 "contentExtraction": .init(),
+                "moduleInventory": .init(),
+                "moduleImageAssembly": .init(),
                 "moduleRewrite": .init(),
                 "shaderTranslation": .init(),
                 "runtimeAssembly": .init()
