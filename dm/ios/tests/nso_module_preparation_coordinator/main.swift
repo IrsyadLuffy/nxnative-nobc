@@ -199,6 +199,30 @@ expect(relocatedManifest.isRelocated && !relocatedManifest.isRunnable,
 expect(Data(persistedRelocatedBytes[0x2800..<0x2808]) == expectedBytes,
        "persisted image contains the resolved provider address at the relocation target")
 
+// A second write must not overwrite caller-owned output, and size limits must
+// be enforced before a partial file is created.
+do {
+    _ = try NXNSORelocatedImageWriter.write(
+        consumer, from: integrationMemory, to: relocatedOutputURL
+    )
+    fatalError("relocated image writer overwrote an existing destination")
+} catch NXNSORelocatedImageWriter.WriteError.invalidDestination {
+    // Expected: the original output remains caller-owned.
+}
+expect(try Data(contentsOf: relocatedOutputURL) == persistedRelocatedBytes,
+       "existing relocated output remains unchanged after destination rejection")
+let oversizedOutputURL = integrationRoot.appendingPathComponent("oversized.relocated.bin")
+do {
+    _ = try NXNSORelocatedImageWriter.write(
+        consumer, from: integrationMemory, to: oversizedOutputURL, maximumImageBytes: 1
+    )
+    fatalError("relocated image writer ignored its maximum image size")
+} catch NXNSORelocatedImageWriter.WriteError.imageTooLarge {
+    // Expected: no output file is created for an oversized image.
+}
+expect(!FileManager.default.fileExists(atPath: oversizedOutputURL.path),
+       "oversized image rejection leaves no output file")
+
 try integrationCoordinator.unload(integration)
 expect(integrationAllocator.snapshot().isEmpty && integrationMemory.mappings().isEmpty,
        "successful integration unload releases every mapping and reservation")
