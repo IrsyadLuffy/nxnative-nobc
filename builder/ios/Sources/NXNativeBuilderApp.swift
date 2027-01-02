@@ -87,6 +87,7 @@ struct NXBuilderStatusView: View {
                     Label("Extracted-folder marker inspection", systemImage: "checkmark.circle.fill")
                     Label("prod.keys in-memory parsing", systemImage: "checkmark.circle.fill")
                     Label("NCA header and key groundwork", systemImage: "checkmark.circle.fill")
+                    Label("NSO module inventory and intermediate image assembly", systemImage: "checkmark.circle.fill")
                 }
                 Section("Extraction available for NSP / XCI") {
                     Label("Authenticated PFS0 and RomFS inspection", systemImage: "checkmark.circle.fill")
@@ -96,12 +97,12 @@ struct NXBuilderStatusView: View {
                 Section("Remaining build stages") {
                     Label("Authenticated extraction directly from extracted folders", systemImage: "circle")
                     Label("Update / BKTR merging", systemImage: "circle")
-                    Label("Module rewriting", systemImage: "circle")
+                    Label("True NSO rewriting and relocation-ready module output", systemImage: "circle")
                     Label("Shader translation", systemImage: "circle")
                     Label("Runtime assembly and IPA export", systemImage: "circle")
                 }
                 Section {
-                    Text("Authenticated PFS0 and RomFS inspection and Files-based RomFS extraction are connected in Library for NSP/XCI packages. Extraction runs in a background task, streams verified data in bounded chunks, reports file and byte progress, and removes partial output on cancellation or failure. Extracted-folder inputs are structurally inspected, but authenticated extraction directly from folders is not connected yet. A successful extraction does not mean the game can be rebuilt yet.")
+                    Text("Authenticated PFS0 and RomFS inspection and Files-based RomFS extraction are connected in Library for NSP/XCI packages. Extraction runs in a background task, streams verified data in bounded chunks, reports file and byte progress, and removes partial output on cancellation or failure. Extracted-folder inputs are structurally inspected, but authenticated extraction directly from folders is not connected yet. NSO inventory and intermediate image assembly are connected after authenticated package extraction; these images are not yet rewritten or runnable. A successful extraction does not mean the game can be rebuilt yet.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
