@@ -8,7 +8,24 @@ VERSION=3.5.10
 EXPECTED_COMMIT=938b2b47eb2a7c2d12fd0f23aa14b560249883ca
 mkdir -p "$(dirname "$DEST")"
 if [ ! -d "$DEST/.git" ]; then
-  git clone --depth 1 --branch "openssl-$VERSION" https://github.com/openssl/openssl.git "$DEST"
+  # GitHub-hosted runners occasionally lose connectivity mid-checkout.
+  # Retry transient transport failures, while keeping the tag/commit pin below.
+  for attempt in 1 2 3 4 5; do
+    rm -rf "$DEST"
+    if git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
+      clone --depth 1 --branch "openssl-$VERSION" \
+      https://github.com/openssl/openssl.git "$DEST"; then
+      break
+    fi
+    rm -rf "$DEST"
+    if [ "$attempt" -eq 5 ]; then
+      echo "Unable to download pinned OpenSSL after $attempt attempts." >&2
+      exit 1
+    fi
+    delay=$((attempt * 10))
+    echo "OpenSSL checkout failed; retrying in ${delay}s (attempt $((attempt + 1))/5)." >&2
+    sleep "$delay"
+  done
 fi
 ACTUAL_COMMIT=$(git -C "$DEST" rev-parse HEAD)
 if [ "$ACTUAL_COMMIT" != "$EXPECTED_COMMIT" ]; then
