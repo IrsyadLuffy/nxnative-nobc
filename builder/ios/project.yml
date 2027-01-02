@@ -23,6 +23,16 @@ targets:
       - path: ../../dm/ios/Sources/NXNSODynamicSymbolParser.swift
       - path: ../../dm/ios/Sources/NXNSOImportResolver.swift
       - path: ../../dm/ios/Sources/NXNSOModuleExportRegistry.swift
+      - path: ../../dm/ios/Sources/NXNSOModuleDependencyCoordinator.swift
+      - path: ../../dm/ios/Sources/NXNSOModulePreparationCoordinator.swift
+      - path: ../../dm/ios/Sources/NXHorizonProcessTable.swift
+      - path: ../../dm/ios/Sources/NXHorizonScheduler.swift
+      - path: ../../dm/ios/Sources/NXHorizonSynchronization.swift
+      - path: ../../dm/ios/Sources/NXAArch64CPU.swift
+      - path: ../../dm/ios/Sources/NXHorizonIPC.swift
+      - path: ../../dm/ios/Sources/NXHorizonTLSAllocator.swift
+      - path: ../../dm/ios/Sources/NXHorizonRuntime.swift
+      - path: ../../dm/ios/Sources/NXGameRuntimeSession.swift
       - path: ../../dm/ios/Sources/NXNSOAArch64RelocationValidator.swift
       - path: ../../dm/ios/Sources/NXNSORELRDecoder.swift
       - path: ../../dm/ios/Sources/NXNSORelocationPipeline.swift
