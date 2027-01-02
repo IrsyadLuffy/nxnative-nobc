@@ -604,7 +604,7 @@ struct NXGameOptionsView: View {
                             if isPreparingModules {
                                 ProgressView(modulePreparationProgress ?? "Preparing modules…")
                             }
-                            Text("Scans the extracted folder, assembles NSO images, and validates dependency-ordered relocation in temporary guest memory. Validation mappings are unloaded afterward; this does not produce rewritten module files or make the game runnable.")
+                            Text("Scans the extracted folder, assembles NSO images, applies dependency-ordered relocations, and persists relocated module images. Guest mappings are unloaded afterward; the outputs are not runnable game executables.")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
