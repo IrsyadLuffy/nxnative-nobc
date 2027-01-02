@@ -185,6 +185,20 @@ expect(consumerRelocated == expectedBytes,
 expect(integrationRegistry.snapshot().contains(where: {
     $0.moduleID == "provider" && $0.name == "svcStart" && $0.address == expectedExportAddress
 }), "registry publishes provider symbol at its real guest address")
+
+// Persist the consumer's relocated guest image and verify the actual bytes on disk.
+let relocatedOutputURL = integrationRoot.appendingPathComponent("consumer.relocated.bin")
+let relocatedManifest = try NXNSORelocatedImageWriter.write(
+    consumer, from: integrationMemory, to: relocatedOutputURL
+)
+let persistedRelocatedBytes = try Data(contentsOf: relocatedOutputURL)
+expect(UInt64(persistedRelocatedBytes.count) == relocatedManifest.imageSize,
+       "persisted relocated image has the declared image size")
+expect(relocatedManifest.isRelocated && !relocatedManifest.isRunnable,
+       "persisted image is marked relocated but not runnable")
+expect(Data(persistedRelocatedBytes[0x2800..<0x2808]) == expectedBytes,
+       "persisted image contains the resolved provider address at the relocation target")
+
 try integrationCoordinator.unload(integration)
 expect(integrationAllocator.snapshot().isEmpty && integrationMemory.mappings().isEmpty,
        "successful integration unload releases every mapping and reservation")
