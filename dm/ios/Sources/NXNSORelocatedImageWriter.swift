@@ -50,10 +50,14 @@ enum NXNSORelocatedImageWriter {
                     throw WriteError.invalidMapping
                 }
                 let relativeOffset = mapping.baseAddress - prepared.allocation.baseAddress
-                guard relativeOffset <= imageSize else { throw WriteError.invalidMapping }
+                guard relativeOffset < imageSize else { throw WriteError.invalidMapping }
                 let available = imageSize - relativeOffset
-                let byteCount = min(mapping.size, available)
-                guard byteCount > 0 else { throw WriteError.invalidMapping }
+                // Never silently truncate a mapping: that would produce an image whose
+                // manifest claims a complete relocation while dropping mapped bytes.
+                guard mapping.size > 0, mapping.size <= available else {
+                    throw WriteError.invalidMapping
+                }
+                let byteCount = mapping.size
                 try output.seek(toOffset: relativeOffset)
                 var copied: UInt64 = 0
                 while copied < byteCount {
