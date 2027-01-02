@@ -255,6 +255,9 @@ final class NXGameLibrary: ObservableObject {
                             )
                         }
                         let prepared = try coordinator.prepare(inputs)
+                        // Always release guest mappings and allocator reservations, even
+                        // when persistence or manifest writing fails midway through the loop.
+                        defer { try? coordinator.unload(prepared) }
                         let relocationCount = prepared.modules.values.reduce(0) {
                             $0 + $1.result.relocationCount
                         }
@@ -277,7 +280,6 @@ final class NXGameLibrary: ObservableObject {
                         guard persistedCount == prepared.modules.count else {
                             throw NXNSOModulePreparationCoordinator.CoordinatorError.invalidImageSpan("relocated output count mismatch")
                         }
-                        try coordinator.unload(prepared)
                         try? FileManager.default.removeItem(at: validationRoot)
                         relocationValidationSummary = "NSO relocation validation: passed for \(prepared.modules.count) modules; applied \(relocationCount) relocations. Persisted relocated images: \(persistedCount). Preparation order: \(order). Guest mappings were unloaded; outputs remain non-runnable."
                         try Self.updatePortManifest(
