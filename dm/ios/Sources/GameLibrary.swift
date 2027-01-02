@@ -286,7 +286,7 @@ final class NXGameLibrary: ObservableObject {
                         )
                         try Self.updatePortManifest(
                             at: manifestURL, stage: "moduleRewrite", state: .succeeded,
-                            detail: "Persisted and verified relocated NSO memory images: \(persistedCount). Outputs are relocated module images, not runnable executables."
+                            detail: "Persisted relocated NSO memory images: \(persistedCount). Outputs are relocated module images, not runnable executables."
                         )
                     } catch {
                         try? FileManager.default.removeItem(at: validationRoot)
