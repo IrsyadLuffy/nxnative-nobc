@@ -195,7 +195,7 @@ final class NXGameLibrary: ObservableObject {
         let workspace = workspacesURL.appendingPathComponent(game.id, isDirectory: true)
         let manifestURL = workspace.appendingPathComponent("port-package.json")
         isPreparingModules = true
-        modulePreparationProgress = "Scanning extracted game files…"
+        modulePreparationProgress = "Scanning, assembling and validating NSO modules…"
         errorMessage = nil
         modulePreparationTask = Task.detached(priority: .userInitiated) { [weak self] in
             var inventoryCompleted = false
@@ -222,11 +222,57 @@ final class NXGameLibrary: ObservableObject {
                     at: manifestURL, stage: "moduleImageAssembly", state: assemblyState,
                     detail: "Unrelocated NSO intermediate images assembled: \(result.assembledCount); rejected: \(result.rejectedCount). " + result.rejections.joined(separator: "; ")
                 )
-                try Self.updatePortManifest(
-                    at: manifestURL, stage: "moduleRewrite", state: .pending,
-                    detail: "Not completed: current output is an unrelocated NSO intermediate image, not a rewritten or runnable module."
-                )
-                let summary = "Extracted-folder module preparation\nScanned files: \(inventory.scannedFileCount)\nCandidates: \(inventory.candidateCount)\nNSO images assembled: \(result.assembledCount)\nRejected: \(result.rejectedCount)" + (result.rejections.isEmpty ? "" : "\n" + result.rejections.joined(separator: "\n"))
+                var relocationValidationSummary = ""
+                let nsoItems = inventory.items.filter { $0.format == .nso }
+                if nsoItems.isEmpty {
+                    try Self.updatePortManifest(
+                        at: manifestURL, stage: "moduleRelocationValidation", state: .skipped,
+                        detail: "No NSO modules were found for relocation validation."
+                    )
+                    relocationValidationSummary = "NSO relocation validation: skipped (no NSO modules)."
+                } else {
+                    let validationRoot = workspace.appendingPathComponent(
+                        "validation/\(UUID().uuidString)", isDirectory: true
+                    )
+                    do {
+                        let memory = NXHorizonGuestMemory(maximumMappedBytes: 256 * 1024 * 1024)
+                        let allocator = try NXGuestAddressAllocator(
+                            rangeStart: 0x1000_0000, rangeEnd: 0x2000_0000
+                        )
+                        let coordinator = NXNSOModulePreparationCoordinator(
+                            allocator: allocator, memory: memory
+                        )
+                        let inputs = nsoItems.enumerated().map { index, item in
+                            NXNSOModulePreparationCoordinator.ModuleInput(
+                                id: item.relativePath,
+                                sourceURL: source.appendingPathComponent(item.relativePath),
+                                imageURL: validationRoot.appendingPathComponent(
+                                    String(format: "%05d.prepared.bin", index)
+                                )
+                            )
+                        }
+                        let prepared = try coordinator.prepare(inputs)
+                        let relocationCount = prepared.modules.values.reduce(0) {
+                            $0 + $1.result.relocationCount
+                        }
+                        let order = prepared.plan.preparationOrder.joined(separator: " → ")
+                        try coordinator.unload(prepared)
+                        try? fm.removeItem(at: validationRoot)
+                        relocationValidationSummary = "NSO relocation validation: passed for \(prepared.modules.count) modules; applied \(relocationCount) relocations. Preparation order: \(order). Temporary guest mappings were unloaded; no runnable game artifact was produced."
+                        try Self.updatePortManifest(
+                            at: manifestURL, stage: "moduleRelocationValidation", state: .succeeded,
+                            detail: relocationValidationSummary
+                        )
+                    } catch {
+                        try? fm.removeItem(at: validationRoot)
+                        relocationValidationSummary = "NSO relocation validation: blocked — " + error.localizedDescription
+                        try Self.updatePortManifest(
+                            at: manifestURL, stage: "moduleRelocationValidation", state: .failed,
+                            detail: error.localizedDescription
+                        )
+                    }
+                }
+                let summary = "Extracted-folder module preparation\nScanned files: \(inventory.scannedFileCount)\nCandidates: \(inventory.candidateCount)\nNSO images assembled: \(result.assembledCount)\nRejected: \(result.rejectedCount)\n\(relocationValidationSummary)" + (result.rejections.isEmpty ? "" : "\n" + result.rejections.joined(separator: "\n"))
                 await MainActor.run {
                     self?.inspectionReports[game.id] = summary
                     self?.isPreparingModules = false
@@ -425,6 +471,7 @@ final class NXGameLibrary: ObservableObject {
                 "contentExtraction": .init(),
                 "moduleInventory": .init(),
                 "moduleImageAssembly": .init(),
+                "moduleRelocationValidation": .init(),
                 "moduleRewrite": .init(),
                 "shaderTranslation": .init(),
                 "runtimeAssembly": .init()
