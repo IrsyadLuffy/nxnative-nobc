@@ -43,8 +43,11 @@ final class NXGameLibrary: ObservableObject {
     @Published private(set) var isExtracting = false
     @Published private(set) var isInspecting = false
     @Published private(set) var inspectionProgress: String?
+    @Published private(set) var isPreparingModules = false
+    @Published private(set) var modulePreparationProgress: String?
     private var inspectionTask: Task<Void, Never>?
     private var extractionTask: Task<Void, Never>?
+    private var modulePreparationTask: Task<Void, Never>?
 
     private let fm = FileManager.default
     private let root: URL
@@ -114,7 +117,7 @@ final class NXGameLibrary: ObservableObject {
     /// Runs package/NCA inspection away from the main actor so large XCI files
     /// cannot freeze SwiftUI. The UI receives only progress and the final report.
     func inspectPackage(_ game: NXGameRecord, keyStore: NXBuilderKeyStore) {
-        guard !isInspecting, !isExtracting else { return }
+        guard !isInspecting, !isExtracting, !isPreparingModules else { return }
         let source = importsURL.appendingPathComponent(game.sourceFilename)
         let workspace = workspacesURL.appendingPathComponent(game.id, isDirectory: true)
         let parsedKeys = keyStore.extractionKeySnapshot()
@@ -180,8 +183,71 @@ final class NXGameLibrary: ObservableObject {
         }
     }
 
+    /// Runs module inventory and safe intermediate NSO assembly for an already-extracted dump.
+    /// This does not authenticate encrypted NCAs or produce runnable rewritten modules.
+    func prepareExtractedModules(_ game: NXGameRecord) {
+        guard game.importKind == .extractedDump else {
+            errorMessage = "Module preparation from a loose folder requires an extracted game folder."
+            return
+        }
+        guard !isPreparingModules, !isInspecting, !isExtracting else { return }
+        let source = importsURL.appendingPathComponent(game.sourceFilename, isDirectory: true)
+        let workspace = workspacesURL.appendingPathComponent(game.id, isDirectory: true)
+        let manifestURL = workspace.appendingPathComponent("port-package.json")
+        isPreparingModules = true
+        modulePreparationProgress = "Scanning extracted game files…"
+        errorMessage = nil
+        modulePreparationTask = Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                let inventory = try NXNativeModuleInventory.scan(directory: source)
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                try encoder.encode(inventory).write(
+                    to: workspace.appendingPathComponent("module-inventory.json"), options: .atomic
+                )
+                try Self.updatePortManifest(
+                    at: manifestURL, stage: "moduleInventory", state: .succeeded,
+                    detail: "Scanned \(inventory.scannedFileCount) files; found \(inventory.candidateCount) executable-format candidates."
+                )
+                let result = try NXNSOModuleBuildPipeline.process(
+                    inventory: inventory,
+                    extractedDirectory: source,
+                    outputDirectory: workspace.appendingPathComponent("modules/rewritten", isDirectory: true)
+                )
+                let assemblyState: NXPortPackageManifest.StageState = result.rejectedCount > 0
+                    ? .failed : (result.assembledCount > 0 ? .succeeded : .skipped)
+                try Self.updatePortManifest(
+                    at: manifestURL, stage: "moduleImageAssembly", state: assemblyState,
+                    detail: "Unrelocated NSO intermediate images assembled: \(result.assembledCount); rejected: \(result.rejectedCount). " + result.rejections.joined(separator: "; ")
+                )
+                try Self.updatePortManifest(
+                    at: manifestURL, stage: "moduleRewrite", state: .pending,
+                    detail: "Not completed: current output is an unrelocated NSO intermediate image, not a rewritten or runnable module."
+                )
+                let summary = "Extracted-folder module preparation\nScanned files: \(inventory.scannedFileCount)\nCandidates: \(inventory.candidateCount)\nNSO images assembled: \(result.assembledCount)\nRejected: \(result.rejectedCount)" + (result.rejections.isEmpty ? "" : "\n" + result.rejections.joined(separator: "\n"))
+                await MainActor.run {
+                    self?.inspectionReports[game.id] = summary
+                    self?.isPreparingModules = false
+                    self?.modulePreparationProgress = nil
+                    self?.modulePreparationTask = nil
+                }
+            } catch {
+                let message = error.localizedDescription
+                try? Self.updatePortManifest(
+                    at: manifestURL, stage: "moduleInventory", state: .failed, detail: message
+                )
+                await MainActor.run {
+                    self?.errorMessage = "Extracted-folder module preparation failed: " + message
+                    self?.isPreparingModules = false
+                    self?.modulePreparationProgress = nil
+                    self?.modulePreparationTask = nil
+                }
+            }
+        }
+    }
+
     func extractAuthenticatedFileSystems(_ game: NXGameRecord, keyStore: NXBuilderKeyStore) {
-        guard !isExtracting, !isInspecting else { return }
+        guard !isExtracting, !isInspecting, !isPreparingModules else { return }
         guard game.importKind == .gamePackage else {
             errorMessage = game.importKind == .extractedDump
                 ? "Authenticated extraction from an already-extracted folder is not implemented yet."
@@ -246,7 +312,7 @@ final class NXGameLibrary: ObservableObject {
                 try Self.updatePortManifest(
                     at: manifestURL,
                     stage: "moduleImageAssembly",
-                    state: nsoBuild.rejectedCount == 0 ? .succeeded : .failed,
+                    state: nsoBuild.rejectedCount > 0 ? .failed : (nsoBuild.assembledCount > 0 ? .succeeded : .skipped),
                     detail: "Unrelocated NSO intermediate images assembled: \(nsoBuild.assembledCount); rejected: \(nsoBuild.rejectedCount). " +
                         nsoBuild.rejections.joined(separator: "; ")
                 )
