@@ -26,6 +26,7 @@ targets:
       - path: ../../Sources/NXNSOModuleExportRegistry.swift
       - path: ../../Sources/NXNSOModuleDependencyCoordinator.swift
       - path: ../../Sources/NXNSOModulePreparationCoordinator.swift
+      - path: ../../Sources/NXNSORelocatedImageWriter.swift
       - path: ../../Sources/NXHorizonProcessTable.swift
       - path: ../../Sources/NXHorizonScheduler.swift
       - path: ../../Sources/NXHorizonSynchronization.swift
