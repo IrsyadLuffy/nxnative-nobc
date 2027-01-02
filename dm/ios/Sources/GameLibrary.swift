@@ -257,14 +257,14 @@ final class NXGameLibrary: ObservableObject {
                         }
                         let order = prepared.plan.preparationOrder.joined(separator: " → ")
                         try coordinator.unload(prepared)
-                        try? fm.removeItem(at: validationRoot)
+                        try? FileManager.default.removeItem(at: validationRoot)
                         relocationValidationSummary = "NSO relocation validation: passed for \(prepared.modules.count) modules; applied \(relocationCount) relocations. Preparation order: \(order). Temporary guest mappings were unloaded; no runnable game artifact was produced."
                         try Self.updatePortManifest(
                             at: manifestURL, stage: "moduleRelocationValidation", state: .succeeded,
                             detail: relocationValidationSummary
                         )
                     } catch {
-                        try? fm.removeItem(at: validationRoot)
+                        try? FileManager.default.removeItem(at: validationRoot)
                         relocationValidationSummary = "NSO relocation validation: blocked — " + error.localizedDescription
                         try Self.updatePortManifest(
                             at: manifestURL, stage: "moduleRelocationValidation", state: .failed,
