@@ -463,6 +463,9 @@ struct NXGameOptionsView: View {
     let onSave: (NXBuildOptions) -> Void
     let onInspect: () -> Void
     let onExtract: () -> Void
+    let onPrepareModules: () -> Void
+    let modulePreparationProgress: String?
+    let isPreparingModules: Bool
     let inspectionReport: String?
     let inspectionProgress: String?
     let isInspecting: Bool
@@ -473,7 +476,7 @@ struct NXGameOptionsView: View {
     let hasHeaderKey: Bool
     @State private var options: NXBuildOptions
 
-    init(game: NXGameRecord, inspectionReport: String?, inspectionProgress: String?, isInspecting: Bool, extractionProgress: String?, isExtracting: Bool, onCancelExtraction: @escaping () -> Void, keyStatus: String, hasHeaderKey: Bool, onInspect: @escaping () -> Void, onExtract: @escaping () -> Void, onSave: @escaping (NXBuildOptions) -> Void) {
+    init(game: NXGameRecord, inspectionReport: String?, inspectionProgress: String?, isInspecting: Bool, extractionProgress: String?, isExtracting: Bool, modulePreparationProgress: String?, isPreparingModules: Bool, onCancelExtraction: @escaping () -> Void, keyStatus: String, hasHeaderKey: Bool, onInspect: @escaping () -> Void, onExtract: @escaping () -> Void, onPrepareModules: @escaping () -> Void, onSave: @escaping (NXBuildOptions) -> Void) {
         self.game = game
         self.inspectionReport = inspectionReport
         self.inspectionProgress = inspectionProgress
@@ -485,6 +488,9 @@ struct NXGameOptionsView: View {
         self.hasHeaderKey = hasHeaderKey
         self.onInspect = onInspect
         self.onExtract = onExtract
+        self.onPrepareModules = onPrepareModules
+        self.modulePreparationProgress = modulePreparationProgress
+        self.isPreparingModules = isPreparingModules
         self.onSave = onSave
         _options = State(initialValue: game.buildOptions)
     }
@@ -501,10 +507,26 @@ struct NXGameOptionsView: View {
                 }
                 GroupBox("Package inspection") {
                     VStack(alignment: .leading, spacing: 10) {
-                        Button(game.importKind == .extractedDump ? "Inspect folder" : "Inspect package", action: onInspect).buttonStyle(.borderedProminent).disabled(game.importKind == .component || isInspecting || isExtracting)
+                        Button(game.importKind == .extractedDump ? "Inspect folder" : "Inspect package", action: onInspect).buttonStyle(.borderedProminent).disabled(game.importKind == .component || isInspecting || isExtracting || isPreparingModules)
                         if isInspecting { ProgressView(inspectionProgress ?? "Inspecting…") }
                         if let inspectionReport { Text(inspectionReport).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
                         else { Text("No inspection report yet.").font(.footnote).foregroundStyle(.secondary) }
+                    }
+                }
+                if game.importKind == .extractedDump {
+                    GroupBox("Extracted-folder module preparation") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Button(action: onPrepareModules) {
+                                Label("Scan and assemble NSO modules", systemImage: "cpu")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(isPreparingModules || isInspecting || isExtracting)
+                            if isPreparingModules {
+                                ProgressView(modulePreparationProgress ?? "Preparing modules…")
+                            }
+                            Text("Scans the selected extracted folder and assembles bounded, unrelocated NSO intermediate images. This does not rewrite modules or make the game runnable.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
                 }
                 GroupBox("Verified PFS0/RomFS extraction") {
@@ -515,7 +537,7 @@ struct NXGameOptionsView: View {
                                 Label("Extract authenticated PFS0/RomFS", systemImage: "folder.badge.arrow.down")
                             }
                             .buttonStyle(.borderedProminent)
-                            .disabled(game.importKind != .gamePackage || isExtracting || isInspecting)
+                            .disabled(game.importKind != .gamePackage || isExtracting || isInspecting || isPreparingModules)
                             if isExtracting {
                                 Button("Cancel", role: .destructive, action: onCancelExtraction).buttonStyle(.bordered)
                             }
@@ -590,7 +612,7 @@ struct NXGameLibraryView: View {
                     List {
                         ForEach(library.games) { game in
                             NavigationLink {
-                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], inspectionProgress: library.inspectionProgress, isInspecting: library.isInspecting, extractionProgress: library.extractionProgress, isExtracting: library.isExtracting, onCancelExtraction: { library.cancelExtraction() }, keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game, keyStore: keyStore) }, onExtract: { library.extractAuthenticatedFileSystems(game, keyStore: keyStore) }) { library.updateOptions(for: game, $0) }
+                                NXGameOptionsView(game: game, inspectionReport: library.inspectionReports[game.id], inspectionProgress: library.inspectionProgress, isInspecting: library.isInspecting, extractionProgress: library.extractionProgress, isExtracting: library.isExtracting, modulePreparationProgress: library.modulePreparationProgress, isPreparingModules: library.isPreparingModules, onCancelExtraction: { library.cancelExtraction() }, keyStatus: keyStore.status, hasHeaderKey: keyStore.hasHeaderKey, onInspect: { library.inspectPackage(game, keyStore: keyStore) }, onExtract: { library.extractAuthenticatedFileSystems(game, keyStore: keyStore) }, onPrepareModules: { library.prepareExtractedModules(game) }) { library.updateOptions(for: game, $0) }
                             } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(game.title).font(.headline)
