@@ -14,13 +14,14 @@ enum PackageInspectorTests {
         try testValidXCI()
         try testXCINestedEntryAbsoluteOffset()
         try testHFS0HashMismatch()
+        try testHFS0HashSizeExceedsEntry()
         try testBadXCISignature()
         try testXCIOutOfRangePartition()
         try testTruncatedXCI()
         try testEmptyFile()
         try testUnsupportedFormat()
         try testExtractedDirectoryEntries()
-        print("PASS: 17 package inspector checks (including HFS0 hash verification and mismatch reporting)")
+        print("PASS: 18 package inspector checks (including HFS0 hash verification, mismatch reporting and hash-range bounds)")
     }
 
     private static func withFile(_ data: Data, _ body: (URL) throws -> Void) throws {
@@ -226,6 +227,24 @@ enum PackageInspectorTests {
             try check(entry?.hashVerified == false, "Corrupted HFS0 entry must be reported as a hash mismatch")
             try check(report.summary.contains("0 failed") == false, "Summary must expose the hash failure")
             try check(report.summary.contains("1 failed"), "Summary should count the failed HFS0 hash")
+        }
+    }
+
+    private static func testHFS0HashSizeExceedsEntry() throws {
+        var data = Data(repeating: 0, count: 0xF200)
+        data.replaceSubrange(0x100..<0x104, with: Data("HEAD".utf8))
+        put64(0xF000, at: 0x130, in: &data)
+        put64(0x200, at: 0x138, in: &data)
+        let root = 0xF000
+        data.replaceSubrange(root..<(root + 4), with: Data("HFS0".utf8))
+        data[root + 4] = 1
+        data[root + 8] = 7
+        put64(0, at: root + 0x10, in: &data)
+        put64(4, at: root + 0x18, in: &data)
+        put32(5, at: root + 0x10 + 20, in: &data)
+        data.replaceSubrange((root + 0x50)..<(root + 0x57), with: Data("secure\\0".utf8))
+        try withFile(data) { url in
+            try expectError(.invalidHeader("")) { _ = try NXPackageInspector.inspect(url: url, format: "xci") }
         }
     }
 
