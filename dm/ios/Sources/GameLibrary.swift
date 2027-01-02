@@ -569,14 +569,14 @@ struct NXGameOptionsView: View {
                     GroupBox("Extracted-folder module preparation") {
                         VStack(alignment: .leading, spacing: 10) {
                             Button(action: onPrepareModules) {
-                                Label("Scan and assemble NSO modules", systemImage: "cpu")
+                                Label("Scan, assemble and validate NSO modules", systemImage: "cpu")
                             }
                             .buttonStyle(.borderedProminent)
                             .disabled(isPreparingModules || isInspecting || isExtracting)
                             if isPreparingModules {
                                 ProgressView(modulePreparationProgress ?? "Preparing modules…")
                             }
-                            Text("Scans the selected extracted folder and assembles bounded, unrelocated NSO intermediate images. This does not rewrite modules or make the game runnable.")
+                            Text("Scans the extracted folder, assembles NSO images, and validates dependency-ordered relocation in temporary guest memory. Validation mappings are unloaded afterward; this does not produce rewritten module files or make the game runnable.")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
