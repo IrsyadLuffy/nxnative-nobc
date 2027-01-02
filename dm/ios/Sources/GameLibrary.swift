@@ -259,12 +259,34 @@ final class NXGameLibrary: ObservableObject {
                             $0 + $1.result.relocationCount
                         }
                         let order = prepared.plan.preparationOrder.joined(separator: " → ")
+                        let relocatedDirectory = assemblyOutput.appendingPathComponent("relocated", isDirectory: true)
+                        var persistedCount = 0
+                        for (index, item) in nsoItems.enumerated() {
+                            guard let module = prepared.modules[item.relativePath] else {
+                                throw NXNSOModulePreparationCoordinator.CoordinatorError.missingPreparedDependency(item.relativePath)
+                            }
+                            let outputName = String(format: "%05d.relocated.bin", index)
+                            let outputURL = relocatedDirectory.appendingPathComponent(outputName)
+                            let relocatedManifest = try NXNSORelocatedImageWriter.write(
+                                module, from: memory, to: outputURL
+                            )
+                            let manifestURL = relocatedDirectory.appendingPathComponent(outputName + ".json")
+                            try encoder.encode(relocatedManifest).write(to: manifestURL, options: .atomic)
+                            persistedCount += 1
+                        }
+                        guard persistedCount == prepared.modules.count else {
+                            throw NXNSOModulePreparationCoordinator.CoordinatorError.invalidImageSpan("relocated output count mismatch")
+                        }
                         try coordinator.unload(prepared)
                         try? FileManager.default.removeItem(at: validationRoot)
-                        relocationValidationSummary = "NSO relocation validation: passed for \(prepared.modules.count) modules; applied \(relocationCount) relocations. Preparation order: \(order). Temporary guest mappings were unloaded; no runnable game artifact was produced."
+                        relocationValidationSummary = "NSO relocation validation: passed for \(prepared.modules.count) modules; applied \(relocationCount) relocations. Persisted relocated images: \(persistedCount). Preparation order: \(order). Guest mappings were unloaded; outputs remain non-runnable."
                         try Self.updatePortManifest(
                             at: manifestURL, stage: "moduleRelocationValidation", state: .succeeded,
                             detail: relocationValidationSummary
+                        )
+                        try Self.updatePortManifest(
+                            at: manifestURL, stage: "moduleRewrite", state: .succeeded,
+                            detail: "Persisted and verified relocated NSO memory images: \(persistedCount). Outputs are relocated module images, not runnable executables."
                         )
                     } catch {
                         try? FileManager.default.removeItem(at: validationRoot)
