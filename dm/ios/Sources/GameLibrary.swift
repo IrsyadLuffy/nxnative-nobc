@@ -211,16 +211,19 @@ final class NXGameLibrary: ObservableObject {
                     detail: "Scanned \(inventory.scannedFileCount) files; found \(inventory.candidateCount) executable-format candidates."
                 )
                 inventoryCompleted = true
+                let assemblyOutput = workspace.appendingPathComponent(
+                    "modules/rewritten/\(UUID().uuidString)", isDirectory: true
+                )
                 let result = try NXNSOModuleBuildPipeline.process(
                     inventory: inventory,
                     extractedDirectory: source,
-                    outputDirectory: workspace.appendingPathComponent("modules/rewritten", isDirectory: true)
+                    outputDirectory: assemblyOutput
                 )
                 let assemblyState: NXPortPackageManifest.StageState = result.rejectedCount > 0
                     ? .failed : (result.assembledCount > 0 ? .succeeded : .skipped)
                 try Self.updatePortManifest(
                     at: manifestURL, stage: "moduleImageAssembly", state: assemblyState,
-                    detail: "Unrelocated NSO intermediate images assembled: \(result.assembledCount); rejected: \(result.rejectedCount). " + result.rejections.joined(separator: "; ")
+                    detail: "Unrelocated NSO intermediate images assembled: \(result.assembledCount); rejected: \(result.rejectedCount). Output: \(assemblyOutput.lastPathComponent). " + result.rejections.joined(separator: "; ")
                 )
                 var relocationValidationSummary = ""
                 let nsoItems = inventory.items.filter { $0.format == .nso }
@@ -354,17 +357,20 @@ final class NXGameLibrary: ObservableObject {
                     state: .succeeded,
                     detail: "Scanned \(inventory.scannedFileCount) files; found \(inventory.candidateCount) executable-format candidates."
                 )
+                let assemblyOutput = manifestURL.deletingLastPathComponent()
+                    .appendingPathComponent(
+                        "modules/rewritten/\(UUID().uuidString)", isDirectory: true
+                    )
                 let nsoBuild = try NXNSOModuleBuildPipeline.process(
                     inventory: inventory,
                     extractedDirectory: extraction.directoryURL,
-                    outputDirectory: manifestURL.deletingLastPathComponent()
-                        .appendingPathComponent("modules/rewritten", isDirectory: true)
+                    outputDirectory: assemblyOutput
                 )
                 try Self.updatePortManifest(
                     at: manifestURL,
                     stage: "moduleImageAssembly",
                     state: nsoBuild.rejectedCount > 0 ? .failed : (nsoBuild.assembledCount > 0 ? .succeeded : .skipped),
-                    detail: "Unrelocated NSO intermediate images assembled: \(nsoBuild.assembledCount); rejected: \(nsoBuild.rejectedCount). " +
+                    detail: "Unrelocated NSO intermediate images assembled: \(nsoBuild.assembledCount); rejected: \(nsoBuild.rejectedCount). Output: \(assemblyOutput.lastPathComponent). " +
                         nsoBuild.rejections.joined(separator: "; ")
                 )
                 try Self.updatePortManifest(
