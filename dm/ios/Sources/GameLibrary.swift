@@ -232,11 +232,16 @@ final class NXGameLibrary: ObservableObject {
                         at: manifestURL, stage: "moduleRelocationValidation", state: .skipped,
                         detail: "No NSO modules were found for relocation validation."
                     )
+                    try Self.updatePortManifest(
+                        at: manifestURL, stage: "moduleRewrite", state: .skipped,
+                        detail: "No NSO modules were available to persist as relocated images."
+                    )
                     relocationValidationSummary = "NSO relocation validation: skipped (no NSO modules)."
                 } else {
                     let validationRoot = workspace.appendingPathComponent(
                         "validation/\(UUID().uuidString)", isDirectory: true
                     )
+                    let relocatedDirectory = assemblyOutput.appendingPathComponent("relocated", isDirectory: true)
                     do {
                         let memory = NXHorizonGuestMemory(maximumMappedBytes: 256 * 1024 * 1024)
                         let allocator = try NXGuestAddressAllocator(
@@ -292,10 +297,17 @@ final class NXGameLibrary: ObservableObject {
                         )
                     } catch {
                         try? FileManager.default.removeItem(at: validationRoot)
+                        // A multi-module write is one logical stage. Do not leave a
+                        // partial set that could be mistaken for a complete build.
+                        try? FileManager.default.removeItem(at: relocatedDirectory)
                         relocationValidationSummary = "NSO relocation validation: blocked — " + error.localizedDescription
                         try Self.updatePortManifest(
                             at: manifestURL, stage: "moduleRelocationValidation", state: .failed,
                             detail: error.localizedDescription
+                        )
+                        try Self.updatePortManifest(
+                            at: manifestURL, stage: "moduleRewrite", state: .failed,
+                            detail: "Relocated image persistence did not complete; partial outputs were removed. " + error.localizedDescription
                         )
                     }
                 }
