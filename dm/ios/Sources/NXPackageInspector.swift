@@ -166,7 +166,7 @@ enum NXPackageInspector {
             let lower = item.name.lowercased()
             if ["secure", "normal", "update", "logo"].contains(lower) {
                 partitions.append(item.name)
-                entries.append(Entry(name: "partition/" + item.name, offset: item.offset, size: item.size))
+                entries.append(Entry(name: "partition/" + item.name, offset: item.offset, size: item.size, hashedSize: item.hashedSize, expectedHash: item.expectedHash, actualHash: item.actualHash, hashVerified: item.hashVerified))
                 if lower == "secure" || lower == "normal" || lower == "update" || lower == "logo" {
                     let absolute = item.offset
                     guard item.offset >= rootOffset, item.offset <= source.fileSize,
