@@ -194,6 +194,10 @@ let relocatedManifest = try NXNSORelocatedImageWriter.write(
 let persistedRelocatedBytes = try Data(contentsOf: relocatedOutputURL)
 expect(UInt64(persistedRelocatedBytes.count) == relocatedManifest.imageSize,
        "persisted relocated image has the declared image size")
+expect(relocatedManifest.bssSize == 0x1000 &&
+       persistedRelocatedBytes.count >= 0x4000 &&
+       persistedRelocatedBytes[0x3000..<0x4000].allSatisfy { $0 == 0 },
+       "persisted relocated image preserves zero-filled BSS bytes")
 expect(relocatedManifest.isRelocated && !relocatedManifest.isRunnable,
        "persisted image is marked relocated but not runnable")
 expect(Data(persistedRelocatedBytes[0x2800..<0x2808]) == expectedBytes,
