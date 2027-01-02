@@ -87,7 +87,7 @@ struct NXBuilderStatusView: View {
                     Label("Extracted-folder marker inspection", systemImage: "checkmark.circle.fill")
                     Label("prod.keys in-memory parsing", systemImage: "checkmark.circle.fill")
                     Label("NCA header and key groundwork", systemImage: "checkmark.circle.fill")
-                    Label("NSO module inventory and intermediate image assembly", systemImage: "checkmark.circle.fill")
+                    Label("NSO inventory, dependency planning and relocation validation", systemImage: "checkmark.circle.fill")
                 }
                 Section("Extraction available for NSP / XCI") {
                     Label("Authenticated PFS0 and RomFS inspection", systemImage: "checkmark.circle.fill")
@@ -97,12 +97,12 @@ struct NXBuilderStatusView: View {
                 Section("Remaining build stages") {
                     Label("Authenticated extraction directly from extracted folders", systemImage: "circle")
                     Label("Update / BKTR merging", systemImage: "circle")
-                    Label("True NSO rewriting and relocation-ready module output", systemImage: "circle")
+                    Label("Persistent rewritten NSO module output", systemImage: "circle")
                     Label("Shader translation", systemImage: "circle")
                     Label("Runtime assembly and IPA export", systemImage: "circle")
                 }
                 Section {
-                    Text("Authenticated PFS0 and RomFS inspection and Files-based RomFS extraction are connected in Library for NSP/XCI packages. Extraction runs in a background task, streams verified data in bounded chunks, reports file and byte progress, and removes partial output on cancellation or failure. Extracted-folder inputs are structurally inspected, but authenticated extraction directly from folders is not connected yet. NSO inventory and intermediate image assembly are connected after authenticated package extraction; these images are not yet rewritten or runnable. A successful extraction does not mean the game can be rebuilt yet.")
+                    Text("Authenticated PFS0 and RomFS inspection and Files-based RomFS extraction are connected in Library for NSP/XCI packages. Extraction runs in a background task, streams verified data in bounded chunks, reports file and byte progress, and removes partial output on cancellation or failure. Extracted-folder inputs are structurally inspected, but authenticated extraction directly from folders is not connected yet. For extracted folders, NSO inventory and intermediate assembly are followed by dependency-ordered relocation validation in temporary guest memory; mappings are unloaded after validation. This does not emit persistent rewritten modules or establish full game compatibility. A successful extraction or relocation validation does not mean the game is ready to launch.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
