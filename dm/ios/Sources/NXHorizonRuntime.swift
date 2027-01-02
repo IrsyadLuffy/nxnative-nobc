@@ -102,7 +102,7 @@ final class NXHorizonRuntime {
                 key: threadKey, stack: stack, cpu: cpu
             )
         } catch {
-            if let key { try? terminate(key) }
+            if let key { _ = try? terminate(key) }
             try? memory.unmap(at: stack.baseAddress)
             throw error
         }
