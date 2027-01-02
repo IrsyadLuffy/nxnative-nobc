@@ -198,6 +198,7 @@ final class NXGameLibrary: ObservableObject {
         modulePreparationProgress = "Scanning extracted game files…"
         errorMessage = nil
         modulePreparationTask = Task.detached(priority: .userInitiated) { [weak self] in
+            var inventoryCompleted = false
             do {
                 let inventory = try NXNativeModuleInventory.scan(directory: source)
                 let encoder = JSONEncoder()
@@ -209,6 +210,7 @@ final class NXGameLibrary: ObservableObject {
                     at: manifestURL, stage: "moduleInventory", state: .succeeded,
                     detail: "Scanned \(inventory.scannedFileCount) files; found \(inventory.candidateCount) executable-format candidates."
                 )
+                inventoryCompleted = true
                 let result = try NXNSOModuleBuildPipeline.process(
                     inventory: inventory,
                     extractedDirectory: source,
@@ -234,7 +236,10 @@ final class NXGameLibrary: ObservableObject {
             } catch {
                 let message = error.localizedDescription
                 try? Self.updatePortManifest(
-                    at: manifestURL, stage: "moduleInventory", state: .failed, detail: message
+                    at: manifestURL,
+                    stage: inventoryCompleted ? "moduleImageAssembly" : "moduleInventory",
+                    state: .failed,
+                    detail: message
                 )
                 await MainActor.run {
                     self?.errorMessage = "Extracted-folder module preparation failed: " + message
